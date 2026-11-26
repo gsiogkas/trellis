@@ -1,0 +1,76 @@
+# Using Trellis
+
+## Open, clone, or init
+
+On the welcome screen, paste a repository folder and choose **Open**. **Browse** is available in the desktop app.
+
+**Clone** needs a Git URL and an empty destination folder. **Init** creates a repository with `main` as the first branch.
+
+Recent folders are listed under the form. Opening a folder inside a work tree jumps to the repository root.
+
+## History
+
+The center list is the commit graph for all branches, tags, and remotes. Drag the divider to give more room to the diff.
+
+- Select **Working copy** when you have uncommitted changes.
+- Select a commit to see the files it changed. The diff is read-only.
+- **All branches** / **This branch** changes the scope. Refresh loads the next page when you scroll to the end (up to 5000 commits).
+- Type in the search box to filter what is already loaded. Press Enter to search the rest of history. **Clear** returns to the graph.
+
+The graph is hidden while a filter is active so lanes are not drawn across missing rows.
+
+## Changes and commits
+
+The right column lists unstaged, staged, and untracked files.
+
+- **Stage** / **Unstage** a file, or **Stage all** / **Unstage all**.
+- Open a file to read the diff. If it is both staged and unstaged, switch **Unstaged** and **Staged**.
+- **Stage hunk** / **Unstage hunk** applies just that hunk.
+- **Discard** throws away uncommitted work in that path. Trellis asks first. This cannot be undone.
+- Conflicted files offer **Current** (ours) and **Incoming** (theirs). During a rebase, Git swaps those names.
+
+Write a message and choose **Commit**. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits from the message box.
+
+**Draft message** fills the box from the local assistant. **Explain** describes the change in a short paragraph. **Ask model** is enabled only when an API key is available. See [AI assistance](ai.md).
+
+## Branches, tags, stashes, remotes
+
+The left column switches between these lists.
+
+- **Branches**: click to check out. **New branch** can switch immediately. Delete is refused for the branch you are on.
+- **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.
+- **Stashes**: Stash, Apply, Pop, Drop.
+- **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
+- **Files**: search tracked paths. Nothing is listed until you type at least two characters.
+- **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
+
+## Fetch, pull, push
+
+**Fetch** prunes remote-tracking branches. **Pull** uses your Git `pull` settings, including rebase-if-configured. **Push** updates the upstream. If the branch has no upstream, the button says **Publish** and runs `git push -u`.
+
+Ahead and behind counts sit on the branch pill when an upstream exists.
+
+## Other history actions
+
+With a commit selected:
+
+- **Copy hash**
+- **Cherry-pick** onto the current branch
+- **Revert** with a new commit
+- **Check out** detaches HEAD at that commit
+
+**Undo** (also in the command palette) runs `git reset --soft HEAD~1`. The commit is removed locally and the changes stay staged. It does not update the remote.
+
+## Keyboard
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl/Cmd+K | Command palette |
+| Ctrl/Cmd+O | Open a repository |
+| Ctrl/Cmd+Enter | Commit |
+| Enter in the history search | Search all history |
+| Escape | Close the palette or dialog |
+
+## Themes
+
+**Light** and **Dark** in the toolbar. The choice is remembered in this browser or webview.

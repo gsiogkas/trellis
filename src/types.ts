@@ -1,0 +1,193 @@
+export interface Summary {
+  path: string;
+  name: string;
+  branch: string | null;
+  detached: boolean;
+  head: string | null;
+  headShort: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  dirty: boolean;
+  conflicted: boolean;
+}
+
+export interface FileChange {
+  path: string;
+  oldPath: string | null;
+  status: string;
+  staged: boolean;
+  unstaged: boolean;
+  untracked: boolean;
+  conflicted: boolean;
+}
+
+export interface Status {
+  files: FileChange[];
+}
+
+export interface RefChip {
+  name: string;
+  kind: string;
+}
+
+export interface Fork {
+  from: number;
+  to: number;
+  color: number;
+}
+
+export interface GraphRow {
+  lane: number;
+  color: number;
+  columns: number;
+  top: Array<number | null>;
+  bottom: Array<number | null>;
+  forks: Fork[];
+}
+
+export interface CommitRow {
+  hash: string;
+  short: string;
+  parents: string[];
+  author: string;
+  email: string;
+  at: string;
+  subject: string;
+  refs: RefChip[];
+  graph: GraphRow;
+}
+
+export interface Branch {
+  name: string;
+  hash: string;
+  short: string;
+  upstream: string | null;
+  current: boolean;
+  at: string;
+}
+
+export interface TagInfo {
+  name: string;
+  hash: string;
+  short: string;
+  at: string;
+}
+
+export interface Remote {
+  name: string;
+  fetchUrl: string;
+  pushUrl: string;
+}
+
+export interface Stash {
+  index: number;
+  name: string;
+  message: string;
+  hash: string;
+}
+
+export interface ReflogEntry {
+  selector: string;
+  message: string;
+  hash: string;
+  at: string;
+}
+
+export interface DiffLine {
+  kind: string;
+  text: string;
+  oldNo: number | null;
+  newNo: number | null;
+}
+
+export interface DiffHunk {
+  header: string;
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+  lines: DiffLine[];
+}
+
+export interface DiffFile {
+  path: string;
+  oldPath: string | null;
+  binary: boolean;
+  additions: number;
+  deletions: number;
+  hunks: DiffHunk[];
+}
+
+export interface Diff {
+  files: DiffFile[];
+  truncated: boolean;
+}
+
+export interface CommitFile {
+  path: string;
+  oldPath: string | null;
+  status: string;
+}
+
+export interface FileList {
+  total: number;
+  shown: string[];
+  truncated: boolean;
+}
+
+export interface Snapshot {
+  summary: Summary;
+  status: Status;
+  commits: CommitRow[];
+  branches: Branch[];
+  tags: TagInfo[];
+  remotes: Remote[];
+  stashes: Stash[];
+}
+
+export interface AssistSettings {
+  provider: string;
+  baseUrl: string;
+  model: string;
+  apiKeyEnv: string;
+}
+
+export interface ProviderInfo {
+  id: string;
+  name: string;
+  available: boolean;
+  network: boolean;
+  detail: string;
+}
+
+export interface AssistResponse {
+  provider: string;
+  text: string;
+  usedNetwork: boolean;
+}
+
+export interface RecentRepo {
+  path: string;
+  name: string;
+  openedAt: number;
+}
+
+export type SidebarTab = "branches" | "tags" | "stashes" | "remotes" | "files" | "reflog";
+
+export interface ConfirmRequest {
+  title: string;
+  body: string;
+  label: string;
+  danger?: boolean;
+  run: () => Promise<void>;
+}
+
+export type DialogRequest =
+  | { type: "open" }
+  | { type: "branch" }
+  | { type: "tag" }
+  | { type: "clone" }
+  | { type: "init" }
+  | { type: "explain" }
+  | { type: "settings" };

@@ -1,0 +1,344 @@
+import { createEffect, createSignal } from "solid-js";
+import { createStore } from "solid-js/store";
+import { errorText, rpc } from "./api";
+import type {
+  AssistResponse,
+  AssistSettings,
+  CommitFile,
+  CommitRow,
+  ConfirmRequest,
+  DialogRequest,
+  Diff,
+  FileList,
+  ProviderInfo,
+  RecentRepo,
+  ReflogEntry,
+  SidebarTab,
+  Snapshot,
+} from "./types";
+
+const savedTheme = localStorage.getItem("trellis-theme");
+
+export const [state, setState] = createStore({
+  repo: null as string | null,
+  summary: null as Snapshot["summary"] | null,
+  status: null as Snapshot["status"] | null,
+  commits: [] as CommitRow[],
+  branches: [] as Snapshot["branches"],
+  tags: [] as Snapshot["tags"],
+  remotes: [] as Snapshot["remotes"],
+  stashes: [] as Snapshot["stashes"],
+  reflog: [] as ReflogEntry[],
+  recent: [] as RecentRepo[],
+  commitFiles: [] as CommitFile[],
+  filesLoading: false,
+  fileHits: null as FileList | null,
+  selectedCommit: null as string | null,
+  selectedPath: null as string | null,
+  diffStaged: false,
+  diff: null as Diff | null,
+  diffLoading: false,
+  diffNonce: 0,
+  logLimit: 300,
+  logAll: true,
+  query: "",
+  searchHits: null as CommitRow[] | null,
+  sidebar: "branches" as SidebarTab,
+  theme: savedTheme === "light" ? "light" : "dark",
+  busy: null as string | null,
+  toast: null as { kind: "info" | "error"; text: string } | null,
+  palette: false,
+  paletteQuery: "",
+  assistText: "",
+  assistKind: "explain" as "commit" | "explain",
+  providers: [] as ProviderInfo[],
+  assistSettings: null as AssistSettings | null,
+  historyRatio: 0.48,
+  loading: false,
+  serverOk: null as boolean | null,
+  version: "",
+  commitMessage: "",
+  amend: false,
+});
+
+export const [confirm, setConfirm] = createSignal<ConfirmRequest | null>(null);
+export const [dialog, setDialog] = createSignal<DialogRequest | null>(null);
+
+let diffGen = 0;
+let toastTimer = 0;
+
+export function toast(text: string, kind: "info" | "error" = "info") {
+  window.clearTimeout(toastTimer);
+  setState("toast", { kind, text });
+  toastTimer = window.setTimeout(() => setState("toast", null), kind === "error" ? 8000 : 4200);
+}
+
+export function bindEffects() {
+  createEffect(() => {
+    document.documentElement.dataset.theme = state.theme;
+    localStorage.setItem("trellis-theme", state.theme);
+  });
+
+  createEffect(() => {
+    const repo = state.repo;
+    const path = state.selectedPath;
+    const rev = state.selectedCommit;
+    const staged = state.diffStaged;
+    state.diffNonce;
+    if (!repo || !path) {
+      setState({ diff: null, diffLoading: false });
+      return;
+    }
+    const gen = ++diffGen;
+    setState("diffLoading", true);
+    rpc<Diff>("diff", { repo, path, rev, staged: rev ? false : staged })
+      .then((diff) => {
+        if (gen === diffGen) setState({ diff, diffLoading: false });
+      })
+      .catch((error) => {
+        if (gen !== diffGen) return;
+        setState({ diff: null, diffLoading: false });
+        toast(errorText(error), "error");
+      });
+  });
+}
+
+export async function probeServer() {
+  try {
+    const info = await rpc<{ version: string }>("version");
+    setState({ serverOk: true, version: info.version });
+  } catch {
+    setState("serverOk", false);
+  }
+}
+
+export async function loadRecent() {
+  try {
+    setState("recent", await rpc<RecentRepo[]>("recent"));
+  } catch {
+    setState("recent", []);
+  }
+}
+
+export async function loadAssistMeta() {
+  try {
+    const [providers, assistSettings] = await Promise.all([
+      rpc<ProviderInfo[]>("providers"),
+      rpc<AssistSettings>("assistSettings"),
+    ]);
+    setState({ providers, assistSettings });
+  } catch {
+    /* assist is optional until a repo is open */
+  }
+}
+
+export async function openRepo(path: string) {
+  const trimmed = path.trim();
+  if (!trimmed) return;
+  setState({ loading: true, busy: "Opening repository", repo: trimmed });
+  try {
+    const top = await rpc<string>("discover", { path: trimmed });
+    await rpc("remember", { path: top });
+    setState({
+      repo: top,
+      selectedCommit: null,
+      selectedPath: null,
+      commitFiles: [],
+      filesLoading: false,
+      searchHits: null,
+      query: "",
+      logLimit: 300,
+      diff: null,
+    });
+    await refresh();
+    await loadRecent();
+    setDialog(null);
+  } catch (error) {
+    setState("repo", null);
+    toast(errorText(error), "error");
+  } finally {
+    setState({ loading: false, busy: null });
+  }
+}
+
+export async function refresh() {
+  if (!state.repo) return;
+  const inherited = state.busy;
+  if (!inherited) setState("busy", "Refreshing");
+  try {
+    const snap = await rpc<Snapshot>("workspace", {
+      repo: state.repo,
+      limit: state.logLimit,
+      all: state.logAll,
+    });
+    const selectedStillThere =
+      state.selectedPath &&
+      (state.selectedCommit
+        ? state.commitFiles.some((file) => file.path === state.selectedPath)
+        : snap.status.files.some((file) => file.path === state.selectedPath));
+    setState({
+      summary: snap.summary,
+      status: snap.status,
+      commits: snap.commits,
+      branches: snap.branches,
+      tags: snap.tags,
+      remotes: snap.remotes,
+      stashes: snap.stashes,
+      selectedPath: selectedStillThere ? state.selectedPath : null,
+    });
+    if (state.selectedCommit) {
+      await loadCommitFiles(state.selectedCommit);
+    }
+    if (state.sidebar === "reflog") await loadReflog();
+  } catch (error) {
+    toast(errorText(error), "error");
+  } finally {
+    if (!inherited) setState("busy", null);
+  }
+}
+
+export async function loadMore() {
+  if (!state.repo || state.searchHits || state.logLimit >= 5000) return;
+  setState("logLimit", Math.min(5000, state.logLimit + 300));
+  await refresh();
+}
+
+export async function runOp(label: string, action: () => Promise<unknown>) {
+  setState("busy", label);
+  try {
+    const result = await action();
+    if (typeof result === "string" && result.trim() && result.trim() !== "done") {
+      toast(result.trim().slice(0, 280), "info");
+    }
+    await refresh();
+    setState("diffNonce", state.diffNonce + 1);
+  } catch (error) {
+    toast(errorText(error), "error");
+    await refresh().catch(() => undefined);
+  } finally {
+    setState("busy", null);
+  }
+}
+
+export function selectWorkingCopy() {
+  setState({ selectedCommit: null, commitFiles: [], filesLoading: false, selectedPath: null, diffStaged: false });
+}
+
+export async function selectCommit(hash: string) {
+  setState({ selectedCommit: hash, selectedPath: null, diffStaged: false, commitFiles: [], filesLoading: true });
+  await loadCommitFiles(hash);
+}
+
+async function loadCommitFiles(hash: string) {
+  if (!state.repo) return;
+  try {
+    const files = await rpc<CommitFile[]>("commitFiles", { repo: state.repo, rev: hash });
+    if (state.selectedCommit !== hash) return;
+    setState("commitFiles", files);
+    const still = state.selectedPath && files.some((file) => file.path === state.selectedPath);
+    if (!still && files[0]) setState("selectedPath", files[0].path);
+  } catch (error) {
+    toast(errorText(error), "error");
+  } finally {
+    if (state.selectedCommit === hash) setState("filesLoading", false);
+  }
+}
+
+export function selectPath(path: string, staged: boolean) {
+  setState({ selectedPath: path, diffStaged: staged });
+}
+
+export async function searchHistory() {
+  if (!state.repo) return;
+  const grep = state.query.trim();
+  if (!grep) {
+    setState("searchHits", null);
+    return;
+  }
+  setState("busy", "Searching");
+  try {
+    const hits = await rpc<CommitRow[]>("log", { repo: state.repo, limit: 200, all: true, grep });
+    setState("searchHits", hits);
+  } catch (error) {
+    toast(errorText(error), "error");
+  } finally {
+    setState("busy", null);
+  }
+}
+
+export function clearQuery() {
+  setState({ query: "", searchHits: null });
+}
+
+export async function loadReflog() {
+  if (!state.repo) return;
+  try {
+    setState("reflog", await rpc<ReflogEntry[]>("reflog", { repo: state.repo, limit: 80 }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function searchFiles(query: string) {
+  if (!state.repo) return;
+  if (query.trim().length < 2) {
+    setState("fileHits", null);
+    return;
+  }
+  try {
+    setState("fileHits", await rpc<FileList>("listFiles", { repo: state.repo, query, limit: 200 }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function draftMessage(provider: "heuristic" | "openai", kind: "commit" | "explain") {
+  if (!state.repo) return;
+  setState({ busy: provider === "openai" ? "Asking the model" : "Drafting", assistKind: kind });
+  try {
+    const result = await rpc<AssistResponse>("assist", {
+      repo: state.repo,
+      kind,
+      stagedOnly: false,
+      provider,
+    });
+    setState("assistText", result.text);
+    if (kind === "commit") {
+      setState("commitMessage", result.text);
+      toast(result.usedNetwork ? "Model draft inserted" : "Local draft inserted");
+    } else {
+      setDialog({ type: "explain" });
+    }
+  } catch (error) {
+    toast(errorText(error), "error");
+  } finally {
+    setState("busy", null);
+  }
+}
+
+export async function saveAssist(settings: AssistSettings) {
+  const saved = await rpc<AssistSettings>("saveAssistSettings", { ...settings });
+  setState("assistSettings", saved);
+  await loadAssistMeta();
+  toast("Assist settings saved");
+  setDialog(null);
+}
+
+export function toggleTheme() {
+  setState("theme", state.theme === "dark" ? "light" : "dark");
+}
+
+export function ask(request: ConfirmRequest) {
+  setConfirm(request);
+}
+
+export async function commitNow() {
+  if (!state.repo) return;
+  const message = state.commitMessage;
+  const amend = state.amend;
+  await runOp("Committing", async () => {
+    const text = await rpc<string>("commit", { repo: state.repo, message, amend });
+    setState({ commitMessage: "", amend: false });
+    return text;
+  });
+}

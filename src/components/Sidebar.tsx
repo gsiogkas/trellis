@@ -1,0 +1,257 @@
+import { createSignal, For, onMount, Show } from "solid-js";
+import { rpc } from "../api";
+import { relativeTime } from "../format";
+import {
+  ask,
+  loadReflog,
+  runOp,
+  searchFiles,
+  selectCommit,
+  selectPath,
+  setDialog,
+  setState,
+  state,
+} from "../store";
+import type { SidebarTab } from "../types";
+
+const TABS: { id: SidebarTab; label: string }[] = [
+  { id: "branches", label: "Branches" },
+  { id: "tags", label: "Tags" },
+  { id: "stashes", label: "Stashes" },
+  { id: "remotes", label: "Remotes" },
+  { id: "files", label: "Files" },
+  { id: "reflog", label: "Reflog" },
+];
+
+export function Sidebar() {
+  const [fileQuery, setFileQuery] = createSignal("");
+  let timer = 0;
+  onMount(() => {
+    if (state.sidebar === "reflog") void loadReflog();
+  });
+  return (
+    <aside class="sidebar">
+      <div class="tabs" role="tablist">
+        <For each={TABS}>
+          {(tab) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={state.sidebar === tab.id}
+              onClick={() => {
+                setState("sidebar", tab.id);
+                if (tab.id === "reflog") void loadReflog();
+              }}
+            >
+              {tab.label}
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="side-body">
+        <Show when={state.sidebar === "branches"}>
+          <div class="side-tools">
+            <button class="btn" type="button" onClick={() => setDialog({ type: "branch" })}>
+              New branch
+            </button>
+          </div>
+          <ul>
+            <For each={state.branches}>
+              {(branch) => (
+                <li classList={{ current: branch.current }}>
+                  <button
+                    type="button"
+                    disabled={branch.current}
+                    onClick={() => void runOp("Switching", () => rpc("switchBranch", { repo: state.repo, name: branch.name }))}
+                  >
+                    <strong>{branch.name}</strong>
+                    <span>{branch.upstream ?? branch.short}</span>
+                  </button>
+                  <Show when={!branch.current}>
+                    <button
+                      class="mini"
+                      type="button"
+                      onClick={() =>
+                        ask({
+                          title: `Delete ${branch.name}?`,
+                          body: "The branch pointer is removed. Commits stay reachable from the reflog until Git prunes them.",
+                          label: "Delete branch",
+                          danger: true,
+                          run: () => runOp("Deleting branch", () => rpc("deleteBranch", { repo: state.repo, name: branch.name, force: false })),
+                        })
+                      }
+                    >
+                      Delete
+                    </button>
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        <Show when={state.sidebar === "tags"}>
+          <div class="side-tools">
+            <button class="btn" type="button" onClick={() => setDialog({ type: "tag" })}>
+              New tag
+            </button>
+          </div>
+          <ul>
+            <For each={state.tags}>
+              {(tag) => (
+                <li>
+                  <button type="button" onClick={() => void selectCommit(tag.hash)}>
+                    <strong>{tag.name}</strong>
+                    <span>{tag.short}</span>
+                  </button>
+                  <button
+                    class="mini"
+                    type="button"
+                    onClick={() =>
+                      ask({
+                        title: `Delete tag ${tag.name}?`,
+                        body: "This removes the local tag only.",
+                        label: "Delete tag",
+                        danger: true,
+                        run: () => runOp("Deleting tag", () => rpc("deleteTag", { repo: state.repo, name: tag.name })),
+                      })
+                    }
+                  >
+                    Delete
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={state.tags.length === 0}>
+            <p class="hint">No tags yet.</p>
+          </Show>
+        </Show>
+        <Show when={state.sidebar === "stashes"}>
+          <div class="side-tools">
+            <button
+              class="btn"
+              type="button"
+              onClick={() => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }))}
+            >
+              Stash
+            </button>
+          </div>
+          <ul>
+            <For each={state.stashes}>
+              {(stash) => (
+                <li>
+                  <div class="stack">
+                    <strong>{stash.message}</strong>
+                    <span>{stash.name}</span>
+                  </div>
+                  <div class="row-actions">
+                    <button class="mini" type="button" onClick={() => void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index }))}>
+                      Apply
+                    </button>
+                    <button
+                      class="mini"
+                      type="button"
+                      onClick={() =>
+                        ask({
+                          title: "Pop this stash?",
+                          body: "The stash is applied and then removed.",
+                          label: "Pop stash",
+                          run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: stash.index })),
+                        })
+                      }
+                    >
+                      Pop
+                    </button>
+                    <button
+                      class="mini"
+                      type="button"
+                      onClick={() =>
+                        ask({
+                          title: "Drop this stash?",
+                          body: "The stashed changes are discarded.",
+                          label: "Drop stash",
+                          danger: true,
+                          run: () => runOp("Dropping stash", () => rpc("stashDrop", { repo: state.repo, index: stash.index })),
+                        })
+                      }
+                    >
+                      Drop
+                    </button>
+                  </div>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={state.stashes.length === 0}>
+            <p class="hint">Nothing stashed.</p>
+          </Show>
+        </Show>
+        <Show when={state.sidebar === "remotes"}>
+          <ul>
+            <For each={state.remotes}>
+              {(remote) => (
+                <li>
+                  <div class="stack">
+                    <strong>{remote.name}</strong>
+                    <span>{remote.fetchUrl}</span>
+                  </div>
+                  <button class="mini" type="button" onClick={() => void runOp("Fetching", () => rpc("fetch", { repo: state.repo, remote: remote.name }))}>
+                    Fetch
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={state.remotes.length === 0}>
+            <p class="hint">No remotes. Clone a repository or add one with git remote.</p>
+          </Show>
+        </Show>
+        <Show when={state.sidebar === "files"}>
+          <div class="side-tools">
+            <input
+              placeholder="Search tracked files"
+              value={fileQuery()}
+              onInput={(event) => {
+                const query = event.currentTarget.value;
+                setFileQuery(query);
+                window.clearTimeout(timer);
+                timer = window.setTimeout(() => void searchFiles(query), 180);
+              }}
+            />
+          </div>
+          <p class="hint">Type at least two characters. Large repositories stay indexed by Git until you search.</p>
+          <ul>
+            <For each={state.fileHits?.shown ?? []}>
+              {(path) => (
+                <li>
+                  <button type="button" onClick={() => selectPath(path, false)}>
+                    <strong>{path}</strong>
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={state.fileHits?.truncated}>
+            <p class="hint">{state.fileHits?.total} matches. Refine the search to narrow them.</p>
+          </Show>
+        </Show>
+        <Show when={state.sidebar === "reflog"}>
+          <ul>
+            <For each={state.reflog}>
+              {(entry) => (
+                <li>
+                  <button type="button" onClick={() => void selectCommit(entry.hash)}>
+                    <strong>{entry.message}</strong>
+                    <span>
+                      {entry.hash.slice(0, 7)} · {relativeTime(entry.at)}
+                    </span>
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </div>
+    </aside>
+  );
+}

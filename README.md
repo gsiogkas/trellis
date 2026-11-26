@@ -2,47 +2,50 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.2.0** adds the Rust git engine (`trellis-core`). The desktop interface is still the shell from 0.1.0; the daily-driver UI is the next release.
+**Version 0.3.0** is a working client for everyday Git: history and the commit graph, diffs, staging, commit, branches, tags, stashes, remotes, and fetch / pull / push. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
 
-## Stack
+## Run it
 
-| Layer | Choice |
-| --- | --- |
-| Shell | Tauri 2 |
-| Backend | Rust |
-| Git reads and writes | System `git` (hooks, signing, SSH, credentials) |
-| Frontend | TypeScript + SolidJS + Vite |
-| Desktop packaging | Tauri bundles |
+Requirements: Node.js 22+, Rust stable, and Git on your `PATH`. A Linux desktop build also needs WebKitGTK 4.1.
 
-Git operations go through the `git` binary on purpose. That keeps hooks, commit signing, credential helpers, and rebase behavior aligned with the Git you already use. The UI never shells out itself; it talks to Rust over Tauri IPC, or to a local HTTP server during browser development.
-
-## Development
-
-Requirements: Node.js 22+, Rust stable, and a system `git`. Desktop dev on Linux also needs WebKitGTK 4.1.
+Desktop app:
 
 ```bash
 npm install
 npm run tauri dev
 ```
 
-Test the git engine:
+Browser, with the local API (useful while developing the interface):
 
 ```bash
-cargo test -p trellis-core
-```
-
-The frontend alone:
-
-```bash
+npm install
+npm run server
 npm run dev
 ```
 
-Vite serves the UI at `http://localhost:1420`.
+Open `http://127.0.0.1:1420`, paste a repository folder, and choose **Open**. The API listens on `127.0.0.1:4737`.
+
+Day-to-day use is in [docs/usage.md](docs/usage.md). How the pieces fit is in [docs/architecture.md](docs/architecture.md). The assistant is in [docs/ai.md](docs/ai.md). Building and testing is in [docs/development.md](docs/development.md).
+
+## What you can do
+
+- Open, clone, or init a repository. Recent folders are remembered.
+- Read a virtualized commit graph for branches, tags, and remotes. Scroll to load more (up to 5000 commits).
+- Filter the loaded history, or press Enter to search the rest of it.
+- Stage and unstage files or hunks, discard a path (after a confirmation), and commit or amend.
+- Switch, create, and delete branches. Fetch, pull, and push. Publish sets the upstream when a branch has none.
+- Stash, tag, cherry-pick, revert, and undo the last local commit (`reset --soft HEAD~1`).
+- Pick ours or theirs on a conflicted file, then continue with a commit.
+- Draft a commit message offline. **Ask model** calls an OpenAI-compatible endpoint only when you press it and a key is set.
+
+## Still ahead
+
+Interactive rebase, line-level staging, blame, bisect, Git LFS, worktrees, submodules, a file watcher, and auto-update are not in this release. Refresh, or return to the window, reloads the repository. History pages are bounded so a large repo stays responsive.
 
 ## Versioning
 
-Trellis uses semantic versions and annotated git tags (`v0.1.0`, `v0.2.0`, …). See `CHANGELOG.md`.
+Semantic versions, annotated tags (`v0.3.0`). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).

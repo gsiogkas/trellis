@@ -1,0 +1,416 @@
+import { createEffect, createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { errorText, pickDirectory, rpc } from "../api";
+import {
+  ask,
+  clearQuery,
+  commitNow,
+  confirm,
+  dialog,
+  draftMessage,
+  loadAssistMeta,
+  openRepo,
+  refresh,
+  runOp,
+  saveAssist,
+  setConfirm,
+  setDialog,
+  setState,
+  state,
+  toast,
+  toggleTheme,
+} from "../store";
+
+interface Action {
+  id: string;
+  label: string;
+  hint?: string;
+  needsRepo?: boolean;
+  run: () => void;
+}
+
+export function Overlays() {
+  return (
+    <>
+      <Palette />
+      <Confirm />
+      <Dialogs />
+      <Show when={state.toast}>
+        {(item) => (
+          <button class={"toast " + item().kind} type="button" onClick={() => setState("toast", null)}>
+            {item().text}
+          </button>
+        )}
+      </Show>
+    </>
+  );
+}
+
+function Palette() {
+  const [active, setActive] = createSignal(0);
+  const actions = createMemo(() => commands().filter((action) => action.label.toLowerCase().includes(state.paletteQuery.trim().toLowerCase())));
+  createEffect(() => {
+    state.paletteQuery;
+    setActive(0);
+  });
+  return (
+    <Show when={state.palette}>
+      <div class="scrim" onClick={() => setState("palette", false)}>
+        <div class="palette" role="dialog" aria-modal="true" aria-label="Commands" onClick={(event) => event.stopPropagation()}>
+          <input
+            placeholder="Type a command"
+            value={state.paletteQuery}
+            ref={(element) => queueMicrotask(() => element.focus())}
+            onInput={(event) => setState("paletteQuery", event.currentTarget.value)}
+            onKeyDown={(event) => {
+              const list = actions();
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setActive((value) => Math.min(list.length - 1, value + 1));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActive((value) => Math.max(0, value - 1));
+              } else if (event.key === "Enter") {
+                event.preventDefault();
+                list[active()]?.run();
+                setState({ palette: false, paletteQuery: "" });
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setState({ palette: false, paletteQuery: "" });
+              }
+            }}
+          />
+          <ul>
+            <For each={actions()}>
+              {(action, index) => (
+                <li>
+                  <button
+                    type="button"
+                    classList={{ selected: index() === active() }}
+                    onMouseEnter={() => setActive(index())}
+                    onClick={() => {
+                      action.run();
+                      setState({ palette: false, paletteQuery: "" });
+                    }}
+                  >
+                    <span>{action.label}</span>
+                    <Show when={action.hint}>
+                      <kbd>{action.hint}</kbd>
+                    </Show>
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <p class="hint">Ctrl+K commands · Ctrl+O open · Ctrl+Enter commit</p>
+        </div>
+      </div>
+    </Show>
+  );
+}
+
+function commands(): Action[] {
+  const repo = !!state.repo;
+  const all: Action[] = [
+    { id: "open", label: "Open repository", hint: "Ctrl+O", run: () => setDialog({ type: "open" }) },
+    { id: "clone", label: "Clone repository", run: () => setDialog({ type: "clone" }) },
+    { id: "init", label: "Initialize repository", run: () => setDialog({ type: "init" }) },
+    { id: "theme", label: state.theme === "dark" ? "Use light theme" : "Use dark theme", run: toggleTheme },
+    { id: "refresh", label: "Refresh", needsRepo: true, run: () => void refresh() },
+    { id: "fetch", label: "Fetch", needsRepo: true, run: () => void runOp("Fetching", () => rpc("fetch", { repo: state.repo })) },
+    { id: "pull", label: "Pull", needsRepo: true, run: () => void runOp("Pulling", () => rpc("pull", { repo: state.repo })) },
+    { id: "push", label: "Push", needsRepo: true, run: () => void runOp("Pushing", () => rpc("push", { repo: state.repo, setUpstream: false })) },
+    { id: "publish", label: "Publish branch", needsRepo: true, run: () => void runOp("Publishing", () => rpc("push", { repo: state.repo, setUpstream: true })) },
+    { id: "stage", label: "Stage all changes", needsRepo: true, run: () => void runOp("Staging", () => rpc("stageAll", { repo: state.repo })) },
+    { id: "unstage", label: "Unstage all", needsRepo: true, run: () => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo })) },
+    { id: "commit", label: "Commit", hint: "Ctrl+Enter", needsRepo: true, run: () => void commitNow() },
+    { id: "branch", label: "Create branch", needsRepo: true, run: () => setDialog({ type: "branch" }) },
+    { id: "tag", label: "Create tag", needsRepo: true, run: () => setDialog({ type: "tag" }) },
+    { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
+    { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
+    { id: "draft", label: "Draft commit message", needsRepo: true, run: () => void draftMessage("heuristic", "commit") },
+    { id: "explain", label: "Explain changes", needsRepo: true, run: () => void draftMessage("heuristic", "explain") },
+    { id: "model", label: "Ask the configured model", needsRepo: true, run: () => void draftMessage("openai", "commit") },
+    { id: "settings", label: "AI provider settings", run: () => setDialog({ type: "settings" }) },
+    {
+      id: "undo",
+      label: "Undo last commit",
+      needsRepo: true,
+      run: () =>
+        ask({
+          title: "Undo the last commit?",
+          body: "The latest commit is removed and its changes stay staged.",
+          label: "Undo commit",
+          danger: true,
+          run: () => runOp("Undoing commit", () => rpc("undoLastCommit", { repo: state.repo })),
+        }),
+    },
+    { id: "clear", label: "Clear history filter", needsRepo: true, run: clearQuery },
+  ];
+  return all.filter((action) => repo || !action.needsRepo);
+}
+
+function Confirm() {
+  return (
+    <Show when={confirm()}>
+      {(request) => (
+        <div class="scrim" onClick={() => setConfirm(null)}>
+          <div class="modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <h2>{request().title}</h2>
+            <p>{request().body}</p>
+            <div class="modal-actions">
+              <button class="btn" type="button" onClick={() => setConfirm(null)}>
+                Cancel
+              </button>
+              <button
+                class={"btn " + (request().danger ? "danger" : "primary")}
+                type="button"
+                onClick={() => {
+                  const run = request().run;
+                  setConfirm(null);
+                  void run();
+                }}
+              >
+                {request().label}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+function Dialogs() {
+  return (
+    <Show when={dialog()}>
+      {(current) => (
+        <div class="scrim" onClick={() => setDialog(null)}>
+          <div class="modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <Show when={current().type === "open"}>
+              <PathForm title="Open repository" label="Folder" submit="Open" onSubmit={openRepo} browse />
+            </Show>
+            <Show when={current().type === "init"}>
+              <PathForm title="Initialize a repository" label="New folder" submit="Create" onSubmit={(path) => start("Initializing", () => rpc<string>("init", { path }))} />
+            </Show>
+            <Show when={current().type === "clone"}>
+              <CloneForm />
+            </Show>
+            <Show when={current().type === "branch"}>
+              <BranchForm />
+            </Show>
+            <Show when={current().type === "tag"}>
+              <TagForm />
+            </Show>
+            <Show when={current().type === "explain"}>
+              <h2>What changed</h2>
+              <p class="explain">{state.assistText}</p>
+              <div class="modal-actions">
+                <button class="btn primary" type="button" onClick={() => setDialog(null)}>
+                  Close
+                </button>
+              </div>
+            </Show>
+            <Show when={current().type === "settings"}>
+              <SettingsForm />
+            </Show>
+          </div>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+function PathForm(props: { title: string; label: string; submit: string; browse?: boolean; onSubmit: (path: string) => Promise<void> }) {
+  const [path, setPath] = createSignal("");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const input = event.currentTarget.querySelector("input");
+        void props.onSubmit(input?.value ?? path());
+      }}
+    >
+      <h2>{props.title}</h2>
+      <label>
+        {props.label}
+        <input name="path" value={path()} onInput={(event) => setPath(event.currentTarget.value)} />
+      </label>
+      <div class="modal-actions">
+        <Show when={props.browse}>
+          <button
+            class="btn"
+            type="button"
+            onClick={() =>
+              void pickDirectory().then((picked) => {
+                if (picked) void props.onSubmit(picked);
+              })
+            }
+          >
+            Browse
+          </button>
+        </Show>
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          {props.submit}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CloneForm() {
+  const [url, setUrl] = createSignal("");
+  const [dest, setDest] = createSignal("");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void start("Cloning", () => rpc<string>("clone", { url: url(), dest: dest() }));
+      }}
+    >
+      <h2>Clone</h2>
+      <label>
+        URL
+        <input value={url()} placeholder="https:// or git@host:path" onInput={(event) => setUrl(event.currentTarget.value)} />
+      </label>
+      <label>
+        Destination folder
+        <input value={dest()} onInput={(event) => setDest(event.currentTarget.value)} />
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          Clone
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function BranchForm() {
+  const [name, setName] = createSignal("");
+  const [checkout, setCheckout] = createSignal(true);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setDialog(null);
+        void runOp("Creating branch", () => rpc("createBranch", { repo: state.repo, name: name(), checkout: checkout() }));
+      }}
+    >
+      <h2>New branch</h2>
+      <label>
+        Name
+        <input value={name()} onInput={(event) => setName(event.currentTarget.value)} />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={checkout()} onChange={(event) => setCheckout(event.currentTarget.checked)} />
+        Switch to it
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          Create
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TagForm() {
+  const [name, setName] = createSignal("");
+  const [message, setMessage] = createSignal("");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setDialog(null);
+        void runOp("Creating tag", () => rpc("createTag", { repo: state.repo, name: name(), message: message(), rev: state.selectedCommit }));
+      }}
+    >
+      <h2>New tag</h2>
+      <label>
+        Name
+        <input value={name()} onInput={(event) => setName(event.currentTarget.value)} />
+      </label>
+      <label>
+        Annotation
+        <input value={message()} placeholder="Optional. Empty creates a lightweight tag." onInput={(event) => setMessage(event.currentTarget.value)} />
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          Tag
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SettingsForm() {
+  const current = state.assistSettings;
+  const [provider, setProvider] = createSignal(current?.provider ?? "heuristic");
+  const [baseUrl, setBaseUrl] = createSignal(current?.baseUrl ?? "https://api.openai.com/v1");
+  const [model, setModel] = createSignal(current?.model ?? "gpt-4o-mini");
+  const [apiKeyEnv, setApiKeyEnv] = createSignal(current?.apiKeyEnv ?? "TRELLIS_AI_KEY");
+  onMount(() => void loadAssistMeta());
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveAssist({ provider: provider(), baseUrl: baseUrl(), model: model(), apiKeyEnv: apiKeyEnv() }).catch((error) =>
+          toast(errorText(error), "error"),
+        );
+      }}
+    >
+      <h2>AI assistance</h2>
+      <p class="hint">The local draft never leaves the machine. A model is used only when you press Ask model.</p>
+      <label>
+        Default provider
+        <select value={provider()} onChange={(event) => setProvider(event.currentTarget.value)}>
+          <option value="heuristic">Local draft</option>
+          <option value="openai">OpenAI-compatible</option>
+        </select>
+      </label>
+      <label>
+        Base URL
+        <input value={baseUrl()} onInput={(event) => setBaseUrl(event.currentTarget.value)} />
+      </label>
+      <label>
+        Model
+        <input value={model()} onInput={(event) => setModel(event.currentTarget.value)} />
+      </label>
+      <label>
+        API key environment variable
+        <input value={apiKeyEnv()} onInput={(event) => setApiKeyEnv(event.currentTarget.value)} />
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+async function start(label: string, action: () => Promise<string>) {
+  setState("busy", label);
+  try {
+    const path = await action();
+    await openRepo(path);
+  } catch (error) {
+    toast(errorText(error), "error");
+    setState("busy", null);
+  }
+}

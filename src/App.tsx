@@ -1,16 +1,125 @@
-import "./App.css";
+import { onCleanup, onMount, Show } from "solid-js";
+import { Changes } from "./components/Changes";
+import { DiffPane } from "./components/DiffPane";
+import { History } from "./components/History";
+import { Overlays } from "./components/Overlays";
+import { Sidebar } from "./components/Sidebar";
+import { Toolbar } from "./components/Toolbar";
+import { Welcome } from "./components/Welcome";
+import {
+  bindEffects,
+  commitNow,
+  loadAssistMeta,
+  loadRecent,
+  probeServer,
+  refresh,
+  setDialog,
+  setState,
+  state,
+} from "./store";
 
-function App() {
+export default function App() {
+  bindEffects();
+  onMount(() => {
+    void probeServer();
+    void loadRecent();
+    void loadAssistMeta();
+    let lastFocus = 0;
+    const onKey = (event: KeyboardEvent) => {
+      const meta = event.metaKey || event.ctrlKey;
+      if (meta && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setState("palette", !state.palette);
+        return;
+      }
+      if (meta && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        setDialog({ type: "open" });
+        return;
+      }
+      if (meta && event.key === "Enter") {
+        const tag = (event.target as HTMLElement | null)?.tagName;
+        if (tag === "INPUT") return;
+        event.preventDefault();
+        void commitNow();
+        return;
+      }
+      if (event.key === "Escape") {
+        setState("palette", false);
+        setDialog(null);
+      }
+    };
+    const onFocus = () => {
+      if (!state.repo) return;
+      const now = Date.now();
+      if (now - lastFocus < 3000) return;
+      lastFocus = now;
+      void refresh();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("focus", onFocus);
+    onCleanup(() => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("focus", onFocus);
+    });
+  });
+
   return (
-    <main class="shell">
-      <p class="mark">Trellis</p>
-      <h1>Git, with a graph you can grow.</h1>
-      <p class="lede">
-        Foundation build 0.1.0. The desktop shell is in place. History, changes,
-        and commit workflows arrive in the next versions.
-      </p>
-    </main>
+    <div class="app" aria-busy={state.busy ? "true" : "false"}>
+      <Show
+        when={state.repo && state.summary}
+        fallback={
+          <Show when={state.repo} fallback={<Welcome />}>
+            <p class="loading">Reading repository…</p>
+          </Show>
+        }
+      >
+        <Toolbar />
+        <div class="body">
+          <Sidebar />
+          <div class="center" style={`--history: ${Math.round(state.historyRatio * 100)}%`}>
+            <History />
+            <div
+              class="splitter"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize history and diff"
+              onPointerDown={(event) => dragSplitter(event)}
+            />
+            <DiffPane />
+          </div>
+          <Changes />
+        </div>
+        <footer class="statusbar">
+          <span title={state.summary?.path ?? ""}>{state.summary?.path}</span>
+          <span>
+            {state.busy ??
+              (state.commits.length === 1 ? "1 commit loaded" : `${state.commits.length} commits loaded`)}
+          </span>
+          <span>{state.version}</span>
+        </footer>
+      </Show>
+      <Overlays />
+      <Show when={state.busy}>
+        <div class="progress" />
+      </Show>
+    </div>
   );
 }
 
-export default App;
+function dragSplitter(event: PointerEvent) {
+  const parent = (event.currentTarget as HTMLElement).parentElement;
+  if (!parent) return;
+  event.preventDefault();
+  const move = (ev: PointerEvent) => {
+    const rect = parent.getBoundingClientRect();
+    const ratio = (ev.clientY - rect.top) / rect.height;
+    setState("historyRatio", Math.min(0.75, Math.max(0.22, ratio)));
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}

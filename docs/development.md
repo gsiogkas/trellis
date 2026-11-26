@@ -1,0 +1,55 @@
+# Development
+
+## Requirements
+
+- Rust stable (edition 2024) and Cargo
+- Node.js 22+
+- Git 2.29 or newer (`--end-of-options`)
+- Linux desktop builds also need WebKitGTK 4.1
+
+## Browser workflow
+
+Two processes:
+
+```bash
+npm install
+npm run server    # API on http://127.0.0.1:4737
+npm run dev       # UI on http://127.0.0.1:1420
+```
+
+Vite proxies `/api` to the Rust server. Open a repository by pasting its folder path. Recent repositories are stored in the Trellis config directory (`$XDG_CONFIG_HOME/trellis` or `~/.config/trellis`).
+
+Override the API port with `TRELLIS_PORT`. Override the config directory with `TRELLIS_CONFIG_DIR`.
+
+## Desktop workflow
+
+```bash
+npm install
+npm run tauri dev
+```
+
+The window talks to Rust directly. It does not need `npm run server`.
+
+## Tests
+
+```bash
+cargo test -p trellis-core
+npx tsc --noEmit --project tsconfig.json
+npm run build
+```
+
+Core tests create temporary repositories and do not touch your global Git config. They set `user.name` only inside those temp repos.
+
+## Layout
+
+```
+src/                 SolidJS interface
+src-tauri/           Tauri shell
+crates/trellis-core/ Git engine and rpc
+crates/trellis-server/ Local HTTP API
+docs/                Usage and architecture
+```
+
+## Versioning
+
+`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.3.0`). Record user-visible changes in `CHANGELOG.md`.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Desktop interface for history, the commit graph, diffs, the working tree, and the branch sidebar.
+- Stage, unstage, hunk stage, discard, commit, amend, checkout, fetch, pull, push, stash, tags, clone, and init from the window.
+- Local API (`trellis-server`) so the same UI runs in a browser during development.
+- Command palette, keyboard shortcuts, light and dark themes, and an offline commit draft with an optional model provider.
+
 ## 0.2.0
 
 - Rust git engine: status, virtualized-ready history graph, diffs, branches, tags, remotes, stashes, and reflog.
