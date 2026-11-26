@@ -6,7 +6,7 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 
 - **Ribbon** at the top: large labeled icons (Fetch, Pull, Push/Publish, Stash; repo + branch + New Branch; Open, Commands, Insight, Theme, Refresh, Undo). Icons live here, not as decoration on every list row.
 - **Vertical sidebar menu**: Files, Branches, Tags, Stashes, Remotes, LFS, Worktrees, Reflog — one selected row with icon, label, optional count. Not wrapping pills.
-- **Center**: history (with its own filter bar) above a splitter, then diff/blame.
+- **Center**: history (with its own filter bar) above a splitter, then a framed pane: Diff / Blame / Edit / Terminal.
 - **Right**: Changes explorer (Conflicts / Staged / Unstaged / Untracked) and commit box.
 - **Status bar** at the bottom.
 
@@ -17,9 +17,11 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 - Edit opens via **double-click** or **right-click → Edit**, not a per-row Edit button.
 - Diff/blame lines have **no thick borders** between rows (reset button chrome: `border: 0`, no default appearance).
 
-## Editor
+## Editor and terminal
 
-- Modal is **framed**: chrome header (title + Close/Save), path row, then a bordered code pane. Not a floating unframed textarea.
+- Prefer the **center frame** for Edit (same chrome as Diff/Blame). Modal remains available via Settings → “Open files in”.
+- Framed editor: chrome header, path row, bordered code pane — not an unframed floating textarea.
+- **Terminal** is a minimal non-interactive command runner in the same frame (repo cwd, captured output, timeout).
 
 ## Themes
 

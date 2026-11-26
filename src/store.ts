@@ -9,7 +9,9 @@ import type {
   ConfirmRequest,
   DialogRequest,
   Blame,
+  CenterMode,
   Diff,
+  EditorPlacement,
   FileList,
   ImageDiff,
   LfsStatus,
@@ -28,6 +30,11 @@ export type ThemeId = (typeof THEMES)[number];
 function loadTheme(): ThemeId {
   const saved = localStorage.getItem("trellis-theme");
   return (THEMES as readonly string[]).includes(saved ?? "") ? (saved as ThemeId) : "dark";
+}
+
+function loadEditorPlacement(): EditorPlacement {
+  const saved = localStorage.getItem("trellis-editor-placement");
+  return saved === "modal" ? "modal" : "frame";
 }
 
 export const [state, setState] = createStore({
@@ -54,7 +61,8 @@ export const [state, setState] = createStore({
   diffNonce: 0,
   imageDiff: null as ImageDiff | null,
   imageDiffLoading: false,
-  showBlame: false,
+  centerMode: "diff" as CenterMode,
+  editorPlacement: loadEditorPlacement() as EditorPlacement,
   blame: null as Blame | null,
   blameLoading: false,
   logLimit: 300,
@@ -102,11 +110,15 @@ export function bindEffects() {
   });
 
   createEffect(() => {
+    localStorage.setItem("trellis-editor-placement", state.editorPlacement);
+  });
+
+  createEffect(() => {
     const repo = state.repo;
     const path = state.selectedPath;
     const rev = state.selectedCommit;
     const staged = state.diffStaged;
-    const blaming = state.showBlame;
+    const mode = state.centerMode;
     state.diffNonce;
     if (!repo || !path) {
       setState({
@@ -119,8 +131,11 @@ export function bindEffects() {
       });
       return;
     }
+    if (mode === "edit" || mode === "terminal") {
+      return;
+    }
     const gen = ++diffGen;
-    if (blaming) {
+    if (mode === "blame") {
       setState({ blameLoading: true, diffLoading: false, diff: null, imageDiff: null, imageDiffLoading: false });
       rpc<Blame>("blame", { repo, path, rev })
         .then((blame) => {
@@ -319,7 +334,7 @@ export function selectWorkingCopy() {
     filesLoading: false,
     selectedPath: null,
     diffStaged: false,
-    showBlame: false,
+    centerMode: state.centerMode === "terminal" ? "terminal" : "diff",
   });
 }
 
@@ -330,7 +345,7 @@ export async function selectCommit(hash: string) {
     diffStaged: false,
     commitFiles: [],
     filesLoading: true,
-    showBlame: false,
+    centerMode: state.centerMode === "terminal" ? "terminal" : "diff",
   });
   await loadCommitFiles(hash);
 }
@@ -486,7 +501,32 @@ export function toggleChangePick(path: string) {
 }
 
 export function openEditor(path?: string) {
-  setDialog({ type: "editor", path });
+  const target = path ?? state.selectedPath ?? undefined;
+  if (state.editorPlacement === "modal") {
+    setDialog({ type: "editor", path: target });
+    return;
+  }
+  if (target) {
+    setState({
+      selectedPath: target,
+      selectedCommit: null,
+      centerMode: "edit",
+    });
+  } else {
+    setState("centerMode", "edit");
+  }
+}
+
+export function openTerminal() {
+  setState("centerMode", "terminal");
+}
+
+export function setCenterMode(mode: CenterMode) {
+  setState("centerMode", mode);
+}
+
+export function setEditorPlacement(placement: EditorPlacement) {
+  setState("editorPlacement", placement);
 }
 
 export async function saveAssist(settings: AssistSettings) {

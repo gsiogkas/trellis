@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, files, lfs, read, recent, write};
+use crate::{VERSION, assist, files, lfs, read, recent, shell, write};
 
 #[derive(Deserialize)]
 struct Empty {}
@@ -69,6 +69,13 @@ struct WriteFileArgs {
     repo: String,
     path: String,
     text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShellArgs {
+    repo: String,
+    command: String,
 }
 
 #[derive(Deserialize)]
@@ -338,6 +345,10 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "lfsPush" => {
             let args = decode::<RepoArgs>(args)?;
             json!(lfs::push(&args.repo)?)
+        }
+        "runShell" => {
+            let args = decode::<ShellArgs>(args)?;
+            json!(shell::run_in_repo(&args.repo, &args.command)?)
         }
         "writeFile" => {
             let args = decode::<WriteFileArgs>(args)?;

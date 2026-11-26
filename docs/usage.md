@@ -45,7 +45,11 @@ When you stage files, Trellis suggests a commit message. Keep it, edit it, or pr
 
 ## Edit a file
 
-From the file explorer, the diff toolbar, or the command palette (**Edit file**), open a text file. Save writes the working tree; Trellis refreshes so the change shows in Changes. Binary and oversized files stay outside the editor.
+From the file explorer, the center **Edit** tab, or the command palette (**Edit file**), open a text file in the center frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Changes. Binary and oversized files stay outside the editor.
+
+## Terminal
+
+**Terminal** in the center pane (or the ribbon) runs a non-interactive shell command in the repository folder and shows stdout/stderr. There is a 60s timeout; output is capped. This is not a full PTY — use your system terminal for interactive tools.
 
 ## Branches, tags, stashes, remotes
 

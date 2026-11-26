@@ -1,14 +1,16 @@
-import { createSignal, onMount, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { errorText, rpc } from "../api";
-import { refresh, setDialog, setState, state, toast } from "../store";
+import { refresh, setCenterMode, setDialog, setState, state, toast } from "../store";
 import type { TextFile } from "../types";
 
-export function EditorForm(props: { path?: string }) {
+export function EditorForm(props: { path?: string; framed?: boolean }) {
+  const framed = () => !!props.framed;
   const [path, setPath] = createSignal(props.path ?? state.selectedPath ?? "");
   const [text, setText] = createSignal("");
   const [meta, setMeta] = createSignal<TextFile | null>(null);
   const [dirty, setDirty] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
+  const [loadedFor, setLoadedFor] = createSignal("");
 
   async function load(target: string) {
     if (!state.repo || !target.trim()) return;
@@ -19,6 +21,7 @@ export function EditorForm(props: { path?: string }) {
       setPath(file.path);
       setText(file.text);
       setDirty(false);
+      setLoadedFor(file.path);
       if (file.binary) toast("Binary files open outside Trellis", "error");
       else if (file.truncated) toast("File truncated for the editor; save is disabled");
     } catch (error) {
@@ -28,13 +31,20 @@ export function EditorForm(props: { path?: string }) {
     }
   }
 
-  onMount(() => {
-    if (path()) void load(path());
+  createEffect(() => {
+    const next = (props.path ?? (framed() ? state.selectedPath : undefined) ?? "").trim();
+    if (next && next !== loadedFor()) void load(next);
   });
+
+  function close() {
+    if (framed()) setCenterMode("diff");
+    else setDialog(null);
+  }
 
   return (
     <form
       class="editor-form"
+      classList={{ framed: framed() }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!state.repo || !meta()?.writable || meta()?.binary) return;
@@ -71,8 +81,8 @@ export function EditorForm(props: { path?: string }) {
           </Show>
         </div>
         <div class="modal-actions">
-          <button class="btn" type="button" onClick={() => setDialog(null)}>
-            Close
+          <button class="btn" type="button" onClick={close}>
+            {framed() ? "Back to Diff" : "Close"}
           </button>
           <button class="btn primary" type="submit" disabled={!meta()?.writable || meta()?.binary || !dirty()}>
             Save

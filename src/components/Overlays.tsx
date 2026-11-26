@@ -11,6 +11,8 @@ import {
   loadWorktrees,
   openEditor,
   openRepo,
+  openTerminal,
+  setEditorPlacement,
   refresh,
   runOp,
   saveAssist,
@@ -130,6 +132,12 @@ function commands(): Action[] {
     { id: "worktree", label: "Add worktree", needsRepo: true, run: () => setDialog({ type: "worktree" }) },
     { id: "tag", label: "Create tag", needsRepo: true, run: () => setDialog({ type: "tag" }) },
     { id: "edit", label: "Edit file", needsRepo: true, run: () => openEditor(state.selectedPath ?? undefined) },
+    { id: "terminal", label: "Open terminal", needsRepo: true, run: () => openTerminal() },
+    {
+      id: "editor-place",
+      label: state.editorPlacement === "frame" ? "Open editor in modal" : "Open editor in frame",
+      run: () => setEditorPlacement(state.editorPlacement === "frame" ? "modal" : "frame"),
+    },
     { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
     { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
     { id: "draft", label: "Draft commit message", needsRepo: true, run: () => void draftMessage("heuristic", "commit") },
@@ -229,7 +237,7 @@ function Dialogs() {
               <WorktreeForm />
             </Show>
             <Show when={current().type === "editor"}>
-              <EditorForm path={editorPath(current())} />
+              <EditorForm path={editorPath(current())} framed={false} />
             </Show>
             <Show when={current().type === "insight"}>
               <h2>Repository insight</h2>
@@ -464,8 +472,19 @@ function SettingsForm() {
         );
       }}
     >
-      <h2>AI assistance</h2>
-      <p class="hint">The local draft never leaves the machine. A model is used only when you press Ask model.</p>
+      <h2>Settings</h2>
+      <p class="hint">Editor placement and AI assistance. The local draft never leaves the machine.</p>
+      <label>
+        Open files in
+        <select
+          value={state.editorPlacement}
+          onChange={(event) => setEditorPlacement(event.currentTarget.value === "modal" ? "modal" : "frame")}
+        >
+          <option value="frame">Center frame (Diff / Blame / Edit / Terminal)</option>
+          <option value="modal">Modal dialog</option>
+        </select>
+      </label>
+      <h3>AI assistance</h3>
       <label>
         Default provider
         <select value={provider()} onChange={(event) => setProvider(event.currentTarget.value)}>

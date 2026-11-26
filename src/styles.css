@@ -759,6 +759,12 @@ textarea { resize: vertical; min-height: 88px; }
   width: 100%;
   min-height: 520px;
 }
+.editor-form.framed {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  background: var(--bg);
+}
 .editor-chrome {
   display: flex;
   align-items: flex-start;
@@ -805,8 +811,54 @@ textarea { resize: vertical; min-height: 88px; }
   outline: none;
 }
 .editor-area:focus { outline: none; box-shadow: none; }
+.editor-form.framed .editor-frame {
+  margin: 10px 12px 12px;
+  min-height: 0;
+  flex: 1;
+}
+.editor-form.framed .editor-area { min-height: 0; }
+.terminal-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.terminal-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  font-family: ui-monospace, "Cascadia Code", "Noto Sans Mono", monospace;
+  font-size: 12px;
+  background: var(--bg-sunken);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.terminal-entry { margin-bottom: 12px; }
+.terminal-cmd { color: var(--text); margin-bottom: 4px; }
+.terminal-out, .terminal-err {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+.terminal-err { color: var(--danger); }
+.terminal-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-raised);
+}
+.terminal-input input {
+  flex: 1;
+  font-family: ui-monospace, "Cascadia Code", "Noto Sans Mono", monospace;
+}
+.prompt { color: var(--accent); font-weight: 700; font-family: ui-monospace, "Cascadia Code", "Noto Sans Mono", monospace; }
 .modal form, .modal { display: flex; flex-direction: column; gap: 10px; }
 .modal.editor-modal { gap: 0; }
+.modal h3 { margin: 8px 0 0; font-size: 13px; }
 .palette ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow: auto; }
 .palette button { flex-direction: row; justify-content: space-between; align-items: center; }
 .palette button.selected { background: var(--selection); }

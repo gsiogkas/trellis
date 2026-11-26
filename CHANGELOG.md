@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- Edit and a minimal terminal open in the center Diff/Blame frame by default (modal editor still configurable in Settings).
+- `runShell` runs non-interactive commands in the repository folder with captured output.
+
 ## 0.12.0
 
 - Git LFS sidebar: list tracked files, show install status, Pull and Push through system `git lfs`.

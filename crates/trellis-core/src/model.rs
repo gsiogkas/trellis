@@ -261,6 +261,16 @@ pub struct LfsStatus {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct ShellResult {
+    pub code: i32,
+    pub stdout: String,
+    pub stderr: String,
+    pub truncated: bool,
+    pub cwd: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct WorktreeInfo {
     pub path: String,
     pub head: String,

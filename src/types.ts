@@ -248,6 +248,17 @@ export interface LfsStatus {
   files: LfsFile[];
 }
 
+export interface ShellResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+  truncated: boolean;
+  cwd: string;
+}
+
+export type CenterMode = "diff" | "blame" | "edit" | "terminal";
+export type EditorPlacement = "frame" | "modal";
+
 export type SidebarTab =
   | "branches"
   | "tags"

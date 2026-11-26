@@ -1,8 +1,10 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
-import { isImagePath, openEditor, runOp, selectCommit, setState, state } from "../store";
+import { isImagePath, openEditor, openTerminal, runOp, selectCommit, setCenterMode, setState, state } from "../store";
 import type { BlameLine, DiffFile, DiffHunk, DiffLine, ImageBlob } from "../types";
+import { EditorForm } from "./Editor";
+import { TerminalPanel } from "./Terminal";
 
 type FlatRow =
   | { kind: "file"; file: DiffFile; height: number }
@@ -73,21 +75,43 @@ export function DiffPane() {
       .map((key) => Number(key.split(":")[1]))
       .filter((value) => Number.isFinite(value));
 
+  const mode = () => state.centerMode;
+
   return (
     <section class="diff-pane">
       <header class="diff-toolbar">
-        <strong>{state.selectedPath ?? "Diff"}</strong>
-        <Show when={state.selectedPath}>
-          <div class="segmented">
-            <button type="button" aria-pressed={!state.showBlame} onClick={() => setState("showBlame", false)}>
-              Diff
-            </button>
-            <button type="button" aria-pressed={state.showBlame} onClick={() => setState("showBlame", true)}>
-              Blame
-            </button>
-          </div>
-        </Show>
-        <Show when={!state.showBlame && state.selectedCommit === null && state.selectedPath && fileHasBoth()}>
+        <strong>
+          {mode() === "terminal"
+            ? "Terminal"
+            : mode() === "edit"
+              ? state.selectedPath ?? "Edit"
+              : (state.selectedPath ?? "Diff")}
+        </strong>
+        <div class="segmented">
+          <button type="button" aria-pressed={mode() === "diff"} onClick={() => setCenterMode("diff")}>
+            Diff
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode() === "blame"}
+            disabled={!state.selectedPath}
+            onClick={() => setCenterMode("blame")}
+          >
+            Blame
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode() === "edit"}
+            disabled={!state.selectedPath || (!!state.selectedPath && isImagePath(state.selectedPath))}
+            onClick={() => openEditor(state.selectedPath ?? undefined)}
+          >
+            Edit
+          </button>
+          <button type="button" aria-pressed={mode() === "terminal"} onClick={() => openTerminal()}>
+            Terminal
+          </button>
+        </div>
+        <Show when={mode() === "diff" && state.selectedCommit === null && state.selectedPath && fileHasBoth()}>
           <div class="segmented">
             <button type="button" aria-pressed={!state.diffStaged} onClick={() => setDiffSide(false)}>
               Unstaged
@@ -97,7 +121,7 @@ export function DiffPane() {
             </button>
           </div>
         </Show>
-        <Show when={!state.showBlame && state.selectedCommit === null && selectedCount() > 0}>
+        <Show when={mode() === "diff" && state.selectedCommit === null && selectedCount() > 0}>
           <button
             class="mini"
             type="button"
@@ -130,69 +154,22 @@ export function DiffPane() {
             Clear
           </button>
         </Show>
-        <Show when={state.selectedPath && state.selectedCommit === null && !isImagePath(state.selectedPath)}>
-          <button class="mini" type="button" onClick={() => openEditor(state.selectedPath ?? undefined)}>
-            Edit
-          </button>
-        </Show>
         <Show when={state.diff?.truncated || state.blame?.truncated || state.imageDiff?.before?.truncated || state.imageDiff?.after?.truncated}>
           <span class="hint">Output truncated for speed.</span>
         </Show>
-        <Show when={state.diffLoading || state.blameLoading || state.imageDiffLoading}>
+        <Show when={(mode() === "diff" || mode() === "blame") && (state.diffLoading || state.blameLoading || state.imageDiffLoading)}>
           <span class="hint">Loading…</span>
         </Show>
       </header>
-      <Show
-        when={state.selectedPath}
-        fallback={<p class="empty-copy">Select a commit or a changed file to read the diff.</p>}
-      >
-        <Show
-          when={state.showBlame}
-          fallback={
-            <Show
-              when={state.selectedPath && isImagePath(state.selectedPath) && state.imageDiff}
-              fallback={
-                <Show when={state.diff} fallback={<p class="empty-copy">No diff for this selection.</p>}>
-                  <div
-                    class="diff-scroll"
-                    ref={(element) => queueMicrotask(() => setViewHeight(element.clientHeight))}
-                    onScroll={(event) => {
-                      const element = event.currentTarget;
-                      setScrollTop(element.scrollTop);
-                      setViewHeight(element.clientHeight);
-                    }}
-                  >
-                    <div style={{ height: virtual() ? `${total()}px` : "auto", position: "relative" }}>
-                      <div style={{ transform: virtual() ? `translateY(${offset()}px)` : "none" }}>
-                        <For each={visible()}>
-                          {(row) => (
-                            <DiffRow
-                              row={row}
-                              selected={selected()}
-                              onToggle={(hunkIndex, lineIndex) => {
-                                const key = `${hunkIndex}:${lineIndex}`;
-                                setSelected((prev) => {
-                                  const next = { ...prev };
-                                  if (next[key]) delete next[key];
-                                  else next[key] = true;
-                                  return next;
-                                });
-                              }}
-                              selectionForHunk={selectionForHunk}
-                              clearSelection={() => setSelected({})}
-                            />
-                          )}
-                        </For>
-                      </div>
-                    </div>
-                  </div>
-                </Show>
-              }
-            >
-              <ImageDiffView />
-            </Show>
-          }
-        >
+
+      <Show when={mode() === "terminal"}>
+        <TerminalPanel />
+      </Show>
+      <Show when={mode() === "edit"}>
+        <EditorForm path={state.selectedPath ?? undefined} framed />
+      </Show>
+      <Show when={mode() === "blame"}>
+        <Show when={state.selectedPath} fallback={<p class="empty-copy">Select a file to blame.</p>}>
           <Show when={state.blame} fallback={<p class="empty-copy">No blame for this file.</p>}>
             <div
               class="diff-scroll blame-scroll"
@@ -216,6 +193,52 @@ export function DiffPane() {
                 </div>
               </div>
             </div>
+          </Show>
+        </Show>
+      </Show>
+      <Show when={mode() === "diff"}>
+        <Show when={state.selectedPath} fallback={<p class="empty-copy">Select a commit or a changed file to read the diff.</p>}>
+          <Show
+            when={isImagePath(state.selectedPath!) && state.imageDiff}
+            fallback={
+              <Show when={state.diff} fallback={<p class="empty-copy">No diff for this selection.</p>}>
+                <div
+                  class="diff-scroll"
+                  ref={(element) => queueMicrotask(() => setViewHeight(element.clientHeight))}
+                  onScroll={(event) => {
+                    const element = event.currentTarget;
+                    setScrollTop(element.scrollTop);
+                    setViewHeight(element.clientHeight);
+                  }}
+                >
+                  <div style={{ height: virtual() ? `${total()}px` : "auto", position: "relative" }}>
+                    <div style={{ transform: virtual() ? `translateY(${offset()}px)` : "none" }}>
+                      <For each={visible()}>
+                        {(row) => (
+                          <DiffRow
+                            row={row}
+                            selected={selected()}
+                            onToggle={(hunkIndex, lineIndex) => {
+                              const key = `${hunkIndex}:${lineIndex}`;
+                              setSelected((prev) => {
+                                const next = { ...prev };
+                                if (next[key]) delete next[key];
+                                else next[key] = true;
+                                return next;
+                              });
+                            }}
+                            selectionForHunk={selectionForHunk}
+                            clearSelection={() => setSelected({})}
+                          />
+                        )}
+                      </For>
+                    </div>
+                  </div>
+                </div>
+              </Show>
+            }
+          >
+            <ImageDiffView />
           </Show>
         </Show>
       </Show>

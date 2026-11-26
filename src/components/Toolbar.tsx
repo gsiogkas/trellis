@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import { rpc } from "../api";
 import { branchLabel } from "../format";
 import { Icon, type IconName } from "../icons";
-import { ask, draftMessage, refresh, runOp, setDialog, setState, state, toggleTheme } from "../store";
+import { ask, draftMessage, openTerminal, refresh, runOp, setDialog, setState, state, toggleTheme } from "../store";
 
 export function Toolbar() {
   const label = () => branchLabel(state.summary?.branch ?? null, !!state.summary?.detached, state.summary?.headShort ?? null);
@@ -70,6 +70,7 @@ export function Toolbar() {
 
       <div class="ribbon-group ribbon-end">
         <RibbonAction icon="open" label="Open" title="Open another repository" onClick={() => setDialog({ type: "open" })} />
+        <RibbonAction icon="console" label="Terminal" title="Open the minimal terminal frame" onClick={() => openTerminal()} />
         <RibbonAction icon="commands" label="Commands" title="Command palette (Ctrl+K)" onClick={() => setState("palette", true)} />
         <RibbonAction
           icon="spark"
