@@ -61,6 +61,7 @@ Pick a view from the left sidebar menu.
 - **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
 - **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
+- **Submodules**: lists submodule paths and status. **Update** / **Update all** run `git submodule update --init --recursive`. Click a path to open that checkout as a repository.
 - **LFS**: lists Git LFS tracked paths (when git-lfs is installed). **Pull** / **Push** run `git lfs pull` and `git lfs push --all`. Click a path to open its diff or image preview.
 - **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
 
@@ -107,6 +108,10 @@ With a commit selected:
 ## Themes
 
 **Theme** in the toolbar cycles **dark**, **light**, **slate**, and **forest**. The choice is remembered in this browser or webview. The command palette also advances the theme.
+
+## Desktop updates
+
+In the packaged desktop app, **Settings → Check for updates** (or the command palette) asks the configured release feed for a newer signed build. If one is available you can download, install, and restart. The browser / `npm run server` workflow does not update itself.
 
 ## Auto-refresh
 

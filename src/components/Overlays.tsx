@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onMount, Show } from "solid-js";
-import { errorText, pickDirectory, rpc } from "../api";
+import { errorText, isTauri, pickDirectory, rpc } from "../api";
 import {
   ask,
   clearQuery,
@@ -23,6 +23,7 @@ import {
   toast,
   toggleTheme,
 } from "../store";
+import { checkForUpdate, installAvailableUpdate } from "../update";
 import { EditorForm } from "./Editor";
 
 interface Action {
@@ -120,6 +121,7 @@ function commands(): Action[] {
     { id: "clone", label: "Clone repository", run: () => setDialog({ type: "clone" }) },
     { id: "init", label: "Initialize repository", run: () => setDialog({ type: "init" }) },
     { id: "theme", label: `Next theme (now ${state.theme})`, run: toggleTheme },
+    { id: "update", label: "Check for updates", run: () => void promptUpdate() },
     { id: "refresh", label: "Refresh", needsRepo: true, run: () => void refresh() },
     { id: "fetch", label: "Fetch", needsRepo: true, run: () => void runOp("Fetching", () => rpc("fetch", { repo: state.repo })) },
     { id: "pull", label: "Pull", needsRepo: true, run: () => void runOp("Pulling", () => rpc("pull", { repo: state.repo })) },
@@ -488,6 +490,41 @@ function WorktreeForm() {
   );
 }
 
+async function promptUpdate() {
+  if (!isTauri()) {
+    toast("Updates are only available in the desktop app");
+    return;
+  }
+  setState("busy", "Checking for updates");
+  try {
+    const result = await checkForUpdate();
+    if (result.kind === "upToDate") {
+      toast("You are on the latest version");
+      return;
+    }
+    if (result.kind === "error") {
+      toast(result.message, "error");
+      return;
+    }
+    if (result.kind === "unsupported") {
+      toast("Updates are only available in the desktop app");
+      return;
+    }
+    ask({
+      title: `Update to ${result.version}?`,
+      body: result.notes?.trim() || "Download and install this update, then Trellis will restart.",
+      label: "Install and restart",
+      run: async () => {
+        setState("busy", "Installing update");
+        const installed = await installAvailableUpdate();
+        if (installed.kind === "error") toast(installed.message, "error");
+      },
+    });
+  } finally {
+    setState("busy", null);
+  }
+}
+
 function SettingsForm() {
   const current = state.assistSettings;
   const [provider, setProvider] = createSignal(current?.provider ?? "heuristic");
@@ -516,6 +553,15 @@ function SettingsForm() {
           <option value="modal">Modal dialog</option>
         </select>
       </label>
+      <Show when={isTauri()}>
+        <h3>Desktop updates</h3>
+        <p class="hint">Checks the published release feed and installs a signed build when one is newer.</p>
+        <div class="row-actions" style={{ "margin-bottom": "12px" }}>
+          <button class="btn" type="button" onClick={() => void promptUpdate()}>
+            Check for updates
+          </button>
+        </div>
+      </Show>
       <h3>AI assistance</h3>
       <label>
         Default provider

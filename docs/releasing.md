@@ -1,0 +1,57 @@
+# Releasing desktop builds
+
+Trellis uses the Tauri updater plugin. Signed installers publish a static `latest.json` feed that the desktop app checks from **Settings → Check for updates** or the command palette.
+
+## Signing keys
+
+The public key lives in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) and is also mirrored in `src-tauri/updater.key.pub`.
+
+The matching private key must stay secret. Keep it outside the repository (or as a CI secret). Locally:
+
+```bash
+export TAURI_SIGNING_PRIVATE_KEY="/path/to/updater.key"
+# optional if the key has a password:
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+```
+
+To rotate keys for a fork, generate a new pair and replace the pubkey in `tauri.conf.json`:
+
+```bash
+npm run tauri signer generate -- -w ./src-tauri/updater.key
+```
+
+## Build artifacts
+
+```bash
+npm run tauri build
+```
+
+With `bundle.createUpdaterArtifacts` enabled, Tauri writes the installers plus `.sig` signature files next to them.
+
+## Update feed
+
+Host `latest.json` at the endpoint configured under `plugins.updater.endpoints` (default: GitHub Releases `…/latest/download/latest.json`). Example shape:
+
+```json
+{
+  "version": "0.17.0",
+  "notes": "What changed",
+  "pub_date": "2026-11-26T12:00:00Z",
+  "platforms": {
+    "linux-x86_64": {
+      "url": "https://github.com/cvrlab/trellis/releases/download/v0.17.0/Trellis_0.17.0_amd64.AppImage",
+      "signature": "<contents of the .sig file>"
+    },
+    "darwin-aarch64": {
+      "url": "https://github.com/cvrlab/trellis/releases/download/v0.17.0/Trellis.app.tar.gz",
+      "signature": "<contents of the .sig file>"
+    },
+    "windows-x86_64": {
+      "url": "https://github.com/cvrlab/trellis/releases/download/v0.17.0/Trellis_0.17.0_x64-setup.exe",
+      "signature": "<contents of the .sig file>"
+    }
+  }
+}
+```
+
+Upload the platform installers, their `.sig` files, and `latest.json` with the GitHub release for that version tag.

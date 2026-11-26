@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0
+
+- Desktop auto-update: check and install signed builds from the release feed (Settings / command palette). See `docs/releasing.md`.
+
 ## 0.16.0
 
 - Submodules sidebar: list status, Update one or all (`git submodule update --init --recursive`), open a submodule as a repository.
