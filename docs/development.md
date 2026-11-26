@@ -40,6 +40,14 @@ npm run build
 
 Core tests create temporary repositories and do not touch your global Git config. They set `user.name` only inside those temp repos.
 
+## Large-repo bench
+
+```bash
+cargo run -p trellis-core --example bench_repo -- /devel/dev/oss/depthai
+```
+
+See [large-repos.md](large-repos.md) for the DepthAI demo walkthrough and sample timings.
+
 ## Layout
 
 ```
@@ -52,4 +60,4 @@ docs/                Usage and architecture
 
 ## Versioning
 
-`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.7.0`). Record user-visible changes in `CHANGELOG.md`.
+`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.7.1`). Record user-visible changes in `CHANGELOG.md`.

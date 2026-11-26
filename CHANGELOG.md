@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Document the DepthAI large-repo demo and add `bench_repo` to time `watchStamp`, workspace, and log against a multi-thousand-commit tree.
+
 ## 0.7.0
 
 - Line-level stage and unstage: click changed lines in the working-tree diff, then stage or unstage the selection (or use the hunk button when lines are selected).

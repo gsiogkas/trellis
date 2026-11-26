@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.7.0** is a working client for everyday Git: history and the commit graph, diffs, blame, file/hunk/line staging, commit, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. The window auto-refreshes when the repository changes outside Trellis. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
+**Version 0.7.1** is a working client for everyday Git: history and the commit graph, diffs, blame, file/hunk/line staging, commit, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. The window auto-refreshes when the repository changes outside Trellis. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
 
 ## Run it
 
