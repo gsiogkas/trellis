@@ -1,4 +1,4 @@
-export const VERSION = "0.10.2";
+export const VERSION = "0.10.3";
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

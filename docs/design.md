@@ -1,0 +1,37 @@
+# Design lock (v0.10.2+)
+
+This is the locked look-and-feel. Prefer new features that fit it. Do not redesign chrome, spacing, or icon placement unless the user asks.
+
+## Shell
+
+- **Ribbon** at the top: large labeled icons (Fetch, Pull, Push/Publish, Stash; repo + branch + New Branch; Open, Commands, Insight, Theme, Refresh, Undo). Icons live here, not as decoration on every list row.
+- **Vertical sidebar menu**: Files, Branches, Tags, Stashes, Remotes, Worktrees, Reflog — one selected row with icon, label, optional count. Not wrapping pills.
+- **Center**: history (with its own filter bar) above a splitter, then diff/blame.
+- **Right**: Changes explorer (Conflicts / Staged / Unstaged / Untracked) and commit box.
+- **Status bar** at the bottom.
+
+## Density and lists
+
+- File tree rows are **dense** (~22px), one line each: chevron/type icon + **visible name** + optional status badge.
+- Tree names must stay readable: row flex is **horizontal**; never column-stack icons above names inside a fixed-height row.
+- Edit opens via **double-click** or **right-click → Edit**, not a per-row Edit button.
+- Diff/blame lines have **no thick borders** between rows (reset button chrome: `border: 0`, no default appearance).
+
+## Editor
+
+- Modal is **framed**: chrome header (title + Close/Save), path row, then a bordered code pane. Not a floating unframed textarea.
+
+## Themes
+
+- Tokens live on `:root` / `[data-theme]`: `--bg`, `--bg-raised`, `--bg-sunken`, `--line`, `--text`, `--muted`, `--accent`, `--diff-*`, etc.
+- Diff readability uses `--diff-add-bg` / `--diff-del-bg` (and fg), not faint hardcoded rgba overlays.
+
+## Icons
+
+- Ribbon: ~22px stroke icons with labels under.
+- Sidebar nav and tree: ~12–14px.
+- Prefer status **letters** in change lists over heavy per-file glyphs.
+
+## Process
+
+Ship features one commit at a time with tests where they touch Rust, docs, changelog, and a matching version tag. Keep UI changes incremental and aligned with this document.

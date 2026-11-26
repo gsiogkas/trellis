@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3
+
+- Lock the look-and-feel in `docs/design.md` and a Cursor UI rule so later features keep the ribbon, dense tree, framed editor, and vertical sidebar.
+
 ## 0.10.2
 
 - Fix file/folder names missing in the tree (row layout was clipped).

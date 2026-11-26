@@ -57,4 +57,4 @@ The model is only contacted when you press **Ask model**.
 
 ## This release
 
-0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, and auto-suggested commit messages. 0.10.0 replaces the flat toolbar with a labeled action ribbon (Fetch / Pull / Push / Stash and companions). 0.10.1 densifies the file tree and frames the in-app editor. 0.10.2 fixes tree labels, thins diff rows, and uses a vertical sidebar menu. Interactive rebase, bisect, Git LFS, and submodules are later work.
+0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, and auto-suggested commit messages. 0.10.0–0.10.2 settle the shell (ribbon, dense tree, framed editor, vertical sidebar). The look-and-feel is locked in [design.md](design.md). Interactive rebase, bisect, Git LFS, visual image diff, and submodules are later work.

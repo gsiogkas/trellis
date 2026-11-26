@@ -1,5 +1,7 @@
 # Using Trellis
 
+The shell layout (ribbon, sidebar menu, dense file tree, framed editor) is described in [design.md](design.md) and should stay stable across versions.
+
 ## Open, clone, or init
 
 On the welcome screen, paste a repository folder and choose **Open**. **Browse** is available in the desktop app.
