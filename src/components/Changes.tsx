@@ -113,7 +113,7 @@ export function Changes() {
           <For each={state.commitFiles}>
             {(file) => (
               <li classList={{ selected: state.selectedPath === file.path }}>
-                <button type="button" onClick={() => selectPath(file.path, false)}>
+                <button type="button" class="file-main" onClick={() => selectPath(file.path, false)}>
                   <em data-status={file.status}>{file.status}</em>
                   <span title={file.path}>{file.path}</span>
                 </button>

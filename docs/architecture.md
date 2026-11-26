@@ -55,6 +55,6 @@ The model is only contacted when you press **Ask model**.
 
 `watchStamp` builds a token from `.git` metadata (HEAD, index, packed-refs, branch tips) plus quiet `diff-index` / `diff-files` exit codes and a hashed directory-only untracked listing. The UI polls that token; a full `workspace` snapshot runs only when the token changes. That keeps large trees from paying for a full log on every tick.
 
-## This release
+## Releases and roadmap
 
-0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, and auto-suggested commit messages. 0.10.0–0.10.2 settle the shell (ribbon, dense tree, framed editor, vertical sidebar). The look-and-feel is locked in [design.md](design.md). 0.11.0 adds visual image diffs via `imageDiff`. 0.12.0 adds Git LFS status/list/pull/push through system `git lfs`. 0.13.0 embeds Edit and a minimal `runShell` terminal in the center frame. Interactive rebase, bisect, and submodules are later work.
+See [roadmap.md](roadmap.md) for the shipped feature table and what is still ahead. The look-and-feel is locked in [design.md](design.md).

@@ -11,7 +11,7 @@ Follow `docs/design.md`. The look-and-feel from v0.10.2 is locked unless the use
 
 - Keep the **ribbon** as the home for large labeled action icons.
 - Keep the left **vertical view menu** (Files, Branches, …), not wrapping pill tabs.
-- Keep the file tree **dense**, with **visible names** beside small type icons.
+- Keep the file tree and right-hand changes/commit file lists **dense** (~22px rows), with **visible names** (horizontal flex — never column-stack in fixed-height rows).
 - Open the editor via double-click / context menu; prefer the **center frame** (Diff / Blame / Edit / Terminal), modal only when configured.
 - Keep diff/blame rows borderless (no thick separators from button UA styles).
 - Prefer incremental feature UI that matches existing density and tokens.

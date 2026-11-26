@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1
+
+- Dense commit/changes file lists on the right (same 22px row logic as the file tree).
+- Document shipped features and roadmap in `docs/roadmap.md`.
+
 ## 0.13.0
 
 - Edit and a minimal terminal open in the center Diff/Blame frame by default (modal editor still configurable in Settings).

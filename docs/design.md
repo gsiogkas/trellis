@@ -13,7 +13,8 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 ## Density and lists
 
 - File tree rows are **dense** (~22px), one line each: chevron/type icon + **visible name** + optional status badge.
-- Tree names must stay readable: row flex is **horizontal**; never column-stack icons above names inside a fixed-height row.
+- Changes / commit file lists on the right are the same density: status letter + path on one 22px row (actions stay on the row, not stacked).
+- Tree and file-list names must stay readable: row flex is **horizontal**; never column-stack icons above names inside a fixed-height row.
 - Edit opens via **double-click** or **right-click → Edit**, not a per-row Edit button.
 - Diff/blame lines have **no thick borders** between rows (reset button chrome: `border: 0`, no default appearance).
 
