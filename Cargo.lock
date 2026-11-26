@@ -4622,7 +4622,7 @@ dependencies = [
 
 [[package]]
 name = "trellis"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4635,7 +4635,7 @@ dependencies = [
 
 [[package]]
 name = "trellis-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "dirs 6.0.0",
  "reqwest 0.12.28",
@@ -4645,7 +4645,7 @@ dependencies = [
 
 [[package]]
 name = "trellis-server"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "axum",
  "serde",

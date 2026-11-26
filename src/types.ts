@@ -167,6 +167,17 @@ export interface Blame {
   truncated: boolean;
 }
 
+export interface WorktreeInfo {
+  path: string;
+  head: string;
+  short: string;
+  branch: string | null;
+  bare: boolean;
+  locked: boolean;
+  prunable: boolean;
+  current: boolean;
+}
+
 export interface AssistSettings {
   provider: string;
   baseUrl: string;
@@ -194,7 +205,7 @@ export interface RecentRepo {
   openedAt: number;
 }
 
-export type SidebarTab = "branches" | "tags" | "stashes" | "remotes" | "files" | "reflog";
+export type SidebarTab = "branches" | "tags" | "stashes" | "remotes" | "files" | "reflog" | "worktrees";
 
 export interface ConfirmRequest {
   title: string;
@@ -211,4 +222,5 @@ export type DialogRequest =
   | { type: "clone" }
   | { type: "init" }
   | { type: "explain" }
-  | { type: "settings" };
+  | { type: "settings" }
+  | { type: "worktree" };

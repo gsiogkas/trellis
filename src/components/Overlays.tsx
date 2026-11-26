@@ -8,6 +8,7 @@ import {
   dialog,
   draftMessage,
   loadAssistMeta,
+  loadWorktrees,
   openRepo,
   refresh,
   runOp,
@@ -124,6 +125,7 @@ function commands(): Action[] {
     { id: "unstage", label: "Unstage all", needsRepo: true, run: () => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo })) },
     { id: "commit", label: "Commit", hint: "Ctrl+Enter", needsRepo: true, run: () => void commitNow() },
     { id: "branch", label: "Create branch", needsRepo: true, run: () => setDialog({ type: "branch" }) },
+    { id: "worktree", label: "Add worktree", needsRepo: true, run: () => setDialog({ type: "worktree" }) },
     { id: "tag", label: "Create tag", needsRepo: true, run: () => setDialog({ type: "tag" }) },
     { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
     { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
@@ -212,6 +214,9 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "settings"}>
               <SettingsForm />
+            </Show>
+            <Show when={current().type === "worktree"}>
+              <WorktreeForm />
             </Show>
           </div>
         </div>
@@ -349,6 +354,69 @@ function TagForm() {
         </button>
         <button class="btn primary" type="submit">
           Tag
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function WorktreeForm() {
+  const [path, setPath] = createSignal("");
+  const [branch, setBranch] = createSignal("");
+  const [createBranch, setCreateBranch] = createSignal(true);
+  const suggested = () => {
+    const base = state.repo ?? "";
+    const name = branch().trim() || "worktree";
+    if (!base) return "";
+    const parent = base.replace(/\/$/, "").split("/").slice(0, -1).join("/") || base;
+    return `${parent}/${name}`;
+  };
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const folder = (form.querySelector('input[name="path"]') as HTMLInputElement | null)?.value || path() || suggested();
+        const name = (form.querySelector('input[name="branch"]') as HTMLInputElement | null)?.value || branch();
+        setDialog(null);
+        void runOp("Adding worktree", () =>
+          rpc("addWorktree", {
+            repo: state.repo,
+            path: folder,
+            branch: name || null,
+            createBranch: createBranch(),
+          }),
+        ).then(() => loadWorktrees());
+      }}
+    >
+      <h2>New worktree</h2>
+      <p class="hint">Creates a linked checkout, usually as a sibling folder. Prefer an absolute path.</p>
+      <label>
+        Branch name
+        <input
+          name="branch"
+          value={branch()}
+          placeholder="feature/name"
+          onInput={(event) => {
+            setBranch(event.currentTarget.value);
+            if (!path()) setPath(suggested());
+          }}
+        />
+      </label>
+      <label>
+        Folder
+        <input name="path" value={path() || suggested()} onInput={(event) => setPath(event.currentTarget.value)} />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={createBranch()} onChange={(event) => setCreateBranch(event.currentTarget.checked)} />
+        Create the branch if it does not exist
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          Add worktree
         </button>
       </div>
     </form>

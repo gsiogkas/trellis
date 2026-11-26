@@ -352,6 +352,46 @@ pub fn undo_last_commit(repo: &str) -> Result<String> {
     Ok(combined(&out))
 }
 
+pub fn add_worktree(
+    repo: &str,
+    path: &str,
+    branch: Option<&str>,
+    create_branch: bool,
+    rev: Option<&str>,
+) -> Result<String> {
+    check_fs_path(path)?;
+    let git = Git::open(repo)?;
+    let mut args = vec!["worktree".to_string(), "add".into()];
+    if let Some(branch) = branch.map(str::trim).filter(|name| !name.is_empty()) {
+        check_ref_name(branch)?;
+        if create_branch {
+            args.push("-b".into());
+        }
+        args.push(branch.to_string());
+    }
+    args.push(path.to_string());
+    if let Some(rev) = rev.map(str::trim).filter(|rev| !rev.is_empty()) {
+        let hash = git.verify_commit(rev)?;
+        args.push(hash);
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let out = git.run(&refs)?;
+    Ok(combined(&out))
+}
+
+pub fn remove_worktree(repo: &str, path: &str, force: bool) -> Result<String> {
+    check_fs_path(path)?;
+    let git = Git::open(repo)?;
+    let mut args = vec!["worktree", "remove"];
+    if force {
+        args.push("--force");
+    }
+    args.push("--");
+    args.push(path);
+    let out = git.run(&args)?;
+    Ok(combined(&out))
+}
+
 pub fn conflict_take(repo: &str, path: &str, side: &str) -> Result<()> {
     check_rel_path(path)?;
     let flag = match side {
@@ -484,6 +524,32 @@ mod tests {
         assert!(status.files.is_empty());
         let text = std::fs::read_to_string(repo.path.join("a.txt")).unwrap();
         assert_eq!(text, "one\n");
+    }
+
+    #[test]
+    fn adds_and_removes_a_worktree() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        let sibling = repo
+            .path
+            .parent()
+            .unwrap()
+            .join(format!("trellis-wt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&sibling);
+        let path = sibling.display().to_string();
+        add_worktree(&root, &path, Some("feature-wt"), true, None).unwrap();
+        let trees = read::worktrees(&root).unwrap();
+        assert!(
+            trees
+                .iter()
+                .any(|tree| tree.path == path && tree.branch.as_deref() == Some("feature-wt"))
+        );
+        remove_worktree(&root, &path, true).unwrap();
+        let trees = read::worktrees(&root).unwrap();
+        assert!(!trees.iter().any(|tree| tree.path == path));
+        let _ = std::fs::remove_dir_all(&sibling);
     }
 
     #[test]

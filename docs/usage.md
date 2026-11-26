@@ -42,6 +42,7 @@ The left column switches between these lists.
 - **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.
 - **Stashes**: Stash, Apply, Pop, Drop.
 - **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
+- **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
 - **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
 

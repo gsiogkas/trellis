@@ -24,6 +24,10 @@ pub fn blame(repo: &str, path: &str, rev: Option<&str>) -> Result<Blame> {
     Git::open(repo)?.blame(path, rev)
 }
 
+pub fn worktrees(repo: &str) -> Result<Vec<WorktreeInfo>> {
+    Git::open(repo)?.worktrees()
+}
+
 pub fn summary(repo: &str) -> Result<Summary> {
     let git = Git::open(repo)?;
     let mut summary = git.summary_light()?;
@@ -536,6 +540,12 @@ impl Git {
         }
     }
 
+    fn worktrees(&self) -> Result<Vec<WorktreeInfo>> {
+        let out = self.run(&["worktree", "list", "--porcelain"])?;
+        let current = self.path_string();
+        Ok(parse_worktrees(&out.stdout, &current))
+    }
+
     fn blame(&self, path: &str, rev: Option<&str>) -> Result<Blame> {
         let mut args = vec!["blame", "--line-porcelain"];
         let rev_owned;
@@ -809,6 +819,105 @@ pub(crate) fn clamp_limit(value: u64, default: u64, max: u64) -> u64 {
     if value == 0 { default } else { value.min(max) }
 }
 
+fn parse_worktrees(data: &str, current: &str) -> Vec<WorktreeInfo> {
+    let mut trees = Vec::new();
+    let mut path = String::new();
+    let mut head = String::new();
+    let mut branch = None;
+    let mut bare = false;
+    let mut locked = false;
+    let mut prunable = false;
+    let flush = |trees: &mut Vec<WorktreeInfo>,
+                 path: &mut String,
+                 head: &mut String,
+                 branch: &mut Option<String>,
+                 bare: &mut bool,
+                 locked: &mut bool,
+                 prunable: &mut bool,
+                 current: &str| {
+        if path.is_empty() {
+            return;
+        }
+        let head_hash = head.clone();
+        trees.push(WorktreeInfo {
+            current: same_path(path, current),
+            path: std::mem::take(path),
+            short: short_hash(&head_hash),
+            head: head_hash,
+            branch: branch.take(),
+            bare: std::mem::take(bare),
+            locked: std::mem::take(locked),
+            prunable: std::mem::take(prunable),
+        });
+        head.clear();
+    };
+    for line in data.lines() {
+        if line.is_empty() {
+            flush(
+                &mut trees,
+                &mut path,
+                &mut head,
+                &mut branch,
+                &mut bare,
+                &mut locked,
+                &mut prunable,
+                current,
+            );
+            continue;
+        }
+        if let Some(value) = line.strip_prefix("worktree ") {
+            flush(
+                &mut trees,
+                &mut path,
+                &mut head,
+                &mut branch,
+                &mut bare,
+                &mut locked,
+                &mut prunable,
+                current,
+            );
+            path = value.to_string();
+        } else if let Some(value) = line.strip_prefix("HEAD ") {
+            head = value.to_string();
+        } else if let Some(value) = line.strip_prefix("branch ") {
+            branch = Some(
+                value
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or(value)
+                    .to_string(),
+            );
+        } else if line == "detached" {
+            branch = None;
+        } else if line == "bare" {
+            bare = true;
+        } else if line.starts_with("locked") {
+            locked = true;
+        } else if line.starts_with("prunable") {
+            prunable = true;
+        }
+    }
+    flush(
+        &mut trees,
+        &mut path,
+        &mut head,
+        &mut branch,
+        &mut bare,
+        &mut locked,
+        &mut prunable,
+        current,
+    );
+    trees
+}
+
+fn same_path(a: &str, b: &str) -> bool {
+    let a = Path::new(a);
+    let b = Path::new(b);
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => a == b,
+    }
+}
+
 fn parse_blame(path: &str, rev: Option<&str>, data: &str, truncated: bool) -> Blame {
     let mut lines = Vec::new();
     let mut hash = String::new();
@@ -1028,6 +1137,25 @@ mod tests {
         assert!(diff.files[0].additions >= 1);
         let files = list_files(&root, "a.t", 50).unwrap();
         assert_eq!(files.shown, vec!["a.txt".to_string()]);
+    }
+
+    #[test]
+    fn parses_worktree_porcelain() {
+        let sample = "\
+worktree /tmp/main
+HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+branch refs/heads/main
+
+worktree /tmp/feature
+HEAD bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+detached
+";
+        let trees = parse_worktrees(sample, "/tmp/main");
+        assert_eq!(trees.len(), 2);
+        assert!(trees[0].current);
+        assert_eq!(trees[0].branch.as_deref(), Some("main"));
+        assert!(trees[1].branch.is_none());
+        assert_eq!(trees[1].short, "bbbbbbb");
     }
 
     #[test]

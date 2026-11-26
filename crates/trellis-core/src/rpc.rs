@@ -65,6 +65,28 @@ struct BlameArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct WorktreeAddArgs {
+    repo: String,
+    path: String,
+    #[serde(default)]
+    branch: Option<String>,
+    #[serde(default)]
+    create_branch: bool,
+    #[serde(default)]
+    rev: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorktreeRemoveArgs {
+    repo: String,
+    path: String,
+    #[serde(default)]
+    force: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RevArgs {
     repo: String,
     rev: String,
@@ -273,6 +295,21 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "blame" => {
             let args = decode::<BlameArgs>(args)?;
             json!(read::blame(&args.repo, &args.path, args.rev.as_deref())?)
+        }
+        "worktrees" => json!(read::worktrees(&decode::<RepoArgs>(args)?.repo)?),
+        "addWorktree" => {
+            let args = decode::<WorktreeAddArgs>(args)?;
+            json!(write::add_worktree(
+                &args.repo,
+                &args.path,
+                args.branch.as_deref(),
+                args.create_branch,
+                args.rev.as_deref()
+            )?)
+        }
+        "removeWorktree" => {
+            let args = decode::<WorktreeRemoveArgs>(args)?;
+            json!(write::remove_worktree(&args.repo, &args.path, args.force)?)
         }
         "stage" => {
             let args = decode::<PathsArgs>(args)?;

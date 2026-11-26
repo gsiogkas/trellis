@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Worktrees sidebar: list linked checkouts, open one, add a new worktree with an optional new branch, and remove a worktree.
+
 ## 0.5.0
 
 - Blame view for the selected file (working tree or a commit). Virtualized for long files; click a line to jump to that commit.

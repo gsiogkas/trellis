@@ -4,6 +4,8 @@ import { relativeTime } from "../format";
 import {
   ask,
   loadReflog,
+  loadWorktrees,
+  openRepo,
   runOp,
   searchFiles,
   selectCommit,
@@ -19,6 +21,7 @@ const TABS: { id: SidebarTab; label: string }[] = [
   { id: "tags", label: "Tags" },
   { id: "stashes", label: "Stashes" },
   { id: "remotes", label: "Remotes" },
+  { id: "worktrees", label: "Worktrees" },
   { id: "files", label: "Files" },
   { id: "reflog", label: "Reflog" },
 ];
@@ -28,6 +31,7 @@ export function Sidebar() {
   let timer = 0;
   onMount(() => {
     if (state.sidebar === "reflog") void loadReflog();
+    if (state.sidebar === "worktrees") void loadWorktrees();
   });
   return (
     <aside class="sidebar">
@@ -41,6 +45,7 @@ export function Sidebar() {
               onClick={() => {
                 setState("sidebar", tab.id);
                 if (tab.id === "reflog") void loadReflog();
+                if (tab.id === "worktrees") void loadWorktrees();
               }}
             >
               {tab.label}
@@ -204,6 +209,54 @@ export function Sidebar() {
           </ul>
           <Show when={state.remotes.length === 0}>
             <p class="hint">No remotes. Clone a repository or add one with git remote.</p>
+          </Show>
+        </Show>
+        <Show when={state.sidebar === "worktrees"}>
+          <div class="side-tools">
+            <button class="btn" type="button" onClick={() => setDialog({ type: "worktree" })}>
+              New worktree
+            </button>
+          </div>
+          <ul>
+            <For each={state.worktrees}>
+              {(tree) => (
+                <li classList={{ current: tree.current }}>
+                  <button
+                    type="button"
+                    disabled={tree.current}
+                    onClick={() => void openRepo(tree.path)}
+                  >
+                    <strong>{tree.branch ?? "(detached)"}</strong>
+                    <span>
+                      {tree.short} · {tree.path}
+                    </span>
+                  </button>
+                  <Show when={!tree.current && !tree.bare}>
+                    <button
+                      class="mini"
+                      type="button"
+                      onClick={() =>
+                        ask({
+                          title: "Remove this worktree?",
+                          body: `Deletes the worktree registration for ${tree.path}. Use force only if the folder still has uncommitted work.`,
+                          label: "Remove",
+                          danger: true,
+                          run: () =>
+                            runOp("Removing worktree", () =>
+                              rpc("removeWorktree", { repo: state.repo, path: tree.path, force: true }),
+                            ).then(() => loadWorktrees()),
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={state.worktrees.length === 0}>
+            <p class="hint">No worktrees listed.</p>
           </Show>
         </Show>
         <Show when={state.sidebar === "files"}>

@@ -17,6 +17,7 @@ import type {
   SidebarTab,
   Snapshot,
   WatchStamp,
+  WorktreeInfo,
 } from "./types";
 
 const savedTheme = localStorage.getItem("trellis-theme");
@@ -31,6 +32,7 @@ export const [state, setState] = createStore({
   remotes: [] as Snapshot["remotes"],
   stashes: [] as Snapshot["stashes"],
   reflog: [] as ReflogEntry[],
+  worktrees: [] as WorktreeInfo[],
   recent: [] as RecentRepo[],
   commitFiles: [] as CommitFile[],
   filesLoading: false,
@@ -218,6 +220,7 @@ export async function refresh(options: { silent?: boolean } = {}) {
       await loadCommitFiles(state.selectedCommit);
     }
     if (state.sidebar === "reflog") await loadReflog();
+    if (state.sidebar === "worktrees") await loadWorktrees();
   } catch (error) {
     if (!options.silent) toast(errorText(error), "error");
   } finally {
@@ -332,6 +335,15 @@ export async function loadReflog() {
   if (!state.repo) return;
   try {
     setState("reflog", await rpc<ReflogEntry[]>("reflog", { repo: state.repo, limit: 80 }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function loadWorktrees() {
+  if (!state.repo) return;
+  try {
+    setState("worktrees", await rpc<WorktreeInfo[]>("worktrees", { repo: state.repo }));
   } catch (error) {
     toast(errorText(error), "error");
   }

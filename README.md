@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.5.0** is a working client for everyday Git: history and the commit graph, diffs, blame, staging, commit, branches, tags, stashes, remotes, and fetch / pull / push. The window auto-refreshes when the repository changes outside Trellis. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
+**Version 0.6.0** is a working client for everyday Git: history and the commit graph, diffs, blame, staging, commit, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. The window auto-refreshes when the repository changes outside Trellis. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
 
 ## Run it
 
@@ -34,14 +34,15 @@ Day-to-day use is in [docs/usage.md](docs/usage.md). How the pieces fit is in [d
 - Switch a selected file between **Diff** and **Blame**. Blame is virtualized; click a line to open that commit.
 - Filter the loaded history, or press Enter to search the rest of it.
 - Stage and unstage files or hunks, discard a path (after a confirmation), and commit or amend.
-- Switch, create, and delete branches. Fetch, pull, and push. Publish sets the upstream when a branch has none.
+- Switch, create, and delete branches. List, open, add, and remove linked worktrees.
+- Fetch, pull, and push. Publish sets the upstream when a branch has none.
 - Stash, tag, cherry-pick, revert, and undo the last local commit (`reset --soft HEAD~1`).
 - Pick ours or theirs on a conflicted file, then continue with a commit.
 - Draft a commit message offline. **Ask model** calls an OpenAI-compatible endpoint only when you press it and a key is set.
 
 ## Still ahead
 
-Interactive rebase, line-level staging, bisect, Git LFS, worktrees, submodules, and auto-update are not in this release. History pages are bounded so a large repo stays responsive. See [docs/large-repos.md](docs/large-repos.md) for opening a multi-thousand-commit tree.
+Interactive rebase, line-level staging, bisect, Git LFS, submodules, and auto-update are not in this release. History pages are bounded so a large repo stays responsive. See [docs/large-repos.md](docs/large-repos.md) for opening a multi-thousand-commit tree.
 
 ## Versioning
 
