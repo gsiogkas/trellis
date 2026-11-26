@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Stronger, theme-aware diff and blame colors so added/removed lines stay readable in every theme.
+
 ## 0.8.0
 
 - Themes: cycle dark, light, slate, and forest from the toolbar.

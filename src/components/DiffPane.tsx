@@ -226,9 +226,15 @@ function setDiffSide(staged: boolean) {
 }
 
 function BlameRow(props: { line: BlameLine }) {
+  const stripe = () => {
+    let hash = 0;
+    for (const ch of props.line.hash.slice(0, 8)) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+    return hash % 2 === 0;
+  };
   return (
     <button
       class="blame-line"
+      classList={{ stripe: stripe() }}
       type="button"
       title={`${props.line.subject}\n${props.line.hash}`}
       onClick={() => void selectCommit(props.line.hash)}
