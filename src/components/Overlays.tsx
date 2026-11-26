@@ -9,6 +9,7 @@ import {
   draftMessage,
   loadAssistMeta,
   loadWorktrees,
+  openEditor,
   openRepo,
   refresh,
   runOp,
@@ -20,6 +21,7 @@ import {
   toast,
   toggleTheme,
 } from "../store";
+import { EditorForm } from "./Editor";
 
 interface Action {
   id: string;
@@ -115,7 +117,7 @@ function commands(): Action[] {
     { id: "open", label: "Open repository", hint: "Ctrl+O", run: () => setDialog({ type: "open" }) },
     { id: "clone", label: "Clone repository", run: () => setDialog({ type: "clone" }) },
     { id: "init", label: "Initialize repository", run: () => setDialog({ type: "init" }) },
-    { id: "theme", label: state.theme === "dark" ? "Use light theme" : "Use dark theme", run: toggleTheme },
+    { id: "theme", label: `Next theme (now ${state.theme})`, run: toggleTheme },
     { id: "refresh", label: "Refresh", needsRepo: true, run: () => void refresh() },
     { id: "fetch", label: "Fetch", needsRepo: true, run: () => void runOp("Fetching", () => rpc("fetch", { repo: state.repo })) },
     { id: "pull", label: "Pull", needsRepo: true, run: () => void runOp("Pulling", () => rpc("pull", { repo: state.repo })) },
@@ -127,10 +129,12 @@ function commands(): Action[] {
     { id: "branch", label: "Create branch", needsRepo: true, run: () => setDialog({ type: "branch" }) },
     { id: "worktree", label: "Add worktree", needsRepo: true, run: () => setDialog({ type: "worktree" }) },
     { id: "tag", label: "Create tag", needsRepo: true, run: () => setDialog({ type: "tag" }) },
+    { id: "edit", label: "Edit file", needsRepo: true, run: () => openEditor(state.selectedPath ?? undefined) },
     { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
     { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
     { id: "draft", label: "Draft commit message", needsRepo: true, run: () => void draftMessage("heuristic", "commit") },
     { id: "explain", label: "Explain changes", needsRepo: true, run: () => void draftMessage("heuristic", "explain") },
+    { id: "insight", label: "Repository insight", needsRepo: true, run: () => void draftMessage("heuristic", "insight") },
     { id: "model", label: "Ask the configured model", needsRepo: true, run: () => void draftMessage("openai", "commit") },
     { id: "settings", label: "AI provider settings", run: () => setDialog({ type: "settings" }) },
     {
@@ -217,6 +221,21 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "worktree"}>
               <WorktreeForm />
+            </Show>
+            <Show when={current().type === "editor"}>
+              <EditorForm path={editorPath(current())} />
+            </Show>
+            <Show when={current().type === "insight"}>
+              <h2>Repository insight</h2>
+              <p class="explain">{state.assistText}</p>
+              <div class="modal-actions">
+                <button class="btn" type="button" onClick={() => void draftMessage("openai", "insight")}>
+                  Ask model
+                </button>
+                <button class="btn primary" type="button" onClick={() => setDialog(null)}>
+                  Close
+                </button>
+              </div>
             </Show>
           </div>
         </div>
@@ -470,6 +489,10 @@ function SettingsForm() {
       </div>
     </form>
   );
+}
+
+function editorPath(request: { type: string; path?: string }) {
+  return request.type === "editor" ? request.path : undefined;
 }
 
 async function start(label: string, action: () => Promise<string>) {

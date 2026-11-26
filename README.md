@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.7.1** is a working client for everyday Git: history and the commit graph, diffs, blame, file/hunk/line staging, commit, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. The window auto-refreshes when the repository changes outside Trellis. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
+**Version 0.8.0** is a working client for everyday Git: history and the commit graph, diffs, blame, an in-app text editor, file/hunk/line staging, commit, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. Themes cycle dark, light, slate, and forest. The window auto-refreshes when the repository changes outside Trellis. Assist covers commit drafts, diff explain, and repository insight; a model can be plugged in when you have an API key.
 
 ## Run it
 
@@ -31,7 +31,8 @@ Day-to-day use is in [docs/usage.md](docs/usage.md). How the pieces fit is in [d
 
 - Open, clone, or init a repository. Recent folders are remembered.
 - Read a virtualized commit graph for branches, tags, and remotes. Scroll to load more (up to 5000 commits).
-- Switch a selected file between **Diff** and **Blame**. Blame is virtualized; click a line to open that commit.
+- Switch a selected file between **Diff** and **Blame**, or **Edit** a text file in the working tree.
+- Cycle **Theme** (dark / light / slate / forest). **Insight** briefs the repo; optionally ask the model.
 - Filter the loaded history, or press Enter to search the rest of it.
 - Stage and unstage files, hunks, or selected lines; discard a path (after a confirmation); commit or amend.
 - Switch, create, and delete branches. List, open, add, and remove linked worktrees.

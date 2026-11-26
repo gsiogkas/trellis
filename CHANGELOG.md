@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Themes: cycle dark, light, slate, and forest from the toolbar.
+- In-app text editor for repository files (open from Files, Diff, or the command palette).
+- Repository insight: local briefing of branch, recent commits, and dirtiness, with optional model rewrite.
+
 ## 0.7.1
 
 - Document the DepthAI large-repo demo and add `bench_repo` to time `watchStamp`, workspace, and log against a multi-thousand-commit tree.

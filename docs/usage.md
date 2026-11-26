@@ -33,7 +33,11 @@ The right column lists unstaged, staged, and untracked files.
 
 Write a message and choose **Commit**. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits from the message box.
 
-**Draft message** fills the box from the local assistant. **Explain** describes the change in a short paragraph. **Ask model** is enabled only when an API key is available. See [AI assistance](ai.md).
+**Draft message** fills the box from the local assistant. **Explain** describes the change in a short paragraph. **Ask model** is enabled only when an API key is available. **Insight** in the toolbar briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
+
+## Edit a file
+
+From the **Files** tab, the diff toolbar, or the command palette (**Edit file**), open a text file inside the repository. Save writes the working tree; Trellis refreshes afterward so the change shows up in the Changes list. Binary and oversized files stay outside the editor.
 
 ## Branches, tags, stashes, remotes
 
@@ -76,7 +80,7 @@ With a commit selected:
 
 ## Themes
 
-**Light** and **Dark** in the toolbar. The choice is remembered in this browser or webview.
+**Theme** in the toolbar cycles **dark**, **light**, **slate**, and **forest**. The choice is remembered in this browser or webview. The command palette also advances the theme.
 
 ## Auto-refresh
 

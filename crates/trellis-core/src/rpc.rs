@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, read, recent, write};
+use crate::{VERSION, assist, files, read, recent, write};
 
 #[derive(Deserialize)]
 struct Empty {}
@@ -61,6 +61,14 @@ struct BlameArgs {
     path: String,
     #[serde(default)]
     rev: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WriteFileArgs {
+    repo: String,
+    path: String,
+    text: String,
 }
 
 #[derive(Deserialize)]
@@ -301,6 +309,15 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "listFiles" => {
             let args = decode::<FilesArgs>(args)?;
             json!(read::list_files(&args.repo, &args.query, args.limit)?)
+        }
+        "readFile" => {
+            let args = decode::<BlameArgs>(args)?;
+            json!(files::read_text_file(&args.repo, &args.path)?)
+        }
+        "writeFile" => {
+            let args = decode::<WriteFileArgs>(args)?;
+            files::write_text_file(&args.repo, &args.path, &args.text)?;
+            json!(null)
         }
         "watchStamp" => json!(read::watch_stamp(&decode::<RepoArgs>(args)?.repo)?),
         "blame" => {

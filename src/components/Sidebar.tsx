@@ -5,6 +5,7 @@ import {
   ask,
   loadReflog,
   loadWorktrees,
+  openEditor,
   openRepo,
   runOp,
   searchFiles,
@@ -279,6 +280,9 @@ export function Sidebar() {
                 <li>
                   <button type="button" onClick={() => selectPath(path, false)}>
                     <strong>{path}</strong>
+                  </button>
+                  <button class="mini" type="button" onClick={() => openEditor(path)}>
+                    Edit
                   </button>
                 </li>
               )}

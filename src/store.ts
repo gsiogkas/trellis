@@ -20,7 +20,13 @@ import type {
   WorktreeInfo,
 } from "./types";
 
-const savedTheme = localStorage.getItem("trellis-theme");
+export const THEMES = ["dark", "light", "slate", "forest"] as const;
+export type ThemeId = (typeof THEMES)[number];
+
+function loadTheme(): ThemeId {
+  const saved = localStorage.getItem("trellis-theme");
+  return (THEMES as readonly string[]).includes(saved ?? "") ? (saved as ThemeId) : "dark";
+}
 
 export const [state, setState] = createStore({
   repo: null as string | null,
@@ -51,7 +57,7 @@ export const [state, setState] = createStore({
   query: "",
   searchHits: null as CommitRow[] | null,
   sidebar: "branches" as SidebarTab,
-  theme: savedTheme === "light" ? "light" : "dark",
+  theme: loadTheme() as ThemeId,
   busy: null as string | null,
   toast: null as { kind: "info" | "error"; text: string } | null,
   palette: false,
@@ -362,9 +368,15 @@ export async function searchFiles(query: string) {
   }
 }
 
-export async function draftMessage(provider: "heuristic" | "openai", kind: "commit" | "explain") {
+export async function draftMessage(
+  provider: "heuristic" | "openai",
+  kind: "commit" | "explain" | "insight",
+) {
   if (!state.repo) return;
-  setState({ busy: provider === "openai" ? "Asking the model" : "Drafting", assistKind: kind });
+  setState({
+    busy: provider === "openai" ? "Asking the model" : kind === "insight" ? "Reading repository" : "Drafting",
+    assistKind: kind === "commit" ? "commit" : "explain",
+  });
   try {
     const result = await rpc<AssistResponse>("assist", {
       repo: state.repo,
@@ -376,6 +388,8 @@ export async function draftMessage(provider: "heuristic" | "openai", kind: "comm
     if (kind === "commit") {
       setState("commitMessage", result.text);
       toast(result.usedNetwork ? "Model draft inserted" : "Local draft inserted");
+    } else if (kind === "insight") {
+      setDialog({ type: "insight" });
     } else {
       setDialog({ type: "explain" });
     }
@@ -384,6 +398,10 @@ export async function draftMessage(provider: "heuristic" | "openai", kind: "comm
   } finally {
     setState("busy", null);
   }
+}
+
+export function openEditor(path?: string) {
+  setDialog({ type: "editor", path });
 }
 
 export async function saveAssist(settings: AssistSettings) {
@@ -395,7 +413,13 @@ export async function saveAssist(settings: AssistSettings) {
 }
 
 export function toggleTheme() {
-  setState("theme", state.theme === "dark" ? "light" : "dark");
+  const index = THEMES.indexOf(state.theme as ThemeId);
+  const next = THEMES[(index + 1) % THEMES.length];
+  setState("theme", next);
+}
+
+export function setTheme(theme: ThemeId) {
+  setState("theme", theme);
 }
 
 export function ask(request: ConfirmRequest) {

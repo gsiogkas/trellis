@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
-import { runOp, selectCommit, setState, state } from "../store";
+import { openEditor, runOp, selectCommit, setState, state } from "../store";
 import type { BlameLine, DiffFile, DiffHunk, DiffLine } from "../types";
 
 type FlatRow =
@@ -128,6 +128,11 @@ export function DiffPane() {
           </button>
           <button class="mini" type="button" onClick={() => setSelected({})}>
             Clear
+          </button>
+        </Show>
+        <Show when={state.selectedPath && state.selectedCommit === null}>
+          <button class="mini" type="button" onClick={() => openEditor(state.selectedPath ?? undefined)}>
+            Edit
           </button>
         </Show>
         <Show when={state.diff?.truncated || state.blame?.truncated}>

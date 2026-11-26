@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { rpc } from "../api";
 import { branchLabel } from "../format";
-import { ask, clearQuery, refresh, runOp, searchHistory, setDialog, setState, state, toggleTheme } from "../store";
+import { ask, clearQuery, draftMessage, refresh, runOp, searchHistory, setDialog, setState, state, toggleTheme } from "../store";
 
 export function Toolbar() {
   const label = () => branchLabel(state.summary?.branch ?? null, !!state.summary?.detached, state.summary?.headShort ?? null);
@@ -83,8 +83,23 @@ export function Toolbar() {
       <button class="btn ghost" type="button" onClick={() => setState("palette", true)}>
         Commands
       </button>
-      <button class="btn ghost" type="button" onClick={toggleTheme}>
-        {state.theme === "dark" ? "Light" : "Dark"}
+      <Show when={state.repo}>
+        <button
+          class="btn ghost"
+          type="button"
+          title="Local briefing of branch, recent commits, and dirtiness"
+          onClick={() => void draftMessage("heuristic", "insight")}
+        >
+          Insight
+        </button>
+      </Show>
+      <button
+        class="btn ghost"
+        type="button"
+        title="Cycle theme (dark, light, slate, forest)"
+        onClick={toggleTheme}
+      >
+        Theme · {state.theme}
       </button>
       <button
         class="btn ghost"

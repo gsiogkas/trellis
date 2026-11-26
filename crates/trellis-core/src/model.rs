@@ -206,6 +206,17 @@ pub struct WatchStamp {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct TextFile {
+    pub path: String,
+    pub text: String,
+    pub binary: bool,
+    pub truncated: bool,
+    pub size: u64,
+    pub writable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct WorktreeInfo {
     pub path: String,
     pub head: String,

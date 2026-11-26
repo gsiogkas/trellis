@@ -1,12 +1,16 @@
 # AI assistance
 
-Trellis can draft a commit message or explain a diff. The feature is optional and pluggable. Nothing is sent to a model unless you press **Ask model**.
+Trellis can draft a commit message, explain a diff, or brief the whole repository. The feature is optional and pluggable. Nothing is sent to a model unless you press **Ask model**.
 
 ## Local draft
 
 Always available. It looks at the paths and status letters (`M`, `A`, `D`, `R`) and writes a subject plus a short file list. Use it as a starting point and edit the message before committing.
 
 **Explain** uses the same information and stays on the machine.
+
+## Repository insight
+
+**Insight** in the toolbar (or the command palette) builds a briefing from the current branch, upstream ahead/behind, working-tree dirtiness, and the latest commits. The local version never leaves the machine. In the insight dialog, **Ask model** can rewrite that briefing through the OpenAI-compatible provider when a key is set.
 
 ## OpenAI-compatible provider
 

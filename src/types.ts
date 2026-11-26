@@ -167,6 +167,15 @@ export interface Blame {
   truncated: boolean;
 }
 
+export interface TextFile {
+  path: string;
+  text: string;
+  binary: boolean;
+  truncated: boolean;
+  size: number;
+  writable: boolean;
+}
+
 export interface WorktreeInfo {
   path: string;
   head: string;
@@ -223,4 +232,6 @@ export type DialogRequest =
   | { type: "init" }
   | { type: "explain" }
   | { type: "settings" }
-  | { type: "worktree" };
+  | { type: "worktree" }
+  | { type: "editor"; path?: string }
+  | { type: "insight" };

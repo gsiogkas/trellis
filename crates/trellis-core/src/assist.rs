@@ -56,30 +56,40 @@ pub fn assist(
     staged_only: bool,
     provider_override: Option<&str>,
 ) -> Result<AssistResponse> {
-    if kind != "commit" && kind != "explain" {
-        return Err(Error::msg("assist kind must be commit or explain"));
+    if kind != "commit" && kind != "explain" && kind != "insight" {
+        return Err(Error::msg(
+            "assist kind must be commit, explain, or insight",
+        ));
     }
     let settings = read_settings();
     let provider = provider_override.unwrap_or(settings.provider.as_str());
-    let status = read::status(repo)?;
-    let files = selected_files(&status, staged_only);
-    if files.is_empty() {
-        return Err(Error::msg(if staged_only {
-            "nothing is staged"
-        } else {
-            "there are no changes to describe"
-        }));
-    }
-    let text = match provider {
-        "heuristic" => {
-            if kind == "commit" {
-                heuristic_commit(&files)
-            } else {
-                heuristic_explain(&files)
-            }
+    let text = if kind == "insight" {
+        match provider {
+            "heuristic" => heuristic_insight(repo)?,
+            "openai" => openai_insight(&settings, repo)?,
+            other => return Err(Error::msg(format!("unknown assist provider: {other}"))),
         }
-        "openai" => openai_text(&settings, kind, repo, staged_only, &files)?,
-        other => return Err(Error::msg(format!("unknown assist provider: {other}"))),
+    } else {
+        let status = read::status(repo)?;
+        let files = selected_files(&status, staged_only);
+        if files.is_empty() {
+            return Err(Error::msg(if staged_only {
+                "nothing is staged"
+            } else {
+                "there are no changes to describe"
+            }));
+        }
+        match provider {
+            "heuristic" => {
+                if kind == "commit" {
+                    heuristic_commit(&files)
+                } else {
+                    heuristic_explain(&files)
+                }
+            }
+            "openai" => openai_text(&settings, kind, repo, staged_only, &files)?,
+            other => return Err(Error::msg(format!("unknown assist provider: {other}"))),
+        }
     };
     Ok(AssistResponse {
         provider: provider.to_string(),
@@ -95,15 +105,6 @@ fn openai_text(
     staged_only: bool,
     files: &[(String, String)],
 ) -> Result<String> {
-    let key = std::env::var(&settings.api_key_env).map_err(|_| {
-        Error::msg(format!(
-            "set {} to use the OpenAI-compatible provider, or switch to the local draft",
-            settings.api_key_env
-        ))
-    })?;
-    if key.trim().is_empty() {
-        return Err(Error::msg(format!("{} is empty", settings.api_key_env)));
-    }
     let diff = collect_diff(repo, staged_only)?;
     let system = if kind == "commit" {
         "You write git commit messages. Reply with a subject of at most 72 characters in the imperative mood, then a blank line and a short body only if it adds information. No markdown fences."
@@ -119,6 +120,19 @@ fn openai_text(
             .join("\n"),
         truncate(&diff, 12_000)
     );
+    chat(settings, system, &user)
+}
+
+fn chat(settings: &AssistSettings, system: &str, user: &str) -> Result<String> {
+    let key = std::env::var(&settings.api_key_env).map_err(|_| {
+        Error::msg(format!(
+            "set {} to use the OpenAI-compatible provider, or switch to the local draft",
+            settings.api_key_env
+        ))
+    })?;
+    if key.trim().is_empty() {
+        return Err(Error::msg(format!("{} is empty", settings.api_key_env)));
+    }
     let url = format!(
         "{}/chat/completions",
         settings.base_url.trim_end_matches('/')
@@ -229,6 +243,67 @@ fn heuristic_commit(files: &[(String, String)]) -> String {
     format!("{subject}\n{body}")
 }
 
+fn heuristic_insight(repo: &str) -> Result<String> {
+    let summary = read::summary(repo)?;
+    let status = read::status(repo)?;
+    let commits = read::log_commits(repo, 8, true, "")?;
+    let branches = read::branches(repo)?;
+    let mut out = String::new();
+    let branch = summary.branch.clone().unwrap_or_else(|| {
+        if summary.detached {
+            format!(
+                "detached at {}",
+                summary.head_short.unwrap_or_else(|| "?".into())
+            )
+        } else {
+            "(no branch)".into()
+        }
+    });
+    out.push_str(&format!("Repository: {}\n", summary.name));
+    out.push_str(&format!("Branch: {branch}\n"));
+    if let Some(upstream) = &summary.upstream {
+        out.push_str(&format!(
+            "Upstream: {upstream} (ahead {}, behind {})\n",
+            summary.ahead, summary.behind
+        ));
+    } else {
+        out.push_str("Upstream: none\n");
+    }
+    out.push_str(&format!(
+        "Working tree: {} changed path{}\n",
+        status.files.len(),
+        if status.files.len() == 1 { "" } else { "s" }
+    ));
+    if summary.conflicted {
+        out.push_str("Conflicts are present.\n");
+    }
+    let local = branches.iter().filter(|b| !b.name.contains('/')).count();
+    out.push_str(&format!("Local branches: {local}\n"));
+    out.push_str("\nRecent commits:\n");
+    for commit in commits.iter().take(8) {
+        out.push_str(&format!("- {} {}\n", commit.short, commit.subject));
+    }
+    if !status.files.is_empty() {
+        out.push_str("\nTop changes:\n");
+        for file in status.files.iter().take(10) {
+            out.push_str(&format!("- {} {}\n", file.status, file.path));
+        }
+        if status.files.len() > 10 {
+            out.push_str(&format!("… and {} more\n", status.files.len() - 10));
+        }
+    }
+    Ok(out)
+}
+
+fn openai_insight(settings: &AssistSettings, repo: &str) -> Result<String> {
+    let briefing = heuristic_insight(repo)?;
+    chat(
+        settings,
+        "You brief a developer on the state of a git repository. Reply with a short paragraph plus at most five bullets. No markdown fences.",
+        &format!("Repository briefing:\n{briefing}"),
+    )
+}
+
 fn heuristic_explain(files: &[(String, String)]) -> String {
     let added = files
         .iter()
@@ -320,5 +395,16 @@ mod tests {
         ]);
         assert!(text.contains("2 files"));
         assert!(text.contains("1 added"));
+    }
+
+    #[test]
+    fn insight_mentions_branch_and_commits() {
+        let repo = crate::testutil::TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("seed insight");
+        let text = heuristic_insight(&repo.root()).unwrap();
+        assert!(text.contains("Branch: main"));
+        assert!(text.contains("seed insight"));
+        assert!(text.contains("Working tree: 0"));
     }
 }

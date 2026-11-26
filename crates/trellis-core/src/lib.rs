@@ -7,6 +7,7 @@
 mod assist;
 mod diffparse;
 mod error;
+mod files;
 mod gitcmd;
 mod graph;
 mod model;
@@ -20,6 +21,7 @@ mod testutil;
 
 pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
+pub use files::{read_text_file, write_text_file};
 pub use model::*;
 pub use read::{
     blame, branches, commit_files, diff, discover, list_files, log_commits, reflog, remotes,
