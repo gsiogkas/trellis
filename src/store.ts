@@ -221,20 +221,27 @@ export async function openRepo(path: string) {
       selectedPath: null,
       commitFiles: [],
       filesLoading: false,
+      fileHits: null,
       searchHits: null,
       query: "",
       logLimit: 300,
       diff: null,
       imageDiff: null,
+      blame: null,
+      lfs: null,
       watchToken: "",
       changePicks: {},
       commitMessage: "",
       messageEdited: false,
       messageSuggested: false,
+      centerMode: "diff",
     });
     await refresh();
     await autoDraftMessage();
     await loadRecent();
+    if (state.sidebar === "lfs") await loadLfs();
+    if (state.sidebar === "worktrees") await loadWorktrees();
+    if (state.sidebar === "reflog") await loadReflog();
     setDialog(null);
   } catch (error) {
     setState("repo", null);

@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { errorText, rpc } from "../api";
 import { Icon, type IconName } from "../icons";
 import { openEditor, searchFiles, selectPath, setState, state, toast } from "../store";
@@ -11,16 +11,26 @@ export function FileExplorer() {
   const [query, setQuery] = createSignal("");
   const [menu, setMenu] = createSignal<{ x: number; y: number; path: string } | null>(null);
   let timer = 0;
+  let loadGen = 0;
 
-  async function loadRoot() {
-    if (!state.repo) return;
+  async function loadRoot(repo = state.repo) {
+    if (!repo) {
+      setRoots([]);
+      setExpanded({});
+      return;
+    }
+    const gen = ++loadGen;
     setLoading(true);
     try {
-      setRoots(await rpc<TreeEntry[]>("listTree", { repo: state.repo, path: "" }));
+      const entries = await rpc<TreeEntry[]>("listTree", { repo, path: "" });
+      if (gen !== loadGen || state.repo !== repo) return;
+      setRoots(entries);
     } catch (error) {
+      if (gen !== loadGen) return;
       toast(errorText(error), "error");
+      setRoots([]);
     } finally {
-      setLoading(false);
+      if (gen === loadGen) setLoading(false);
     }
   }
 
@@ -31,8 +41,11 @@ export function FileExplorer() {
       setExpanded(next);
       return;
     }
+    const repo = state.repo;
+    if (!repo) return;
     try {
-      const kids = await rpc<TreeEntry[]>("listTree", { repo: state.repo, path: dir.path });
+      const kids = await rpc<TreeEntry[]>("listTree", { repo, path: dir.path });
+      if (state.repo !== repo) return;
       setExpanded({ ...expanded(), [dir.path]: kids });
     } catch (error) {
       toast(errorText(error), "error");
@@ -43,8 +56,16 @@ export function FileExplorer() {
     setMenu(null);
   }
 
+  createEffect(() => {
+    const repo = state.repo;
+    setExpanded({});
+    setQuery("");
+    setMenu(null);
+    setState("fileHits", null);
+    void loadRoot(repo);
+  });
+
   onMount(() => {
-    void loadRoot();
     const onPointer = () => closeMenu();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeMenu();

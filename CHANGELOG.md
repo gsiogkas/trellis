@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.2
+
+- Reload the Files tree when the open repository changes (it previously stayed on the first project).
+
 ## 0.13.1
 
 - Dense commit/changes file lists on the right (same 22px row logic as the file tree).
