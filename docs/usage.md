@@ -86,6 +86,9 @@ With a commit selected:
 - **Cherry-pick** onto the current branch
 - **Revert** with a new commit
 - **Check out** detaches HEAD at that commit
+- **Rebase onto…** opens an interactive rebase plan for commits after that base
+
+**Interactive rebase** (command palette or commit detail) lists commits after the base oldest-first. Choose pick / reword / edit / squash / fixup / drop, reorder, then start. While a rebase is paused, the Changes panel shows Continue / Skip / Abort.
 
 **Undo** (also in the command palette) runs `git reset --soft HEAD~1`. The commit is removed locally and the changes stay staged. It does not update the remote.
 

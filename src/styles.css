@@ -918,6 +918,20 @@ textarea { resize: vertical; min-height: 88px; }
 .palette button.selected { background: var(--selection); }
 kbd { color: var(--muted); font-size: 11px; }
 .explain, .confirm-body { white-space: pre-wrap; }
+.rebase-banner { margin: 8px; display: flex; flex-direction: column; gap: 6px; }
+.rebase-form { width: min(640px, calc(100vw - 48px)); }
+.rebase-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 360px; overflow: auto; }
+.rebase-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rebase-list select { width: 88px; flex: none; }
+.rebase-list .mono { flex: none; color: var(--muted); font-size: 11px; }
+.rebase-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .toast {
   position: fixed;
   left: 16px;

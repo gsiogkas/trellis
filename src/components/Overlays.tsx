@@ -138,6 +138,12 @@ function commands(): Action[] {
       label: state.editorPlacement === "frame" ? "Open editor in modal" : "Open editor in frame",
       run: () => setEditorPlacement(state.editorPlacement === "frame" ? "modal" : "frame"),
     },
+    {
+      id: "rebase",
+      label: "Interactive rebase",
+      needsRepo: true,
+      run: () => setDialog({ type: "rebase", onto: state.selectedCommit ?? undefined }),
+    },
     { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
     { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
     { id: "draft", label: "Draft commit message", needsRepo: true, run: () => void draftMessage("heuristic", "commit") },
@@ -245,6 +251,9 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "editor"}>
               <EditorForm path={editorPath(current())} framed={false} />
+            </Show>
+            <Show when={current().type === "rebase"}>
+              <RebaseForm onto={rebaseOnto(current())} />
             </Show>
             <Show when={current().type === "insight"}>
               <h2>Repository insight</h2>
@@ -536,6 +545,133 @@ function editorPath(request: { type: string; path?: string }) {
 
 function initPath(request: { type: string; path?: string }) {
   return request.type === "init" ? request.path : undefined;
+}
+
+function rebaseOnto(request: { type: string; onto?: string }) {
+  return request.type === "rebase" ? request.onto : undefined;
+}
+
+function RebaseForm(props: { onto?: string }) {
+  const [onto, setOnto] = createSignal(props.onto ?? "");
+  const [steps, setSteps] = createSignal<
+    Array<{ hash: string; short: string; subject: string; action: string }>
+  >([]);
+  const [loading, setLoading] = createSignal(false);
+
+  async function loadPlan(base: string) {
+    if (!state.repo || !base.trim()) return;
+    setLoading(true);
+    try {
+      const rows = await rpc<Array<{ hash: string; short: string; subject: string }>>("rebaseCommits", {
+        repo: state.repo,
+        rev: base.trim(),
+      });
+      setSteps(rows.map((row) => ({ ...row, action: "pick" })));
+      if (rows.length === 0) toast("Nothing to rebase onto that commit");
+    } catch (error) {
+      toast(errorText(error), "error");
+      setSteps([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  onMount(() => {
+    if (onto()) void loadPlan(onto());
+  });
+
+  function move(index: number, delta: number) {
+    const next = steps().slice();
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    setSteps(next);
+  }
+
+  return (
+    <form
+      class="rebase-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!state.repo || !onto().trim() || steps().length === 0) return;
+        setDialog(null);
+        void runOp("Rebasing", () =>
+          rpc("rebaseStart", {
+            repo: state.repo,
+            onto: onto().trim(),
+            steps: steps().map((step) => ({
+              hash: step.hash,
+              action: step.action,
+              subject: step.subject,
+            })),
+          }),
+        );
+      }}
+    >
+      <h2>Interactive rebase</h2>
+      <p class="hint">Commits after the base are listed oldest first. Choose pick / squash / fixup / drop / edit / reword, reorder, then start.</p>
+      <label>
+        Onto (base commit)
+        <div class="row-actions">
+          <input
+            value={onto()}
+            placeholder="hash or HEAD~3"
+            onInput={(event) => setOnto(event.currentTarget.value)}
+          />
+          <button class="btn" type="button" disabled={loading()} onClick={() => void loadPlan(onto())}>
+            Load
+          </button>
+        </div>
+      </label>
+      <ul class="rebase-list">
+        <For each={steps()}>
+          {(step, index) => (
+            <li>
+              <select
+                value={step.action}
+                onChange={(event) => {
+                  const next = steps().slice();
+                  next[index()] = { ...step, action: event.currentTarget.value };
+                  setSteps(next);
+                }}
+              >
+                <option value="pick">pick</option>
+                <option value="reword">reword</option>
+                <option value="edit">edit</option>
+                <option value="squash">squash</option>
+                <option value="fixup">fixup</option>
+                <option value="drop">drop</option>
+              </select>
+              <span class="mono" title={step.hash}>
+                {step.short}
+              </span>
+              <span class="rebase-subject" title={step.subject}>
+                {step.subject}
+              </span>
+              <button class="mini" type="button" onClick={() => move(index(), -1)}>
+                ↑
+              </button>
+              <button class="mini" type="button" onClick={() => move(index(), 1)}>
+                ↓
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={loading()}>
+        <p class="hint">Loading plan…</p>
+      </Show>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit" disabled={steps().length === 0 || loading()}>
+          Start rebase
+        </button>
+      </div>
+    </form>
+  );
 }
 
 async function start(label: string, action: () => Promise<string>) {

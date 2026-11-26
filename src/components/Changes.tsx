@@ -55,6 +55,35 @@ export function Changes() {
         </Show>
       </header>
 
+      <Show when={state.summary?.rebaseInProgress}>
+        <div class="banner rebase-banner">
+          <strong>Rebase in progress</strong>
+          <div class="row-actions">
+            <button class="mini" type="button" onClick={() => void runOp("Continuing rebase", () => rpc("rebaseContinue", { repo: state.repo }))}>
+              Continue
+            </button>
+            <button class="mini" type="button" onClick={() => void runOp("Skipping rebase step", () => rpc("rebaseSkip", { repo: state.repo }))}>
+              Skip
+            </button>
+            <button
+              class="mini"
+              type="button"
+              onClick={() =>
+                ask({
+                  title: "Abort rebase?",
+                  body: "Returns the branch to the state before the rebase started.",
+                  label: "Abort",
+                  danger: true,
+                  run: () => runOp("Aborting rebase", () => rpc("rebaseAbort", { repo: state.repo })),
+                })
+              }
+            >
+              Abort
+            </button>
+          </div>
+        </div>
+      </Show>
+
       <Show when={viewingCommit() && commit()}>
         <div class="commit-detail">
           <strong>{commit()?.subject}</strong>
@@ -64,6 +93,9 @@ export function Changes() {
           <div class="row-actions">
             <button class="mini" type="button" onClick={() => void copyHash(commit()?.hash ?? "")}>
               Copy hash
+            </button>
+            <button class="mini" type="button" onClick={() => setDialog({ type: "rebase", onto: state.selectedCommit ?? undefined })}>
+              Rebase onto…
             </button>
             <button
               class="mini"

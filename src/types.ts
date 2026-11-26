@@ -10,6 +10,24 @@ export interface Summary {
   behind: number;
   dirty: boolean;
   conflicted: boolean;
+  rebaseInProgress?: boolean;
+}
+
+export interface RebaseCommit {
+  hash: string;
+  short: string;
+  subject: string;
+}
+
+export interface RebaseStep {
+  hash: string;
+  action: string;
+  subject: string;
+}
+
+export interface RebaseState {
+  inProgress: boolean;
+  headName: string | null;
 }
 
 export interface FileChange {
@@ -287,4 +305,5 @@ export type DialogRequest =
   | { type: "settings" }
   | { type: "worktree" }
   | { type: "editor"; path?: string }
-  | { type: "insight" };
+  | { type: "insight" }
+  | { type: "rebase"; onto?: string };

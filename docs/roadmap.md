@@ -16,18 +16,17 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 | LFS | List tracked files, Pull / Push when git-lfs is installed |
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |
-| Ops | Open / clone / init, fetch / pull / push / publish, cherry-pick / revert / undo soft, conflict ours/theirs |
+| Ops | Open / clone / init, fetch / pull / push / publish, cherry-pick / revert / undo soft, conflict ours/theirs, interactive rebase |
 | Scale | `watchStamp` auto-refresh, capped log pages, DepthAI large-repo notes |
 
 ## Roadmap
 
 Near-term candidates (order may change):
 
-1. **Interactive rebase** UI (reorder / squash / edit with a clear plan)
-2. **Bisect** flow with good/bad marks
-3. **Submodules** list and update
-4. Richer **terminal** (optional PTY) if framed minimal mode is not enough
-5. **Auto-update** for desktop builds
-6. Deeper **LFS** (lock/unlock, track patterns) beyond list/pull/push
+1. **Bisect** flow with good/bad marks
+2. **Submodules** list and update
+3. Richer **terminal** (optional PTY) if framed minimal mode is not enough
+4. **Auto-update** for desktop builds
+5. Deeper **LFS** (lock/unlock, track patterns) beyond list/pull/push
 
 Out of scope for now unless requested: reinventing Git in-process (we keep system `git`), and redesigning the locked shell chrome.

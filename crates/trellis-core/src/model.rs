@@ -14,6 +14,8 @@ pub struct Summary {
     pub behind: u32,
     pub dirty: bool,
     pub conflicted: bool,
+    #[serde(default)]
+    pub rebase_in_progress: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -267,6 +269,29 @@ pub struct ShellResult {
     pub stderr: String,
     pub truncated: bool,
     pub cwd: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RebaseCommit {
+    pub hash: String,
+    pub short: String,
+    pub subject: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RebaseStep {
+    pub hash: String,
+    pub action: String,
+    pub subject: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RebaseState {
+    pub in_progress: bool,
+    pub head_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

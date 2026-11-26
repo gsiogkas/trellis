@@ -3,7 +3,8 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, files, lfs, read, recent, shell, write};
+use crate::{VERSION, assist, files, lfs, read, rebase, recent, shell, write};
+use crate::model::RebaseStep;
 
 #[derive(Deserialize)]
 struct Empty {}
@@ -76,6 +77,14 @@ struct WriteFileArgs {
 struct ShellArgs {
     repo: String,
     command: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RebaseStartArgs {
+    repo: String,
+    onto: String,
+    steps: Vec<RebaseStep>,
 }
 
 #[derive(Deserialize)]
@@ -350,6 +359,18 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             let args = decode::<ShellArgs>(args)?;
             json!(shell::run_in_repo(&args.repo, &args.command)?)
         }
+        "rebaseCommits" => {
+            let args = decode::<RevArgs>(args)?;
+            json!(rebase::commits(&args.repo, &args.rev)?)
+        }
+        "rebaseState" => json!(rebase::state(&decode::<RepoArgs>(args)?.repo)?),
+        "rebaseStart" => {
+            let args = decode::<RebaseStartArgs>(args)?;
+            json!(rebase::start(&args.repo, &args.onto, &args.steps)?)
+        }
+        "rebaseContinue" => json!(rebase::cont(&decode::<RepoArgs>(args)?.repo)?),
+        "rebaseAbort" => json!(rebase::abort(&decode::<RepoArgs>(args)?.repo)?),
+        "rebaseSkip" => json!(rebase::skip(&decode::<RepoArgs>(args)?.repo)?),
         "writeFile" => {
             let args = decode::<WriteFileArgs>(args)?;
             files::write_text_file(&args.repo, &args.path, &args.text)?;

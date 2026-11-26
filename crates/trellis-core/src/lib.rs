@@ -13,6 +13,7 @@ mod graph;
 mod lfs;
 mod model;
 mod read;
+mod rebase;
 mod recent;
 mod rpc;
 mod shell;
@@ -25,6 +26,10 @@ pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
 pub use files::{image_diff, read_text_file, write_text_file};
 pub use lfs::{pull as lfs_pull, push as lfs_push, status as lfs_status};
+pub use rebase::{
+    abort as rebase_abort, commits as rebase_commits, cont as rebase_continue, skip as rebase_skip,
+    start as rebase_start, state as rebase_state,
+};
 pub use shell::run_in_repo;
 pub use model::*;
 pub use read::{

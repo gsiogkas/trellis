@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- Interactive rebase: plan dialog (pick / squash / fixup / drop / edit / reword, reorder), start via system `git rebase -i`, and Continue / Skip / Abort while paused.
+
 ## 0.13.3
 
 - Opening a non-Git folder no longer throws into a broken UI: clear message, keep the previous repo, and offer Initialize.

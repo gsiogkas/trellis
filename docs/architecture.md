@@ -38,7 +38,9 @@ File search does not load the tree up front. `git ls-files` runs when the query 
 
 ## Writes
 
-Staging, commit, switch, stash, tags, revert, cherry-pick, and conflict resolution are thin wrappers. Paths must be relative and must not contain `..`. Revisions are checked with `git rev-parse --verify` before they are passed back to Git.
+Staging, commit, switch, stash, tags, revert, cherry-pick, conflict resolution, and interactive rebase are thin wrappers. Paths must be relative and must not contain `..`. Revisions are checked with `git rev-parse --verify` before they are passed back to Git.
+
+Interactive rebase writes a temporary todo file and runs `git rebase -i` with `GIT_SEQUENCE_EDITOR` pointing at a copy script, so the UI owns the plan instead of opening `$EDITOR`.
 
 Hunk staging rebuilds one hunk from the parsed diff and runs `git apply --cached`. Unstaging a hunk applies that patch in reverse. Line staging rebuilds a partial hunk: selected additions are kept, unselected deletions become context, then the same `git apply --cached` path runs.
 

@@ -227,7 +227,7 @@ pub(crate) fn check_fs_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-fn check_rev(rev: &str) -> Result<()> {
+pub(crate) fn check_rev(rev: &str) -> Result<()> {
     if rev.is_empty()
         || rev.len() > 200
         || rev.starts_with('-')
