@@ -24,8 +24,8 @@ pub use error::{Error, Result};
 pub use files::{read_text_file, write_text_file};
 pub use model::*;
 pub use read::{
-    blame, branches, commit_files, diff, discover, list_files, log_commits, reflog, remotes,
-    stashes, status, summary, tags, watch_stamp, workspace, worktrees,
+    blame, branches, commit_files, diff, discover, list_files, list_tree, log_commits, reflog,
+    remotes, stashes, status, summary, tags, watch_stamp, workspace, worktrees,
 };
 pub use recent::{recent_repos, remember};
 pub use rpc::rpc;

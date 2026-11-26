@@ -167,6 +167,12 @@ export interface Blame {
   truncated: boolean;
 }
 
+export interface TreeEntry {
+  name: string;
+  path: string;
+  kind: string;
+}
+
 export interface TextFile {
   path: string;
   text: string;

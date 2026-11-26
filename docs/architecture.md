@@ -57,4 +57,4 @@ The model is only contacted when you press **Ask model**.
 
 ## This release
 
-0.8.0 adds themes (dark/light/slate/forest), a capped text-file editor, and repository insight on top of line staging, worktrees, blame, and auto-refresh. Interactive rebase, bisect, Git LFS, and submodules are later work.
+0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, icons, and auto-suggested commit messages. Interactive rebase, bisect, Git LFS, and submodules are later work.

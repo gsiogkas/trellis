@@ -56,7 +56,7 @@ export const [state, setState] = createStore({
   logAll: true,
   query: "",
   searchHits: null as CommitRow[] | null,
-  sidebar: "branches" as SidebarTab,
+  sidebar: "files" as SidebarTab,
   theme: loadTheme() as ThemeId,
   busy: null as string | null,
   toast: null as { kind: "info" | "error"; text: string } | null,
@@ -73,6 +73,9 @@ export const [state, setState] = createStore({
   commitMessage: "",
   amend: false,
   watchToken: "",
+  changePicks: {} as Record<string, true>,
+  messageEdited: false,
+  messageSuggested: false,
 });
 
 export const [confirm, setConfirm] = createSignal<ConfirmRequest | null>(null);
@@ -178,8 +181,13 @@ export async function openRepo(path: string) {
       logLimit: 300,
       diff: null,
       watchToken: "",
+      changePicks: {},
+      commitMessage: "",
+      messageEdited: false,
+      messageSuggested: false,
     });
     await refresh();
+    await autoDraftMessage();
     await loadRecent();
     setDialog(null);
   } catch (error) {
@@ -381,12 +389,16 @@ export async function draftMessage(
     const result = await rpc<AssistResponse>("assist", {
       repo: state.repo,
       kind,
-      stagedOnly: false,
+      stagedOnly: kind === "commit",
       provider,
     });
     setState("assistText", result.text);
     if (kind === "commit") {
-      setState("commitMessage", result.text);
+      setState({
+        commitMessage: result.text,
+        messageEdited: true,
+        messageSuggested: false,
+      });
       toast(result.usedNetwork ? "Model draft inserted" : "Local draft inserted");
     } else if (kind === "insight") {
       setDialog({ type: "insight" });
@@ -398,6 +410,39 @@ export async function draftMessage(
   } finally {
     setState("busy", null);
   }
+}
+
+/** Fill the commit box from staged files unless the user already typed a message. */
+export async function autoDraftMessage(force = false) {
+  if (!state.repo) return;
+  if (!force && state.messageEdited) return;
+  const staged = (state.status?.files ?? []).filter((file) => file.staged && !file.conflicted);
+  if (staged.length === 0) {
+    if (force) toast("Stage files before suggesting a message", "error");
+    return;
+  }
+  try {
+    const result = await rpc<AssistResponse>("assist", {
+      repo: state.repo,
+      kind: "commit",
+      stagedOnly: true,
+      provider: "heuristic",
+    });
+    setState({
+      commitMessage: result.text,
+      messageSuggested: true,
+      messageEdited: false,
+    });
+  } catch (error) {
+    if (force) toast(errorText(error), "error");
+  }
+}
+
+export function toggleChangePick(path: string) {
+  const next = { ...state.changePicks };
+  if (next[path]) delete next[path];
+  else next[path] = true;
+  setState("changePicks", next);
 }
 
 export function openEditor(path?: string) {
@@ -432,7 +477,7 @@ export async function commitNow() {
   const amend = state.amend;
   await runOp("Committing", async () => {
     const text = await rpc<string>("commit", { repo: state.repo, message, amend });
-    setState({ commitMessage: "", amend: false });
+    setState({ commitMessage: "", amend: false, messageEdited: false, messageSuggested: false, changePicks: {} });
     return text;
   });
 }

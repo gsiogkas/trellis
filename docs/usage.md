@@ -20,24 +20,29 @@ The center list is the commit graph for all branches, tags, and remotes. Drag th
 
 The graph is hidden while a filter is active so lanes are not drawn across missing rows.
 
+## File explorer
+
+The left **Files** tab is a tree of the repository. Expand folders, click a file to show its diff, double-click or use **Edit** to open the editor. Status badges appear on dirty paths. Search (two or more characters) filters tracked files without loading the whole tree up front.
+
 ## Changes and commits
 
-The right column lists unstaged, staged, and untracked files.
+The right column is a changes explorer grouped into **Conflicts**, **Staged**, **Unstaged**, and **Untracked**.
 
-- **Stage** / **Unstage** a file, or **Stage all** / **Unstage all**.
+- Tick checkboxes to multi-select, then **Stage** / **Unstage** from the pick bar.
+- Or use **Stage** / **Unstage** / **Stage all** on a section or file.
 - Open a file to read the diff. If it is both staged and unstaged, switch **Unstaged** and **Staged**.
 - **Stage hunk** / **Unstage hunk** applies just that hunk.
-- Click changed lines (`+` / `−`) to select them, then **Stage lines** / **Unstage lines** (toolbar or the hunk button). Context lines stay put.
-- **Discard** throws away uncommitted work in that path. Trellis asks first. This cannot be undone.
-- Conflicted files offer **Current** (ours) and **Incoming** (theirs). During a rebase, Git swaps those names.
+- Click changed lines (`+` / `−`) to select them, then **Stage lines** / **Unstage lines**.
+- **Discard** throws away uncommitted work in that path (asks first).
+- Conflicted files offer **Current** (ours) and **Incoming** (theirs).
 
-Write a message and choose **Commit**. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits from the message box.
+When you stage files, Trellis suggests a commit message. Keep it, edit it, or press **Suggest** again. **Ask model** uses the configured provider when a key is set. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits.
 
-**Draft message** fills the box from the local assistant. **Explain** describes the change in a short paragraph. **Ask model** is enabled only when an API key is available. **Insight** in the toolbar briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
+**Insight** in the toolbar briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
 
 ## Edit a file
 
-From the **Files** tab, the diff toolbar, or the command palette (**Edit file**), open a text file inside the repository. Save writes the working tree; Trellis refreshes afterward so the change shows up in the Changes list. Binary and oversized files stay outside the editor.
+From the file explorer, the diff toolbar, or the command palette (**Edit file**), open a text file. Save writes the working tree; Trellis refreshes so the change shows in Changes. Binary and oversized files stay outside the editor.
 
 ## Branches, tags, stashes, remotes
 

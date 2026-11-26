@@ -1,23 +1,56 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
-import { ask, commitNow, draftMessage, runOp, selectPath, setDialog, setState, state, toast } from "../store";
+import { Icon, statusIcon } from "../icons";
+import {
+  ask,
+  autoDraftMessage,
+  commitNow,
+  draftMessage,
+  openEditor,
+  runOp,
+  selectPath,
+  setDialog,
+  setState,
+  state,
+  toast,
+  toggleChangePick,
+} from "../store";
 import type { FileChange } from "../types";
 
 export function Changes() {
   const viewingCommit = () => state.selectedCommit !== null;
   const commit = () => state.commits.find((item) => item.hash === state.selectedCommit);
-  const files = () => (viewingCommit() ? state.commitFiles : (state.status?.files ?? []));
+  const work = () => state.status?.files ?? [];
+  const conflicts = createMemo(() => work().filter((file) => file.conflicted));
+  const staged = createMemo(() => work().filter((file) => file.staged && !file.conflicted));
+  const unstaged = createMemo(() =>
+    work().filter((file) => file.unstaged && !file.untracked && !file.conflicted),
+  );
+  const untracked = createMemo(() => work().filter((file) => file.untracked && !file.conflicted));
   const subject = () => state.commitMessage.split("\n")[0] ?? "";
   const modelReady = () => state.providers.some((provider) => provider.id === "openai" && provider.available);
+  const picks = () => state.changePicks;
+  const pickedList = () => Object.keys(picks()).filter((path) => picks()[path]);
+
   return (
     <aside class="changes">
       <header>
-        <h2>{viewingCommit() ? "Commit" : "Changes"}</h2>
+        <h2>
+          <Icon name="commit" />
+          {viewingCommit() ? "Commit" : "Changes"}
+        </h2>
         <Show when={!viewingCommit()}>
           <div class="row-actions">
-            <button class="mini" type="button" onClick={() => void runOp("Staging", () => rpc("stageAll", { repo: state.repo }))}>
-              Stage all
+            <button
+              class="mini"
+              type="button"
+              title="Stage all changes"
+              onClick={() =>
+                void runOp("Staging", () => rpc("stageAll", { repo: state.repo })).then(() => autoDraftMessage())
+              }
+            >
+              <Icon name="staged" /> Stage all
             </button>
             <button class="mini" type="button" onClick={() => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo }))}>
               Unstage all
@@ -25,11 +58,7 @@ export function Changes() {
           </div>
         </Show>
       </header>
-      <Show when={state.summary?.conflicted && !viewingCommit()}>
-        <div class="conflict">
-          <p>Some files are conflicted. Choose a side, then commit. During a rebase, Git swaps the meaning of ours and theirs.</p>
-        </div>
-      </Show>
+
       <Show when={viewingCommit() && commit()}>
         <div class="commit-detail">
           <strong>{commit()?.subject}</strong>
@@ -84,71 +113,98 @@ export function Changes() {
             </button>
           </div>
         </div>
+        <ul class="file-list">
+          <For each={state.commitFiles}>
+            {(file) => (
+              <li classList={{ selected: state.selectedPath === file.path }}>
+                <button type="button" onClick={() => selectPath(file.path, false)}>
+                  <Icon name={statusIcon(file.status)} />
+                  <em data-status={file.status}>{file.status}</em>
+                  <span title={file.path}>{file.path}</span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={state.commitFiles.length === 0}>
+          <p class="hint">{state.filesLoading ? "Loading files…" : "This commit does not change any files."}</p>
+        </Show>
       </Show>
-      <ul class="file-list">
-        <For each={files()}>
-          {(file) => (
-            <li classList={{ selected: state.selectedPath === file.path }}>
-              <button type="button" onClick={() => selectPath(file.path, isWork(file) && file.staged && !file.unstaged)}>
-                <em data-status={file.status}>{file.status}</em>
-                <span title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>
-                  {file.path}
-                  <Show when={"untracked" in file && (file as FileChange).conflicted}>
-                    <small> conflict</small>
-                  </Show>
-                </span>
-              </button>
-              <Show when={!viewingCommit() && "staged" in file}>
-                <div class="row-actions">
-                  <Show when={(file as FileChange).conflicted}>
-                    <button class="mini" type="button" onClick={() => void runOp("Keeping current", () => rpc("conflictTake", { repo: state.repo, path: file.path, side: "ours" }))}>
-                      Current
-                    </button>
-                    <button class="mini" type="button" onClick={() => void runOp("Taking incoming", () => rpc("conflictTake", { repo: state.repo, path: file.path, side: "theirs" }))}>
-                      Incoming
-                    </button>
-                  </Show>
-                  <Show when={(file as FileChange).unstaged && !(file as FileChange).conflicted}>
-                    <button class="mini" type="button" onClick={() => void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [file.path] }))}>
-                      Stage
-                    </button>
-                  </Show>
-                  <Show when={(file as FileChange).staged && !(file as FileChange).conflicted}>
-                    <button class="mini" type="button" onClick={() => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [file.path] }))}>
-                      Unstage
-                    </button>
-                  </Show>
-                  <button
-                    class="mini"
-                    type="button"
-                    onClick={() =>
-                      ask({
-                        title: `Discard changes to ${file.path}?`,
-                        body: "Uncommitted work in this path is thrown away. This cannot be undone.",
-                        label: "Discard",
-                        danger: true,
-                        run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [file.path] })),
-                      })
-                    }
-                  >
-                    Discard
-                  </button>
-                </div>
-              </Show>
-            </li>
-          )}
-        </For>
-      </ul>
-      <Show when={files().length === 0}>
-        <p class="hint">
-          {state.filesLoading
-            ? "Loading files…"
-            : viewingCommit()
-              ? "This commit does not change any files."
-              : "Working tree is clean."}
-        </p>
-      </Show>
+
       <Show when={!viewingCommit()}>
+        <Show when={pickedList().length > 0}>
+          <div class="pick-bar">
+            <span>{pickedList().length} selected</span>
+            <button
+              class="mini"
+              type="button"
+              onClick={() =>
+                void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: pickedList() })).then(() => {
+                  setState("changePicks", {});
+                  return autoDraftMessage();
+                })
+              }
+            >
+              Stage
+            </button>
+            <button
+              class="mini"
+              type="button"
+              onClick={() =>
+                void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: pickedList() })).then(() =>
+                  setState("changePicks", {}),
+                )
+              }
+            >
+              Unstage
+            </button>
+            <button class="mini" type="button" onClick={() => setState("changePicks", {})}>
+              Clear
+            </button>
+          </div>
+        </Show>
+
+        <div class="change-scroll">
+          <ChangeSection
+            title="Conflicts"
+            icon="conflict"
+            files={conflicts()}
+            empty=""
+            actionLabel=""
+          />
+          <ChangeSection
+            title="Staged"
+            icon="staged"
+            files={staged()}
+            empty="Nothing staged yet."
+            actionLabel="Unstage"
+            onAction={(paths) => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths }))}
+          />
+          <ChangeSection
+            title="Unstaged"
+            icon="modified"
+            files={unstaged()}
+            empty="No unstaged edits."
+            actionLabel="Stage"
+            onAction={(paths) =>
+              void runOp("Staging", () => rpc("stage", { repo: state.repo, paths })).then(() => autoDraftMessage())
+            }
+          />
+          <ChangeSection
+            title="Untracked"
+            icon="untracked"
+            files={untracked()}
+            empty="No untracked files."
+            actionLabel="Stage"
+            onAction={(paths) =>
+              void runOp("Staging", () => rpc("stage", { repo: state.repo, paths })).then(() => autoDraftMessage())
+            }
+          />
+          <Show when={work().length === 0}>
+            <p class="hint">Working tree is clean.</p>
+          </Show>
+        </div>
+
         <form
           class="commit-box"
           onSubmit={(event) => {
@@ -158,21 +214,30 @@ export function Changes() {
             void commitNow();
           }}
         >
-          <label>
-            Message
-            <textarea
-              rows="5"
-              placeholder="What changed, and why"
-              value={state.commitMessage}
-              onInput={(event) => setState("commitMessage", event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                  event.preventDefault();
-                  void commitNow();
-                }
-              }}
-            />
-          </label>
+          <div class="commit-label">
+            <span>Commit message</span>
+            <Show when={state.messageSuggested && !state.messageEdited}>
+              <em class="suggested">Suggested — edit anytime</em>
+            </Show>
+          </div>
+          <textarea
+            rows="5"
+            placeholder="A message will be suggested when you stage files"
+            value={state.commitMessage}
+            onInput={(event) => {
+              setState({
+                commitMessage: event.currentTarget.value,
+                messageEdited: true,
+                messageSuggested: false,
+              });
+            }}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                event.preventDefault();
+                void commitNow();
+              }
+            }}
+          />
           <div class="commit-meta">
             <span classList={{ warn: subject().length > 72 }}>{subject().length}/72</span>
             <label class="check">
@@ -181,8 +246,13 @@ export function Changes() {
             </label>
           </div>
           <div class="row-actions">
-            <button class="mini" type="button" onClick={() => void draftMessage("heuristic", "commit")}>
-              Draft message
+            <button
+              class="mini"
+              type="button"
+              title="Regenerate a local suggestion"
+              onClick={() => void autoDraftMessage(true)}
+            >
+              <Icon name="spark" /> Suggest
             </button>
             <button class="mini" type="button" onClick={() => void draftMessage("heuristic", "explain")}>
               Explain
@@ -191,7 +261,7 @@ export function Changes() {
               class="mini"
               type="button"
               disabled={!modelReady()}
-              title={modelReady() ? "Send a truncated diff to the configured model" : "Set TRELLIS_AI_KEY and choose the OpenAI-compatible provider"}
+              title={modelReady() ? "Send a truncated diff to the configured model" : "Set TRELLIS_AI_KEY first"}
               onClick={() => void draftMessage("openai", "commit")}
             >
               Ask model
@@ -200,8 +270,8 @@ export function Changes() {
               AI setup
             </button>
           </div>
-          <button class="btn primary" type="submit" disabled={!state.commitMessage.trim() || !!state.busy}>
-            Commit
+          <button class="btn primary" type="submit" disabled={!state.commitMessage.trim() || !!state.busy || staged().length === 0}>
+            <Icon name="check" /> Commit {staged().length ? `${staged().length}` : ""}
           </button>
         </form>
       </Show>
@@ -209,8 +279,111 @@ export function Changes() {
   );
 }
 
-function isWork(file: FileChange | { path: string }): file is FileChange {
-  return "staged" in file;
+function ChangeSection(props: {
+  title: string;
+  icon: "conflict" | "staged" | "modified" | "untracked";
+  files: FileChange[];
+  empty: string;
+  actionLabel: string;
+  onAction?: (paths: string[]) => void;
+}) {
+  if (props.files.length === 0 && !props.empty) return null;
+  return (
+    <section class="change-section">
+      <header>
+        <h3>
+          <Icon name={props.icon} /> {props.title}
+          <span class="count">{props.files.length}</span>
+        </h3>
+        <Show when={props.files.length > 0 && props.onAction && props.actionLabel}>
+          <button class="mini" type="button" onClick={() => props.onAction?.(props.files.map((file) => file.path))}>
+            {props.actionLabel} all
+          </button>
+        </Show>
+      </header>
+      <Show when={props.files.length === 0}>
+        <p class="hint quiet">{props.empty}</p>
+      </Show>
+      <ul class="file-list">
+        <For each={props.files}>
+          {(file) => (
+            <li classList={{ selected: state.selectedPath === file.path }}>
+              <label class="pick">
+                <input
+                  type="checkbox"
+                  checked={!!state.changePicks[file.path]}
+                  onChange={() => toggleChangePick(file.path)}
+                />
+              </label>
+              <button
+                type="button"
+                class="file-main"
+                onClick={() => selectPath(file.path, file.staged && !file.unstaged)}
+              >
+                <Icon
+                  name={statusIcon(file.status, {
+                    conflicted: file.conflicted,
+                    untracked: file.untracked,
+                    staged: file.staged,
+                    unstaged: file.unstaged,
+                  })}
+                />
+                <em data-status={file.status}>{file.status}</em>
+                <span title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>{file.path}</span>
+              </button>
+              <div class="row-actions">
+                <Show when={file.conflicted}>
+                  <button class="mini" type="button" onClick={() => void runOp("Keeping current", () => rpc("conflictTake", { repo: state.repo, path: file.path, side: "ours" }))}>
+                    Current
+                  </button>
+                  <button class="mini" type="button" onClick={() => void runOp("Taking incoming", () => rpc("conflictTake", { repo: state.repo, path: file.path, side: "theirs" }))}>
+                    Incoming
+                  </button>
+                </Show>
+                <Show when={file.unstaged && !file.conflicted}>
+                  <button
+                    class="mini"
+                    type="button"
+                    onClick={() =>
+                      void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [file.path] })).then(() =>
+                        autoDraftMessage(),
+                      )
+                    }
+                  >
+                    Stage
+                  </button>
+                </Show>
+                <Show when={file.staged && !file.conflicted}>
+                  <button class="mini" type="button" onClick={() => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [file.path] }))}>
+                    Unstage
+                  </button>
+                </Show>
+                <button class="mini" type="button" title="Edit" onClick={() => openEditor(file.path)}>
+                  <Icon name="edit" />
+                </button>
+                <button
+                  class="mini"
+                  type="button"
+                  title="Discard"
+                  onClick={() =>
+                    ask({
+                      title: `Discard changes to ${file.path}?`,
+                      body: "Uncommitted work in this path is thrown away. This cannot be undone.",
+                      label: "Discard",
+                      danger: true,
+                      run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [file.path] })),
+                    })
+                  }
+                >
+                  <Icon name="discard" />
+                </button>
+              </div>
+            </li>
+          )}
+        </For>
+      </ul>
+    </section>
+  );
 }
 
 async function copyHash(hash: string) {

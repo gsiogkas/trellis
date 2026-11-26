@@ -88,6 +88,13 @@ pub fn list_files(repo: &str, query: &str, limit: u64) -> Result<FileList> {
     Git::open(repo)?.list_files(query, limit)
 }
 
+pub fn list_tree(repo: &str, path: &str) -> Result<Vec<TreeEntry>> {
+    if !path.is_empty() {
+        crate::gitcmd::check_rel_path(path)?;
+    }
+    Git::open(repo)?.list_tree(path)
+}
+
 pub fn workspace(repo: &str, limit: u64, all_refs: bool) -> Result<Snapshot> {
     let git = Git::open(repo)?;
     let limit = clamp_limit(limit, 300, 5000);
@@ -581,6 +588,95 @@ impl Git {
             &hash,
         ])?;
         Ok(parse_name_status(&out.stdout))
+    }
+
+    fn list_tree(&self, path: &str) -> Result<Vec<TreeEntry>> {
+        let prefix = path.trim_matches('/');
+        let mut entries = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        if self.has_head()? {
+            let spec = if prefix.is_empty() {
+                "HEAD:".to_string()
+            } else {
+                format!("HEAD:{prefix}")
+            };
+            let out = self.run_allow(&["ls-tree", "-z", &spec], &[0, 128], 2_000_000)?;
+            if out.code == 0 {
+                for record in out.stdout.split('\0') {
+                    if record.is_empty() {
+                        continue;
+                    }
+                    // mode SP type SP hash TAB name
+                    let Some((_, rest)) = record.split_once('\t') else {
+                        continue;
+                    };
+                    let name = rest.to_string();
+                    if name.is_empty() || name.contains('/') {
+                        continue;
+                    }
+                    let kind = if record.contains(" tree ") {
+                        "dir"
+                    } else {
+                        "file"
+                    };
+                    let full = if prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{prefix}/{name}")
+                    };
+                    seen.insert(full.clone());
+                    entries.push(TreeEntry {
+                        name,
+                        path: full,
+                        kind: kind.into(),
+                    });
+                }
+            }
+        }
+        // Surface untracked paths at this depth so new files appear in the explorer.
+        let status = self.status()?;
+        for file in status.files {
+            if !file.untracked {
+                continue;
+            }
+            let rel = if prefix.is_empty() {
+                file.path.trim_end_matches('/').to_string()
+            } else if file.path == format!("{prefix}/") || file.path == prefix {
+                continue;
+            } else if let Some(rest) = file.path.strip_prefix(&format!("{prefix}/")) {
+                rest.trim_end_matches('/').to_string()
+            } else {
+                continue;
+            };
+            let name = rel.split('/').next().unwrap_or("").to_string();
+            if name.is_empty() {
+                continue;
+            }
+            let full = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if !seen.insert(full.clone()) {
+                continue;
+            }
+            let kind = if rel.contains('/') || file.path.ends_with('/') {
+                "dir"
+            } else {
+                "file"
+            };
+            entries.push(TreeEntry {
+                name,
+                path: full,
+                kind: kind.into(),
+            });
+        }
+        entries.sort_by(|a, b| match (a.kind.as_str(), b.kind.as_str()) {
+            ("dir", "file") => std::cmp::Ordering::Less,
+            ("file", "dir") => std::cmp::Ordering::Greater,
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        });
+        Ok(entries)
     }
 
     fn list_files(&self, query: &str, limit: u64) -> Result<FileList> {
@@ -1137,6 +1233,24 @@ mod tests {
         assert!(diff.files[0].additions >= 1);
         let files = list_files(&root, "a.t", 50).unwrap();
         assert_eq!(files.shown, vec!["a.txt".to_string()]);
+    }
+
+    #[test]
+    fn lists_tree_entries() {
+        let repo = TestRepo::new();
+        std::fs::create_dir_all(repo.path.join("src")).unwrap();
+        std::fs::write(repo.path.join("src/a.txt"), "a\n").unwrap();
+        std::fs::write(repo.path.join("README.md"), "hi\n").unwrap();
+        repo.commit_all("tree");
+        let root = list_tree(&repo.root(), "").unwrap();
+        assert!(root.iter().any(|e| e.name == "src" && e.kind == "dir"));
+        assert!(
+            root.iter()
+                .any(|e| e.name == "README.md" && e.kind == "file")
+        );
+        let nested = list_tree(&repo.root(), "src").unwrap();
+        assert_eq!(nested.len(), 1);
+        assert_eq!(nested[0].path, "src/a.txt");
     }
 
     #[test]

@@ -1,35 +1,32 @@
-import { createSignal, For, onMount, Show } from "solid-js";
+import { For, onMount, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
+import { Icon, type IconName } from "../icons";
 import {
   ask,
   loadReflog,
   loadWorktrees,
-  openEditor,
   openRepo,
   runOp,
-  searchFiles,
   selectCommit,
-  selectPath,
   setDialog,
   setState,
   state,
 } from "../store";
 import type { SidebarTab } from "../types";
+import { FileExplorer } from "./FileExplorer";
 
-const TABS: { id: SidebarTab; label: string }[] = [
-  { id: "branches", label: "Branches" },
-  { id: "tags", label: "Tags" },
-  { id: "stashes", label: "Stashes" },
-  { id: "remotes", label: "Remotes" },
-  { id: "worktrees", label: "Worktrees" },
-  { id: "files", label: "Files" },
-  { id: "reflog", label: "Reflog" },
+const TABS: { id: SidebarTab; label: string; icon: IconName }[] = [
+  { id: "files", label: "Files", icon: "folder" },
+  { id: "branches", label: "Branches", icon: "branch" },
+  { id: "tags", label: "Tags", icon: "tag" },
+  { id: "stashes", label: "Stashes", icon: "stash" },
+  { id: "remotes", label: "Remotes", icon: "remote" },
+  { id: "worktrees", label: "Worktrees", icon: "worktree" },
+  { id: "reflog", label: "Reflog", icon: "history" },
 ];
 
 export function Sidebar() {
-  const [fileQuery, setFileQuery] = createSignal("");
-  let timer = 0;
   onMount(() => {
     if (state.sidebar === "reflog") void loadReflog();
     if (state.sidebar === "worktrees") void loadWorktrees();
@@ -43,13 +40,15 @@ export function Sidebar() {
               type="button"
               role="tab"
               aria-selected={state.sidebar === tab.id}
+              title={tab.label}
               onClick={() => {
                 setState("sidebar", tab.id);
                 if (tab.id === "reflog") void loadReflog();
                 if (tab.id === "worktrees") void loadWorktrees();
               }}
             >
-              {tab.label}
+              <Icon name={tab.icon} />
+              <span>{tab.label}</span>
             </button>
           )}
         </For>
@@ -261,36 +260,7 @@ export function Sidebar() {
           </Show>
         </Show>
         <Show when={state.sidebar === "files"}>
-          <div class="side-tools">
-            <input
-              placeholder="Search tracked files"
-              value={fileQuery()}
-              onInput={(event) => {
-                const query = event.currentTarget.value;
-                setFileQuery(query);
-                window.clearTimeout(timer);
-                timer = window.setTimeout(() => void searchFiles(query), 180);
-              }}
-            />
-          </div>
-          <p class="hint">Type at least two characters. Large repositories stay indexed by Git until you search.</p>
-          <ul>
-            <For each={state.fileHits?.shown ?? []}>
-              {(path) => (
-                <li>
-                  <button type="button" onClick={() => selectPath(path, false)}>
-                    <strong>{path}</strong>
-                  </button>
-                  <button class="mini" type="button" onClick={() => openEditor(path)}>
-                    Edit
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-          <Show when={state.fileHits?.truncated}>
-            <p class="hint">{state.fileHits?.total} matches. Refine the search to narrow them.</p>
-          </Show>
+          <FileExplorer />
         </Show>
         <Show when={state.sidebar === "reflog"}>
           <ul>

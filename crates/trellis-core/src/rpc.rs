@@ -310,6 +310,10 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             let args = decode::<FilesArgs>(args)?;
             json!(read::list_files(&args.repo, &args.query, args.limit)?)
         }
+        "listTree" => {
+            let args = decode::<BlameArgs>(args)?;
+            json!(read::list_tree(&args.repo, &args.path)?)
+        }
         "readFile" => {
             let args = decode::<BlameArgs>(args)?;
             json!(files::read_text_file(&args.repo, &args.path)?)

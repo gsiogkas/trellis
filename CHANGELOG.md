@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- File explorer tree in the sidebar (expand folders, search, edit).
+- Changes explorer grouped into Conflicts / Staged / Unstaged / Untracked with multi-select and icons.
+- Commit message auto-suggested from staged files; edit anytime or press Suggest again.
+- Icon set across tabs, tree, and change actions.
+
 ## 0.8.1
 
 - Stronger, theme-aware diff and blame colors so added/removed lines stay readable in every theme.
