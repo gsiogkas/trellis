@@ -12,6 +12,7 @@ import type {
   Diff,
   FileList,
   ImageDiff,
+  LfsStatus,
   ProviderInfo,
   RecentRepo,
   ReflogEntry,
@@ -40,6 +41,7 @@ export const [state, setState] = createStore({
   stashes: [] as Snapshot["stashes"],
   reflog: [] as ReflogEntry[],
   worktrees: [] as WorktreeInfo[],
+  lfs: null as LfsStatus | null,
   recent: [] as RecentRepo[],
   commitFiles: [] as CommitFile[],
   filesLoading: false,
@@ -387,6 +389,15 @@ export async function loadWorktrees() {
   if (!state.repo) return;
   try {
     setState("worktrees", await rpc<WorktreeInfo[]>("worktrees", { repo: state.repo }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function loadLfs() {
+  if (!state.repo) return;
+  try {
+    setState("lfs", await rpc<LfsStatus>("lfsStatus", { repo: state.repo }));
   } catch (error) {
     toast(errorText(error), "error");
   }

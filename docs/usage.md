@@ -57,6 +57,7 @@ Pick a view from the left sidebar menu.
 - **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
 - **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
+- **LFS**: lists Git LFS tracked paths (when git-lfs is installed). **Pull** / **Push** run `git lfs pull` and `git lfs push --all`. Click a path to open its diff or image preview.
 - **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
 
 ## Ribbon

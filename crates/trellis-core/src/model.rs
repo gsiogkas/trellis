@@ -244,6 +244,23 @@ pub struct ImageDiff {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct LfsFile {
+    pub path: String,
+    pub oid: String,
+    pub size: Option<u64>,
+    pub checked_out: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LfsStatus {
+    pub installed: bool,
+    pub version: Option<String>,
+    pub files: Vec<LfsFile>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct WorktreeInfo {
     pub path: String,
     pub head: String,

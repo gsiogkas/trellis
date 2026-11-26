@@ -5,7 +5,7 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 ## Shell
 
 - **Ribbon** at the top: large labeled icons (Fetch, Pull, Push/Publish, Stash; repo + branch + New Branch; Open, Commands, Insight, Theme, Refresh, Undo). Icons live here, not as decoration on every list row.
-- **Vertical sidebar menu**: Files, Branches, Tags, Stashes, Remotes, Worktrees, Reflog — one selected row with icon, label, optional count. Not wrapping pills.
+- **Vertical sidebar menu**: Files, Branches, Tags, Stashes, Remotes, LFS, Worktrees, Reflog — one selected row with icon, label, optional count. Not wrapping pills.
 - **Center**: history (with its own filter bar) above a splitter, then diff/blame.
 - **Right**: Changes explorer (Conflicts / Staged / Unstaged / Untracked) and commit box.
 - **Status bar** at the bottom.

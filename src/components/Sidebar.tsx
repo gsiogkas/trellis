@@ -4,11 +4,13 @@ import { relativeTime } from "../format";
 import { Icon, type IconName } from "../icons";
 import {
   ask,
+  loadLfs,
   loadReflog,
   loadWorktrees,
   openRepo,
   runOp,
   selectCommit,
+  selectPath,
   setDialog,
   setState,
   state,
@@ -22,6 +24,7 @@ const TABS: { id: SidebarTab; label: string; icon: IconName }[] = [
   { id: "tags", label: "Tags", icon: "tag" },
   { id: "stashes", label: "Stashes", icon: "stash" },
   { id: "remotes", label: "Remotes", icon: "remote" },
+  { id: "lfs", label: "LFS", icon: "image" },
   { id: "worktrees", label: "Worktrees", icon: "worktree" },
   { id: "reflog", label: "Reflog", icon: "history" },
 ];
@@ -30,6 +33,7 @@ export function Sidebar() {
   onMount(() => {
     if (state.sidebar === "reflog") void loadReflog();
     if (state.sidebar === "worktrees") void loadWorktrees();
+    if (state.sidebar === "lfs") void loadLfs();
   });
 
   const count = (id: SidebarTab) => {
@@ -39,8 +43,16 @@ export function Sidebar() {
     if (id === "remotes") return state.remotes.length || undefined;
     if (id === "worktrees") return state.worktrees.length || undefined;
     if (id === "files") return state.status?.files.length || undefined;
+    if (id === "lfs") return state.lfs?.files.length || undefined;
     return undefined;
   };
+
+  function formatSize(size: number | null) {
+    if (size == null) return "";
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
 
   return (
     <aside class="sidebar">
@@ -56,6 +68,7 @@ export function Sidebar() {
                 setState("sidebar", tab.id);
                 if (tab.id === "reflog") void loadReflog();
                 if (tab.id === "worktrees") void loadWorktrees();
+                if (tab.id === "lfs") void loadLfs();
               }}
             >
               <Icon name={tab.icon} size={14} />
@@ -271,6 +284,68 @@ export function Sidebar() {
         </Show>
         <Show when={state.sidebar === "files"}>
           <FileExplorer />
+        </Show>
+        <Show when={state.sidebar === "lfs"}>
+          <div class="side-tools">
+            <Show when={state.lfs?.installed}>
+              <button
+                class="btn"
+                type="button"
+                onClick={() =>
+                  void runOp("LFS pull", () => rpc("lfsPull", { repo: state.repo })).then(() => loadLfs())
+                }
+              >
+                Pull
+              </button>
+              <button
+                class="btn"
+                type="button"
+                onClick={() => void runOp("LFS push", () => rpc("lfsPush", { repo: state.repo })).then(() => loadLfs())}
+              >
+                Push
+              </button>
+            </Show>
+            <button class="mini" type="button" onClick={() => void loadLfs()}>
+              Refresh
+            </button>
+          </div>
+          <Show when={state.lfs} fallback={<p class="hint">Loading LFS…</p>}>
+            {(info) => (
+              <>
+                <Show
+                  when={info().installed}
+                  fallback={<p class="hint">Git LFS is not installed. Install git-lfs, then refresh.</p>}
+                >
+                  <p class="hint quiet">{info().version}</p>
+                  <ul class="side-list">
+                    <For each={info().files}>
+                      {(file) => (
+                        <li>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectPath(file.path, false);
+                              setState("selectedCommit", null);
+                            }}
+                          >
+                            <strong>{file.path}</strong>
+                            <span>
+                              {file.oid.slice(0, 8)}
+                              {file.size != null ? ` · ${formatSize(file.size)}` : ""}
+                              {file.checkedOut ? "" : " · pointer"}
+                            </span>
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                  <Show when={info().files.length === 0}>
+                    <p class="hint">No LFS-tracked files in this repository.</p>
+                  </Show>
+                </Show>
+              </>
+            )}
+          </Show>
         </Show>
         <Show when={state.sidebar === "reflog"}>
           <ul class="side-list">

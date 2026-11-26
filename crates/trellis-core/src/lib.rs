@@ -10,6 +10,7 @@ mod error;
 mod files;
 mod gitcmd;
 mod graph;
+mod lfs;
 mod model;
 mod read;
 mod recent;
@@ -22,6 +23,7 @@ mod testutil;
 pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
 pub use files::{image_diff, read_text_file, write_text_file};
+pub use lfs::{pull as lfs_pull, push as lfs_push, status as lfs_status};
 pub use model::*;
 pub use read::{
     blame, branches, commit_files, diff, discover, list_files, list_tree, log_commits, reflog,

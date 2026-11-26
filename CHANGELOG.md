@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- Git LFS sidebar: list tracked files, show install status, Pull and Push through system `git lfs`.
+
 ## 0.11.0
 
 - Visual image diff: PNG/JPEG/GIF/WebP/BMP/SVG/ICO show side-by-side before/after previews (working tree, staged, or commit).

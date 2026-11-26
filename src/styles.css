@@ -486,7 +486,7 @@ textarea { resize: vertical; min-height: 88px; }
   color: var(--text);
   font-size: 11px;
 }
-.hint.quiet { opacity: 0.75; padding-top: 0; }
+.hint.quiet { opacity: 0.75; padding: 0 10px 6px; }
 .pick { display: grid; place-items: center; padding: 0 2px; }
 .pick input { width: auto; margin: 0; }
 .file-main {
@@ -519,7 +519,13 @@ textarea { resize: vertical; min-height: 88px; }
   font-size: 11px;
 }
 .side-list strong, .file-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-tools { padding: 8px; }
+.side-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+}
 .stack { display: flex; flex-direction: column; padding: 6px 8px; min-width: 0; flex: 1; }
 .stack span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 

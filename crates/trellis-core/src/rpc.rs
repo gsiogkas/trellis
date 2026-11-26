@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, files, read, recent, write};
+use crate::{VERSION, assist, files, lfs, read, recent, write};
 
 #[derive(Deserialize)]
 struct Empty {}
@@ -329,6 +329,15 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
                 args.rev.as_deref(),
                 args.staged
             )?)
+        }
+        "lfsStatus" => json!(lfs::status(&decode::<RepoArgs>(args)?.repo)?),
+        "lfsPull" => {
+            let args = decode::<RepoArgs>(args)?;
+            json!(lfs::pull(&args.repo)?)
+        }
+        "lfsPush" => {
+            let args = decode::<RepoArgs>(args)?;
+            json!(lfs::push(&args.repo)?)
         }
         "writeFile" => {
             let args = decode::<WriteFileArgs>(args)?;

@@ -235,7 +235,28 @@ export interface RecentRepo {
   openedAt: number;
 }
 
-export type SidebarTab = "branches" | "tags" | "stashes" | "remotes" | "files" | "reflog" | "worktrees";
+export interface LfsFile {
+  path: string;
+  oid: string;
+  size: number | null;
+  checkedOut: boolean;
+}
+
+export interface LfsStatus {
+  installed: boolean;
+  version: string | null;
+  files: LfsFile[];
+}
+
+export type SidebarTab =
+  | "branches"
+  | "tags"
+  | "stashes"
+  | "remotes"
+  | "files"
+  | "reflog"
+  | "worktrees"
+  | "lfs";
 
 export interface ConfirmRequest {
   title: string;
