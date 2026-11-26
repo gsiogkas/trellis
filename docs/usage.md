@@ -22,7 +22,7 @@ The graph is hidden while a filter is active so lanes are not drawn across missi
 
 ## File explorer
 
-The left **Files** tab is a dense tree of the repository. Expand folders, click a file to show its diff, double-click or right-click → **Edit** to open the editor. Status badges appear on dirty paths. Search (two or more characters) filters tracked files without loading the whole tree up front.
+The left sidebar lists **Files**, **Branches**, **Tags**, and the other views as a vertical menu. **Files** is a dense tree: expand folders, click a file for its diff, double-click or right-click → **Edit** to open the editor. Status badges appear on dirty paths. Search (two or more characters) filters tracked files without loading the whole tree up front.
 
 ## Changes and commits
 
@@ -46,7 +46,7 @@ From the file explorer, the diff toolbar, or the command palette (**Edit file**)
 
 ## Branches, tags, stashes, remotes
 
-The left column switches between these lists.
+Pick a view from the left sidebar menu.
 
 - **Branches**: click to check out. **New branch** can switch immediately. Delete is refused for the branch you are on.
 - **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.

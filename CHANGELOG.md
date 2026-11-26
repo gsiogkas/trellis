@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+
+- Fix file/folder names missing in the tree (row layout was clipped).
+- Diff and blame lines no longer draw thick button borders between rows.
+- Left sidebar uses a vertical view menu (Files, Branches, Tags, …) instead of wrapping pills.
+
 ## 0.10.1
 
 - Dense file explorer rows with small type icons; edit via double-click or right-click (no per-row Edit button).

@@ -31,9 +31,20 @@ export function Sidebar() {
     if (state.sidebar === "reflog") void loadReflog();
     if (state.sidebar === "worktrees") void loadWorktrees();
   });
+
+  const count = (id: SidebarTab) => {
+    if (id === "branches") return state.branches.length || undefined;
+    if (id === "tags") return state.tags.length || undefined;
+    if (id === "stashes") return state.stashes.length || undefined;
+    if (id === "remotes") return state.remotes.length || undefined;
+    if (id === "worktrees") return state.worktrees.length || undefined;
+    if (id === "files") return state.status?.files.length || undefined;
+    return undefined;
+  };
+
   return (
     <aside class="sidebar">
-      <div class="tabs" role="tablist">
+      <nav class="side-nav" role="tablist" aria-label="Repository views">
         <For each={TABS}>
           {(tab) => (
             <button
@@ -47,12 +58,15 @@ export function Sidebar() {
                 if (tab.id === "worktrees") void loadWorktrees();
               }}
             >
-              <Icon name={tab.icon} />
+              <Icon name={tab.icon} size={14} />
               <span>{tab.label}</span>
+              <Show when={count(tab.id)}>
+                {(value) => <em>{value()}</em>}
+              </Show>
             </button>
           )}
         </For>
-      </div>
+      </nav>
       <div class="side-body">
         <Show when={state.sidebar === "branches"}>
           <div class="side-tools">
@@ -60,7 +74,7 @@ export function Sidebar() {
               New branch
             </button>
           </div>
-          <ul>
+          <ul class="side-list">
             <For each={state.branches}>
               {(branch) => (
                 <li classList={{ current: branch.current }}>
@@ -100,7 +114,7 @@ export function Sidebar() {
               New tag
             </button>
           </div>
-          <ul>
+          <ul class="side-list">
             <For each={state.tags}>
               {(tag) => (
                 <li>
@@ -141,7 +155,7 @@ export function Sidebar() {
               Stash
             </button>
           </div>
-          <ul>
+          <ul class="side-list">
             <For each={state.stashes}>
               {(stash) => (
                 <li>
@@ -192,7 +206,7 @@ export function Sidebar() {
           </Show>
         </Show>
         <Show when={state.sidebar === "remotes"}>
-          <ul>
+          <ul class="side-list">
             <For each={state.remotes}>
               {(remote) => (
                 <li>
@@ -217,15 +231,11 @@ export function Sidebar() {
               New worktree
             </button>
           </div>
-          <ul>
+          <ul class="side-list">
             <For each={state.worktrees}>
               {(tree) => (
                 <li classList={{ current: tree.current }}>
-                  <button
-                    type="button"
-                    disabled={tree.current}
-                    onClick={() => void openRepo(tree.path)}
-                  >
+                  <button type="button" disabled={tree.current} onClick={() => void openRepo(tree.path)}>
                     <strong>{tree.branch ?? "(detached)"}</strong>
                     <span>
                       {tree.short} · {tree.path}
@@ -263,7 +273,7 @@ export function Sidebar() {
           <FileExplorer />
         </Show>
         <Show when={state.sidebar === "reflog"}>
-          <ul>
+          <ul class="side-list">
             <For each={state.reflog}>
               {(entry) => (
                 <li>

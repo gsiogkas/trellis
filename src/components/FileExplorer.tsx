@@ -97,7 +97,7 @@ export function FileExplorer() {
                   }}
                 >
                   <Icon name={fileTypeIcon(path)} size={12} class="type-icon" />
-                  <span title={path}>{path}</span>
+                  <span class="tree-name" title={path}>{path}</span>
                 </button>
               </li>
             )}
@@ -195,7 +195,7 @@ function TreeNode(props: {
             <span class="chev-spacer" />
             <Icon name={fileTypeIcon(props.entry.name)} size={12} class="type-icon" />
           </Show>
-          <span title={props.entry.path}>{props.entry.name}</span>
+          <span class="tree-name" title={props.entry.path}>{props.entry.name}</span>
           <Show when={change()}>{(file) => <em class={"badge " + file().status}>{file().status}</em>}</Show>
         </button>
       </li>

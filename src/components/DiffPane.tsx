@@ -17,12 +17,12 @@ export function DiffPane() {
   const flat = createMemo(() => {
     const rows: FlatRow[] = [];
     for (const file of state.diff?.files ?? []) {
-      rows.push({ kind: "file", file, height: 32 });
+      rows.push({ kind: "file", file, height: 28 });
       if (file.binary) continue;
       file.hunks.forEach((hunk, index) => {
-        rows.push({ kind: "hunk", file, hunk, index, height: 28 });
+        rows.push({ kind: "hunk", file, hunk, index, height: 24 });
         hunk.lines.forEach((line, lineIndex) => {
-          rows.push({ kind: "line", line, hunkIndex: index, lineIndex, height: 20 });
+          rows.push({ kind: "line", line, hunkIndex: index, lineIndex, height: 18 });
         });
       });
     }
@@ -61,8 +61,8 @@ export function DiffPane() {
   const blameRange = createMemo(() => {
     const count = state.blame?.lines.length ?? 0;
     if (!blameVirtual()) return [0, count] as const;
-    const start = Math.max(0, Math.floor(scrollTop() / 20) - 10);
-    const end = Math.min(count, start + Math.ceil(viewHeight() / 20) + 20);
+    const start = Math.max(0, Math.floor(scrollTop() / 18) - 10);
+    const end = Math.min(count, start + Math.ceil(viewHeight() / 18) + 20);
     return [start, end] as const;
   });
 
@@ -198,11 +198,11 @@ export function DiffPane() {
             >
               <div
                 style={{
-                  height: blameVirtual() ? `${(state.blame?.lines.length ?? 0) * 20}px` : "auto",
+                  height: blameVirtual() ? `${(state.blame?.lines.length ?? 0) * 18}px` : "auto",
                   position: "relative",
                 }}
               >
-                <div style={{ transform: blameVirtual() ? `translateY(${blameRange()[0] * 20}px)` : "none" }}>
+                <div style={{ transform: blameVirtual() ? `translateY(${blameRange()[0] * 18}px)` : "none" }}>
                   <For each={(state.blame?.lines ?? []).slice(blameRange()[0], blameRange()[1])}>
                     {(line) => <BlameRow line={line} />}
                   </For>
