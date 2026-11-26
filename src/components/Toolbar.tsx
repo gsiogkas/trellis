@@ -1,124 +1,125 @@
 import { Show } from "solid-js";
 import { rpc } from "../api";
 import { branchLabel } from "../format";
-import { ask, clearQuery, draftMessage, refresh, runOp, searchHistory, setDialog, setState, state, toggleTheme } from "../store";
+import { Icon, type IconName } from "../icons";
+import { ask, draftMessage, refresh, runOp, setDialog, setState, state, toggleTheme } from "../store";
 
 export function Toolbar() {
   const label = () => branchLabel(state.summary?.branch ?? null, !!state.summary?.detached, state.summary?.headShort ?? null);
   const publish = () => !state.summary?.upstream && !state.summary?.detached;
+
   return (
-    <header class="toolbar">
-      <div class="brand">
-        <span class="mark">Trellis</span>
-        <strong title={state.summary?.path}>{state.summary?.name}</strong>
-      </div>
-      <button class="branch-pill" type="button" onClick={() => setState("sidebar", "branches")} title="Show branches">
-        {label()}
-        <Show when={(state.summary?.ahead ?? 0) > 0}>
-          <span class="count">↑{state.summary?.ahead}</span>
-        </Show>
-        <Show when={(state.summary?.behind ?? 0) > 0}>
-          <span class="count">↓{state.summary?.behind}</span>
-        </Show>
-      </button>
-      <div class="toolbar-actions">
-        <button class="btn" type="button" onClick={() => void runOp("Fetching", () => rpc("fetch", { repo: state.repo }))}>
-          Fetch
-        </button>
-        <button class="btn" type="button" onClick={() => void runOp("Pulling", () => rpc("pull", { repo: state.repo }))}>
-          Pull
-        </button>
-        <button
-          class="btn"
-          type="button"
+    <header class="ribbon" role="toolbar" aria-label="Repository actions">
+      <div class="ribbon-group">
+        <RibbonAction
+          icon="fetch"
+          label="Fetch"
+          title="Fetch and prune remotes"
+          onClick={() => void runOp("Fetching", () => rpc("fetch", { repo: state.repo }))}
+        />
+        <RibbonAction
+          icon="pull"
+          label="Pull"
+          title="Pull into the current branch"
+          onClick={() => void runOp("Pulling", () => rpc("pull", { repo: state.repo }))}
+        />
+        <RibbonAction
+          icon={publish() ? "publish" : "push"}
+          label={publish() ? "Publish" : "Push"}
+          title={publish() ? "Push and set upstream" : "Push to upstream"}
           onClick={() =>
             void runOp(publish() ? "Publishing" : "Pushing", () =>
               rpc("push", { repo: state.repo, setUpstream: publish() }),
             )
           }
-        >
-          {publish() ? "Publish" : "Push"}
-        </button>
-        <button
-          class="btn"
-          type="button"
-          aria-pressed={state.logAll}
-          onClick={() => {
-            setState("logAll", !state.logAll);
-            void refresh();
-          }}
-        >
-          {state.logAll ? "All branches" : "This branch"}
-        </button>
-      </div>
-      <form
-        class="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void searchHistory();
-        }}
-      >
-        <label class="sr" for="history-search">
-          Filter history
-        </label>
-        <input
-          id="history-search"
-          placeholder="Filter history"
-          title="Type to filter loaded commits. Press Enter to search the full history."
-          value={state.query}
-          onInput={(event) => {
-            const query = event.currentTarget.value;
-            setState({ query, searchHits: query.trim() ? state.searchHits : null });
-          }}
         />
-        <Show when={state.query || state.searchHits}>
-          <button class="btn ghost" type="button" onClick={clearQuery}>
-            Clear
-          </button>
-        </Show>
-      </form>
-      <button class="btn ghost" type="button" onClick={() => void refresh()}>
-        Refresh
-      </button>
-      <button class="btn ghost" type="button" onClick={() => setState("palette", true)}>
-        Commands
-      </button>
-      <Show when={state.repo}>
-        <button
-          class="btn ghost"
-          type="button"
+        <RibbonAction
+          icon="stash"
+          label="Stash"
+          title="Stash working-tree changes"
+          onClick={() => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }))}
+        />
+      </div>
+
+      <div class="ribbon-divider" aria-hidden="true" />
+
+      <div class="ribbon-context">
+        <div class="ribbon-repo">
+          <span class="mark">Trellis</span>
+          <strong title={state.summary?.path}>{state.summary?.name}</strong>
+        </div>
+        <button class="branch-pill" type="button" onClick={() => setState("sidebar", "branches")} title="Show branches">
+          <Icon name="branch" size={14} />
+          <span>{label()}</span>
+          <Show when={(state.summary?.ahead ?? 0) > 0}>
+            <span class="count">↑{state.summary?.ahead}</span>
+          </Show>
+          <Show when={(state.summary?.behind ?? 0) > 0}>
+            <span class="count">↓{state.summary?.behind}</span>
+          </Show>
+        </button>
+        <RibbonAction
+          icon="branchPlus"
+          label="New Branch"
+          title="Create a branch"
+          onClick={() => setDialog({ type: "branch" })}
+        />
+      </div>
+
+      <div class="ribbon-divider" aria-hidden="true" />
+
+      <div class="ribbon-group ribbon-end">
+        <RibbonAction icon="open" label="Open" title="Open another repository" onClick={() => setDialog({ type: "open" })} />
+        <RibbonAction icon="commands" label="Commands" title="Command palette (Ctrl+K)" onClick={() => setState("palette", true)} />
+        <RibbonAction
+          icon="spark"
+          label="Insight"
           title="Local briefing of branch, recent commits, and dirtiness"
           onClick={() => void draftMessage("heuristic", "insight")}
-        >
-          Insight
-        </button>
-      </Show>
-      <button
-        class="btn ghost"
-        type="button"
-        title="Cycle theme (dark, light, slate, forest)"
-        onClick={toggleTheme}
-      >
-        Theme · {state.theme}
-      </button>
-      <button
-        class="btn ghost"
-        type="button"
-        onClick={() =>
-          ask({
-            title: "Undo the last commit?",
-            body: "The latest commit is removed and its changes stay staged. This does not change the remote.",
-            label: "Undo commit",
-            danger: true,
-            run: () => runOp("Undoing commit", () => rpc("undoLastCommit", { repo: state.repo })),
-          })
-        }
-      >
-        Undo
-      </button>
-      <button class="btn ghost" type="button" onClick={() => setDialog({ type: "open" })}>
-        Open
-      </button>
+        />
+        <RibbonAction
+          icon="appearance"
+          label="Theme"
+          title={`Theme · ${state.theme} (click to cycle)`}
+          onClick={toggleTheme}
+        />
+        <RibbonAction icon="refresh" label="Refresh" title="Reload workspace" onClick={() => void refresh()} />
+        <RibbonAction
+          icon="undo"
+          label="Undo"
+          title="Soft-reset the latest commit"
+          onClick={() =>
+            ask({
+              title: "Undo the last commit?",
+              body: "The latest commit is removed and its changes stay staged. This does not change the remote.",
+              label: "Undo commit",
+              danger: true,
+              run: () => runOp("Undoing commit", () => rpc("undoLastCommit", { repo: state.repo })),
+            })
+          }
+        />
+      </div>
     </header>
+  );
+}
+
+function RibbonAction(props: {
+  icon: IconName;
+  label: string;
+  title?: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      class="ribbon-btn"
+      type="button"
+      title={props.title ?? props.label}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      <Icon name={props.icon} size={22} />
+      <span>{props.label}</span>
+    </button>
   );
 }

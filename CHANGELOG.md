@@ -1,11 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+- Fork-inspired action ribbon: large labeled icons for Fetch, Pull, Push/Publish, Stash, New Branch, Open, Commands, Insight, Theme, Refresh, and Undo.
+- History filter and All branches / This branch move into the history pane so the ribbon stays action-focused.
+- File and changes lists keep status letters; icon weight lives on the ribbon.
+
 ## 0.9.0
 
 - File explorer tree in the sidebar (expand folders, search, edit).
-- Changes explorer grouped into Conflicts / Staged / Unstaged / Untracked with multi-select and icons.
+- Changes explorer grouped into Conflicts / Staged / Unstaged / Untracked with multi-select.
 - Commit message auto-suggested from staged files; edit anytime or press Suggest again.
-- Icon set across tabs, tree, and change actions.
 
 ## 0.8.1
 

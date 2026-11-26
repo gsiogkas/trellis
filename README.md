@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.9.0** is a working client for everyday Git: history and the commit graph, a file explorer, a grouped changes explorer (conflicts / staged / unstaged / untracked), diffs, blame, an in-app text editor, file/hunk/line staging, commit with auto-suggested messages, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. Themes cycle dark, light, slate, and forest. Icons mark status throughout the UI. Assist covers commit drafts, diff explain, and repository insight; a model can be plugged in when you have an API key.
+**Version 0.10.0** is a working client for everyday Git: a labeled action ribbon, history and the commit graph, a file explorer, a grouped changes explorer (conflicts / staged / unstaged / untracked), diffs, blame, an in-app text editor, file/hunk/line staging, commit with auto-suggested messages, branches, worktrees, tags, stashes, remotes, and fetch / pull / push. Themes cycle dark, light, slate, and forest. Assist covers commit drafts, diff explain, and repository insight; a model can be plugged in when you have an API key.
 
 ## Run it
 

@@ -1,8 +1,8 @@
 import { createSignal, For, onMount, Show } from "solid-js";
 import { errorText, rpc } from "../api";
-import { Icon, statusIcon } from "../icons";
+import { Icon } from "../icons";
 import { openEditor, searchFiles, selectPath, setState, state, toast } from "../store";
-import type { FileChange, TreeEntry } from "../types";
+import type { TreeEntry } from "../types";
 
 export function FileExplorer() {
   const [roots, setRoots] = createSignal<TreeEntry[]>([]);
@@ -59,7 +59,7 @@ export function FileExplorer() {
           />
         </div>
         <button class="mini" type="button" title="Refresh tree" onClick={() => void loadRoot()}>
-          <Icon name="refresh" />
+          Refresh
         </button>
       </div>
       <Show when={searching()}>
@@ -68,11 +68,10 @@ export function FileExplorer() {
             {(path) => (
               <li>
                 <button type="button" class="tree-row" onClick={() => selectPath(path, false)}>
-                  <Icon name={iconForPath(path)} />
                   <span title={path}>{path}</span>
                 </button>
                 <button class="mini" type="button" title="Edit" onClick={() => openEditor(path)}>
-                  <Icon name="edit" />
+                  Edit
                 </button>
               </li>
             )}
@@ -124,11 +123,10 @@ function TreeNode(props: {
         >
           <Show when={props.entry.kind === "dir"}>
             <Icon name="chevron" class={open() ? "chev open" : "chev"} />
-            <Icon name={open() ? "folderOpen" : "folder"} />
+            <Icon name={open() ? "folderOpen" : "folder"} size={14} />
           </Show>
           <Show when={props.entry.kind === "file"}>
             <span class="chev-spacer" />
-            <Icon name={fileGlyph(props.entry.path, change())} />
           </Show>
           <span title={props.entry.path}>{props.entry.name}</span>
           <Show when={change()}>
@@ -137,7 +135,7 @@ function TreeNode(props: {
         </button>
         <Show when={props.entry.kind === "file"}>
           <button class="mini" type="button" title="Edit" onClick={() => openEditor(props.entry.path)}>
-            <Icon name="edit" />
+            Edit
           </button>
         </Show>
       </li>
@@ -150,21 +148,4 @@ function TreeNode(props: {
       </Show>
     </>
   );
-}
-
-function fileGlyph(path: string, change?: FileChange) {
-  if (change) {
-    return statusIcon(change.status, {
-      conflicted: change.conflicted,
-      untracked: change.untracked,
-      staged: change.staged,
-      unstaged: change.unstaged,
-    });
-  }
-  return iconForPath(path);
-}
-
-function iconForPath(path: string) {
-  if (path.endsWith("/")) return "folder";
-  return "file";
 }

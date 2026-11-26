@@ -16,7 +16,7 @@ The center list is the commit graph for all branches, tags, and remotes. Drag th
 - Select a commit to see the files it changed. The diff is read-only.
 - With a file selected, switch **Diff** / **Blame**. Blame shows author and commit per line; click a line to jump to that commit. Long files are virtualized and capped.
 - **All branches** / **This branch** changes the scope. Refresh loads the next page when you scroll to the end (up to 5000 commits).
-- Type in the search box to filter what is already loaded. Press Enter to search the rest of history. **Clear** returns to the graph.
+- Use the history bar search to filter what is already loaded. Press Enter to search the rest of history. **Clear** returns to the graph.
 
 The graph is hidden while a filter is active so lanes are not drawn across missing rows.
 
@@ -38,7 +38,7 @@ The right column is a changes explorer grouped into **Conflicts**, **Staged**, *
 
 When you stage files, Trellis suggests a commit message. Keep it, edit it, or press **Suggest** again. **Ask model** uses the configured provider when a key is set. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits.
 
-**Insight** in the toolbar briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
+**Insight** on the ribbon briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
 
 ## Edit a file
 
@@ -55,6 +55,14 @@ The left column switches between these lists.
 - **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
 - **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
+
+## Ribbon
+
+The top ribbon is the main action strip (Fork-style, Trellis-branded):
+
+- **Fetch** / **Pull** / **Push** (or **Publish**) / **Stash**
+- Repo name and branch pill (opens Branches); **New Branch**
+- **Open**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**
 
 ## Fetch, pull, push
 

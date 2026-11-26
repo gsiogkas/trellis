@@ -2,13 +2,24 @@ import type { JSX } from "solid-js";
 
 const paths = {
   branch: "M6 3v12M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 0a9 9 0 0 0 9 9m0 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  branchPlus:
+    "M6 3v12M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 0a9 9 0 0 0 6.5 8.6M15 18h6M18 15v6M18 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   tag: "M20.6 13.4 12 22l-8.6-8.6A2 2 0 0 1 3 12V4a1 1 0 0 1 1-1h8a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8zM7.5 7.5h.01",
-  stash: "M4 8h16M4 12h16M4 16h10M8 4v4m8-4v4",
+  stash: "M4 7h16v3H4zm0 5h16v7H4zm4-9v4m8-4v4",
   remote: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0v20M2 12h20",
   worktree: "M3 7h8v10H3zm10 0h8v4h-8zm0 6h8v4h-8z",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   folderOpen: "M3 8a2 2 0 0 1 2-2h3l2 2h9a2 2 0 0 1 2 2v1H3zm0 3h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+  fetch: "M12 3v12m0 0-4-4m4 4 4-4M5 19h14",
+  pull: "M12 3v12m0 0-4-4m4 4 4-4M8 19h8",
+  push: "M12 21V9m0 0-4 4m4-4 4 4M8 5h8",
+  publish: "M12 19V9m0 0-4 4m4-4 4 4M5 5h14",
+  open: "M3 7a2 2 0 0 1 2-2h4l2 2h4a2 2 0 0 1 2 2v1M14 15l3 3m0 0-3 3m3-3H9a4 4 0 0 1 0-8h1",
+  console: "M4 5h16v14H4zm4 4 3 3-3 3m5 0h4",
+  appearance: "M4 5h16v12H4zm4 15h8M12 17v3",
+  commands: "M4 6h16M4 12h10M4 18h16",
+  undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-1",
   staged: "M20 6 9 17l-5-5",
   unstaged: "M12 5v14M5 12h14",
   untracked: "M12 5v14M5 12h14M12 5a7 7 0 0 1 0 14",
@@ -45,7 +56,7 @@ export function Icon(props: {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      stroke-width="2"
+      stroke-width="1.75"
       stroke-linecap="round"
       stroke-linejoin="round"
       aria-hidden={props.title ? undefined : "true"}
@@ -57,7 +68,10 @@ export function Icon(props: {
   );
 }
 
-export function statusIcon(status: string, flags?: { conflicted?: boolean; untracked?: boolean; staged?: boolean; unstaged?: boolean }): IconName {
+export function statusIcon(
+  status: string,
+  flags?: { conflicted?: boolean; untracked?: boolean; staged?: boolean; unstaged?: boolean },
+): IconName {
   if (flags?.conflicted) return "conflict";
   if (flags?.untracked || status === "?") return "untracked";
   if (status === "A") return "added";

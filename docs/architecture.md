@@ -57,4 +57,4 @@ The model is only contacted when you press **Ask model**.
 
 ## This release
 
-0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, icons, and auto-suggested commit messages. Interactive rebase, bisect, Git LFS, and submodules are later work.
+0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, and auto-suggested commit messages. 0.10.0 replaces the flat toolbar with a labeled action ribbon (Fetch / Pull / Push / Stash and companions). Interactive rebase, bisect, Git LFS, and submodules are later work.

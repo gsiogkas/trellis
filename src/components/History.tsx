@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { relativeTime } from "../format";
-import { loadMore, selectCommit, selectWorkingCopy, state } from "../store";
+import { clearQuery, loadMore, refresh, searchHistory, selectCommit, selectWorkingCopy, setState, state } from "../store";
 import { GraphMark } from "./GraphMark";
 
 const ROW = 36;
@@ -37,6 +37,45 @@ export function History() {
 
   return (
     <section class="history">
+      <div class="history-toolbar">
+        <button
+          class="btn"
+          type="button"
+          aria-pressed={state.logAll}
+          onClick={() => {
+            setState("logAll", !state.logAll);
+            void refresh();
+          }}
+        >
+          {state.logAll ? "All branches" : "This branch"}
+        </button>
+        <form
+          class="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void searchHistory();
+          }}
+        >
+          <label class="sr" for="history-search">
+            Filter history
+          </label>
+          <input
+            id="history-search"
+            placeholder="Filter history"
+            title="Type to filter loaded commits. Press Enter to search the full history."
+            value={state.query}
+            onInput={(event) => {
+              const query = event.currentTarget.value;
+              setState({ query, searchHits: query.trim() ? state.searchHits : null });
+            }}
+          />
+          <Show when={state.query || state.searchHits}>
+            <button class="btn ghost" type="button" onClick={clearQuery}>
+              Clear
+            </button>
+          </Show>
+        </form>
+      </div>
       <Show when={state.status?.files.length}>
         <button
           class="commit work"

@@ -1,7 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
-import { Icon, statusIcon } from "../icons";
 import {
   ask,
   autoDraftMessage,
@@ -36,10 +35,7 @@ export function Changes() {
   return (
     <aside class="changes">
       <header>
-        <h2>
-          <Icon name="commit" />
-          {viewingCommit() ? "Commit" : "Changes"}
-        </h2>
+        <h2>{viewingCommit() ? "Commit" : "Changes"}</h2>
         <Show when={!viewingCommit()}>
           <div class="row-actions">
             <button
@@ -50,7 +46,7 @@ export function Changes() {
                 void runOp("Staging", () => rpc("stageAll", { repo: state.repo })).then(() => autoDraftMessage())
               }
             >
-              <Icon name="staged" /> Stage all
+              Stage all
             </button>
             <button class="mini" type="button" onClick={() => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo }))}>
               Unstage all
@@ -118,7 +114,6 @@ export function Changes() {
             {(file) => (
               <li classList={{ selected: state.selectedPath === file.path }}>
                 <button type="button" onClick={() => selectPath(file.path, false)}>
-                  <Icon name={statusIcon(file.status)} />
                   <em data-status={file.status}>{file.status}</em>
                   <span title={file.path}>{file.path}</span>
                 </button>
@@ -165,16 +160,9 @@ export function Changes() {
         </Show>
 
         <div class="change-scroll">
-          <ChangeSection
-            title="Conflicts"
-            icon="conflict"
-            files={conflicts()}
-            empty=""
-            actionLabel=""
-          />
+          <ChangeSection title="Conflicts" files={conflicts()} empty="" actionLabel="" />
           <ChangeSection
             title="Staged"
-            icon="staged"
             files={staged()}
             empty="Nothing staged yet."
             actionLabel="Unstage"
@@ -182,7 +170,6 @@ export function Changes() {
           />
           <ChangeSection
             title="Unstaged"
-            icon="modified"
             files={unstaged()}
             empty="No unstaged edits."
             actionLabel="Stage"
@@ -192,7 +179,6 @@ export function Changes() {
           />
           <ChangeSection
             title="Untracked"
-            icon="untracked"
             files={untracked()}
             empty="No untracked files."
             actionLabel="Stage"
@@ -252,7 +238,7 @@ export function Changes() {
               title="Regenerate a local suggestion"
               onClick={() => void autoDraftMessage(true)}
             >
-              <Icon name="spark" /> Suggest
+              Suggest
             </button>
             <button class="mini" type="button" onClick={() => void draftMessage("heuristic", "explain")}>
               Explain
@@ -271,7 +257,7 @@ export function Changes() {
             </button>
           </div>
           <button class="btn primary" type="submit" disabled={!state.commitMessage.trim() || !!state.busy || staged().length === 0}>
-            <Icon name="check" /> Commit {staged().length ? `${staged().length}` : ""}
+            Commit {staged().length ? `${staged().length}` : ""}
           </button>
         </form>
       </Show>
@@ -281,7 +267,6 @@ export function Changes() {
 
 function ChangeSection(props: {
   title: string;
-  icon: "conflict" | "staged" | "modified" | "untracked";
   files: FileChange[];
   empty: string;
   actionLabel: string;
@@ -292,7 +277,7 @@ function ChangeSection(props: {
     <section class="change-section">
       <header>
         <h3>
-          <Icon name={props.icon} /> {props.title}
+          {props.title}
           <span class="count">{props.files.length}</span>
         </h3>
         <Show when={props.files.length > 0 && props.onAction && props.actionLabel}>
@@ -320,14 +305,6 @@ function ChangeSection(props: {
                 class="file-main"
                 onClick={() => selectPath(file.path, file.staged && !file.unstaged)}
               >
-                <Icon
-                  name={statusIcon(file.status, {
-                    conflicted: file.conflicted,
-                    untracked: file.untracked,
-                    staged: file.staged,
-                    unstaged: file.unstaged,
-                  })}
-                />
                 <em data-status={file.status}>{file.status}</em>
                 <span title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>{file.path}</span>
               </button>
@@ -359,7 +336,7 @@ function ChangeSection(props: {
                   </button>
                 </Show>
                 <button class="mini" type="button" title="Edit" onClick={() => openEditor(file.path)}>
-                  <Icon name="edit" />
+                  Edit
                 </button>
                 <button
                   class="mini"
@@ -375,7 +352,7 @@ function ChangeSection(props: {
                     })
                   }
                 >
-                  <Icon name="discard" />
+                  Discard
                 </button>
               </div>
             </li>
