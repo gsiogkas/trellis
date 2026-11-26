@@ -265,6 +265,22 @@ pub struct LfsStatus {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct SubmoduleInfo {
+    pub path: String,
+    pub hash: String,
+    pub short: String,
+    pub status: String,
+    pub describe: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmoduleStatus {
+    pub modules: Vec<SubmoduleInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct ShellResult {
     pub code: i32,
     pub stdout: String,

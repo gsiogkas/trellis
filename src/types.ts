@@ -277,6 +277,18 @@ export interface LfsStatus {
   files: LfsFile[];
 }
 
+export interface SubmoduleInfo {
+  path: string;
+  hash: string;
+  short: string;
+  status: string;
+  describe: string | null;
+}
+
+export interface SubmoduleStatus {
+  modules: SubmoduleInfo[];
+}
+
 export interface ShellResult {
   code: number;
   stdout: string;
@@ -296,7 +308,8 @@ export type SidebarTab =
   | "files"
   | "reflog"
   | "worktrees"
-  | "lfs";
+  | "lfs"
+  | "submodules";
 
 export interface ConfirmRequest {
   title: string;

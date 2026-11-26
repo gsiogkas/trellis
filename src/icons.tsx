@@ -8,6 +8,7 @@ const paths = {
   stash: "M4 7h16v3H4zm0 5h16v7H4zm4-9v4m8-4v4",
   remote: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0v20M2 12h20",
   worktree: "M3 7h8v10H3zm10 0h8v4h-8zm0 6h8v4h-8z",
+  modules: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 3h7v4h-7z",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   folderOpen: "M3 8a2 2 0 0 1 2-2h3l2 2h9a2 2 0 0 1 2 2v1H3zm0 3h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",

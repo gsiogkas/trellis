@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, bisect, files, lfs, read, rebase, recent, shell, write};
+use crate::{VERSION, assist, bisect, files, lfs, read, rebase, recent, shell, submodules, write};
 use crate::model::RebaseStep;
 
 #[derive(Deserialize)]
@@ -101,6 +101,14 @@ struct BisectMarkArgs {
     repo: String,
     #[serde(default)]
     rev: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubmoduleUpdateArgs {
+    repo: String,
+    #[serde(default)]
+    path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -405,6 +413,11 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             json!(bisect::skip(&args.repo, args.rev.as_deref())?)
         }
         "bisectReset" => json!(bisect::reset(&decode::<RepoArgs>(args)?.repo)?),
+        "submoduleStatus" => json!(submodules::status(&decode::<RepoArgs>(args)?.repo)?),
+        "submoduleUpdate" => {
+            let args = decode::<SubmoduleUpdateArgs>(args)?;
+            json!(submodules::update(&args.repo, args.path.as_deref())?)
+        }
         "writeFile" => {
             let args = decode::<WriteFileArgs>(args)?;
             files::write_text_file(&args.repo, &args.path, &args.text)?;

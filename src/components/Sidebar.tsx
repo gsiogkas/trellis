@@ -6,6 +6,7 @@ import {
   ask,
   loadLfs,
   loadReflog,
+  loadSubmodules,
   loadWorktrees,
   openRepo,
   runOp,
@@ -25,6 +26,7 @@ const TABS: { id: SidebarTab; label: string; icon: IconName }[] = [
   { id: "stashes", label: "Stashes", icon: "stash" },
   { id: "remotes", label: "Remotes", icon: "remote" },
   { id: "lfs", label: "LFS", icon: "image" },
+  { id: "submodules", label: "Submodules", icon: "modules" },
   { id: "worktrees", label: "Worktrees", icon: "worktree" },
   { id: "reflog", label: "Reflog", icon: "history" },
 ];
@@ -34,6 +36,7 @@ export function Sidebar() {
     if (state.sidebar === "reflog") void loadReflog();
     if (state.sidebar === "worktrees") void loadWorktrees();
     if (state.sidebar === "lfs") void loadLfs();
+    if (state.sidebar === "submodules") void loadSubmodules();
   });
 
   const count = (id: SidebarTab) => {
@@ -44,6 +47,7 @@ export function Sidebar() {
     if (id === "worktrees") return state.worktrees.length || undefined;
     if (id === "files") return state.status?.files.length || undefined;
     if (id === "lfs") return state.lfs?.files.length || undefined;
+    if (id === "submodules") return state.submodules?.modules.length || undefined;
     return undefined;
   };
 
@@ -69,6 +73,7 @@ export function Sidebar() {
                 if (tab.id === "reflog") void loadReflog();
                 if (tab.id === "worktrees") void loadWorktrees();
                 if (tab.id === "lfs") void loadLfs();
+                if (tab.id === "submodules") void loadSubmodules();
               }}
             >
               <Icon name={tab.icon} size={14} />
@@ -284,6 +289,68 @@ export function Sidebar() {
         </Show>
         <Show when={state.sidebar === "files"}>
           <FileExplorer />
+        </Show>
+        <Show when={state.sidebar === "submodules"}>
+          <div class="side-tools">
+            <button
+              class="btn"
+              type="button"
+              onClick={() =>
+                void runOp("Updating submodules", () =>
+                  rpc("submoduleUpdate", { repo: state.repo }),
+                ).then(() => loadSubmodules())
+              }
+            >
+              Update all
+            </button>
+            <button class="mini" type="button" onClick={() => void loadSubmodules()}>
+              Refresh
+            </button>
+          </div>
+          <Show when={state.submodules} fallback={<p class="hint">Loading submodules…</p>}>
+            {(info) => (
+              <>
+                <ul class="side-list">
+                  <For each={info().modules}>
+                    {(mod) => (
+                      <li>
+                        <button
+                          type="button"
+                          title="Open submodule"
+                          onClick={() => {
+                            if (!state.repo) return;
+                            const sep = state.repo.includes("\\") ? "\\" : "/";
+                            void openRepo(`${state.repo}${sep}${mod.path}`);
+                          }}
+                        >
+                          <strong>{mod.path}</strong>
+                          <span>
+                            {mod.short}
+                            {mod.describe ? ` · ${mod.describe}` : ""}
+                            {mod.status !== "clean" ? ` · ${mod.status}` : ""}
+                          </span>
+                        </button>
+                        <button
+                          class="mini"
+                          type="button"
+                          onClick={() =>
+                            void runOp("Updating submodule", () =>
+                              rpc("submoduleUpdate", { repo: state.repo, path: mod.path }),
+                            ).then(() => loadSubmodules())
+                          }
+                        >
+                          Update
+                        </button>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <Show when={info().modules.length === 0}>
+                  <p class="hint">No submodules in this repository.</p>
+                </Show>
+              </>
+            )}
+          </Show>
         </Show>
         <Show when={state.sidebar === "lfs"}>
           <div class="side-tools">

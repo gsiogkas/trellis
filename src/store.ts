@@ -17,6 +17,7 @@ import type {
   BisectState,
   LfsStatus,
   ProviderInfo,
+  SubmoduleStatus,
   RecentRepo,
   ReflogEntry,
   SidebarTab,
@@ -51,6 +52,7 @@ export const [state, setState] = createStore({
   worktrees: [] as WorktreeInfo[],
   lfs: null as LfsStatus | null,
   bisect: null as BisectState | null,
+  submodules: null as SubmoduleStatus | null,
   recent: [] as RecentRepo[],
   commitFiles: [] as CommitFile[],
   filesLoading: false,
@@ -236,6 +238,7 @@ export async function openRepo(path: string) {
       blame: null,
       lfs: null,
       bisect: null,
+      submodules: null,
       watchToken: "",
       changePicks: {},
       commitMessage: "",
@@ -247,6 +250,7 @@ export async function openRepo(path: string) {
     await autoDraftMessage();
     await loadRecent();
     if (state.sidebar === "lfs") await loadLfs();
+    if (state.sidebar === "submodules") await loadSubmodules();
     if (state.sidebar === "worktrees") await loadWorktrees();
     if (state.sidebar === "reflog") await loadReflog();
     setDialog(null);
@@ -321,6 +325,7 @@ export async function refresh(options: { silent?: boolean } = {}) {
     }
     if (state.sidebar === "reflog") await loadReflog();
     if (state.sidebar === "worktrees") await loadWorktrees();
+    if (state.sidebar === "submodules") await loadSubmodules();
     if (snap.summary.bisectInProgress) await loadBisect();
     else setState("bisect", null);
   } catch (error) {
@@ -464,6 +469,15 @@ export async function loadBisect() {
   if (!state.repo) return;
   try {
     setState("bisect", await rpc<BisectState>("bisectState", { repo: state.repo }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function loadSubmodules() {
+  if (!state.repo) return;
+  try {
+    setState("submodules", await rpc<SubmoduleStatus>("submoduleStatus", { repo: state.repo }));
   } catch (error) {
     toast(errorText(error), "error");
   }

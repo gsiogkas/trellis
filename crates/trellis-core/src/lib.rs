@@ -18,6 +18,7 @@ mod rebase;
 mod recent;
 mod rpc;
 mod shell;
+mod submodules;
 mod write;
 
 #[cfg(test)]
@@ -36,6 +37,7 @@ pub use rebase::{
     start as rebase_start, state as rebase_state,
 };
 pub use shell::run_in_repo;
+pub use submodules::{status as submodule_status, update as submodule_update};
 pub use model::*;
 pub use read::{
     blame, branches, commit_files, diff, discover, list_files, list_tree, log_commits, reflog,

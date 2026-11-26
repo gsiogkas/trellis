@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+
+- Submodules sidebar: list status, Update one or all (`git submodule update --init --recursive`), open a submodule as a repository.
+
 ## 0.15.0
 
 - Bisect: start with bad/good commits, mark Good / Bad / Skip on the current checkout (or a selected commit), show first-bad when found, and Reset.
