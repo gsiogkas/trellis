@@ -8,6 +8,7 @@ import {
   dialog,
   draftMessage,
   loadAssistMeta,
+  loadLfs,
   loadWorktrees,
   openEditor,
   openRepo,
@@ -265,6 +266,9 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "bisect"}>
               <BisectForm />
+            </Show>
+            <Show when={current().type === "lfsTrack"}>
+              <LfsTrackForm />
             </Show>
             <Show when={current().type === "insight"}>
               <h2>Repository insight</h2>
@@ -604,6 +608,46 @@ function initPath(request: { type: string; path?: string }) {
 
 function rebaseOnto(request: { type: string; onto?: string }) {
   return request.type === "rebase" ? request.onto : undefined;
+}
+
+function LfsTrackForm() {
+  const [pattern, setPattern] = createSignal(state.selectedPath ?? "");
+  const [lockable, setLockable] = createSignal(false);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!state.repo || !pattern().trim()) return;
+        setDialog(null);
+        void runOp("Tracking LFS pattern", () =>
+          rpc("lfsTrack", {
+            repo: state.repo,
+            pattern: pattern().trim(),
+            lockable: lockable(),
+          }),
+        ).then(() => loadLfs());
+      }}
+    >
+      <h2>Track with Git LFS</h2>
+      <p class="hint">Adds a pattern to `.gitattributes`. Use globs like `*.psd` or a relative file path.</p>
+      <label>
+        Pattern
+        <input value={pattern()} onInput={(event) => setPattern(event.currentTarget.value)} placeholder="*.psd" required />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={lockable()} onChange={(event) => setLockable(event.currentTarget.checked)} />
+        Lockable (read-only until locked)
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit" disabled={!pattern().trim()}>
+          Track
+        </button>
+      </div>
+    </form>
+  );
 }
 
 function BisectForm() {

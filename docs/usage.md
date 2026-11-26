@@ -62,7 +62,7 @@ Pick a view from the left sidebar menu.
 - **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
 - **Submodules**: lists submodule paths and status. **Update** / **Update all** run `git submodule update --init --recursive`. Click a path to open that checkout as a repository.
-- **LFS**: lists Git LFS tracked paths (when git-lfs is installed). **Pull** / **Push** run `git lfs pull` and `git lfs push --all`. Click a path to open its diff or image preview.
+- **LFS**: lists track patterns, locks, and tracked paths (when git-lfs is installed). **Track…** adds a pattern (optional lockable). **Untrack** / **Lock** / **Unlock** act on a row. **Pull** / **Push** run `git lfs pull` and `git lfs push --all`.
 - **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
 
 ## Ribbon

@@ -528,6 +528,14 @@ textarea { resize: vertical; min-height: 88px; }
   font-size: 11px;
 }
 .side-list strong, .file-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-heading {
+  margin: 10px 8px 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 .side-tools {
   display: flex;
   flex-wrap: wrap;

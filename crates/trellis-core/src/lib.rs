@@ -27,7 +27,10 @@ mod testutil;
 pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
 pub use files::{image_diff, read_text_file, write_text_file};
-pub use lfs::{pull as lfs_pull, push as lfs_push, status as lfs_status};
+pub use lfs::{
+    lock as lfs_lock, pull as lfs_pull, push as lfs_push, status as lfs_status,
+    track as lfs_track, unlock as lfs_unlock, untrack as lfs_untrack,
+};
 pub use bisect::{
     bad as bisect_bad, good as bisect_good, reset as bisect_reset, skip as bisect_skip,
     start as bisect_start, state as bisect_state,

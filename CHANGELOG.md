@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0
+
+- Deeper LFS: list track patterns and locks, Track / Untrack, Lock / Unlock from the LFS sidebar.
+
 ## 0.17.0
 
 - Desktop auto-update: check and install signed builds from the release feed (Settings / command palette). See `docs/releasing.md`.

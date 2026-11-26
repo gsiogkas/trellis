@@ -46,6 +46,8 @@ Bisect wraps `git bisect start|good|bad|skip|reset` and reads `git bisect log` f
 
 Submodules use `git submodule status --recursive` and `git submodule update --init --recursive` (optionally for one path).
 
+LFS wraps `git lfs` for ls-files, track/untrack, locks (local JSON when possible), lock/unlock, pull, and push.
+
 Hunk staging rebuilds one hunk from the parsed diff and runs `git apply --cached`. Unstaging a hunk applies that patch in reverse. Line staging rebuilds a partial hunk: selected additions are kept, unselected deletions become context, then the same `git apply --cached` path runs.
 
 ## Assist

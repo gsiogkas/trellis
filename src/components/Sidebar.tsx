@@ -371,6 +371,9 @@ export function Sidebar() {
               >
                 Push
               </button>
+              <button class="btn" type="button" onClick={() => setDialog({ type: "lfsTrack" })}>
+                Track…
+              </button>
             </Show>
             <button class="mini" type="button" onClick={() => void loadLfs()}>
               Refresh
@@ -384,6 +387,76 @@ export function Sidebar() {
                   fallback={<p class="hint">Git LFS is not installed. Install git-lfs, then refresh.</p>}
                 >
                   <p class="hint quiet">{info().version}</p>
+                  <h3 class="side-heading">Patterns</h3>
+                  <ul class="side-list">
+                    <For each={info().patterns ?? []}>
+                      {(row) => (
+                        <li>
+                          <button type="button" disabled>
+                            <strong>{row.pattern}</strong>
+                            <span>
+                              {row.source || ".gitattributes"}
+                              {row.lockable ? " · lockable" : ""}
+                              {!row.tracked ? " · excluded" : ""}
+                            </span>
+                          </button>
+                          <Show when={row.tracked}>
+                            <button
+                              class="mini"
+                              type="button"
+                              onClick={() =>
+                                void runOp("Untracking LFS pattern", () =>
+                                  rpc("lfsUntrack", { repo: state.repo, pattern: row.pattern }),
+                                ).then(() => loadLfs())
+                              }
+                            >
+                              Untrack
+                            </button>
+                          </Show>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                  <Show when={(info().patterns ?? []).length === 0}>
+                    <p class="hint">No track patterns yet.</p>
+                  </Show>
+                  <h3 class="side-heading">Locks</h3>
+                  <ul class="side-list">
+                    <For each={info().locks ?? []}>
+                      {(lock) => (
+                        <li>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectPath(lock.path, false);
+                              setState("selectedCommit", null);
+                            }}
+                          >
+                            <strong>{lock.path}</strong>
+                            <span>
+                              {lock.owner || "locked"}
+                              {lock.lockedAt ? ` · ${lock.lockedAt}` : ""}
+                            </span>
+                          </button>
+                          <button
+                            class="mini"
+                            type="button"
+                            onClick={() =>
+                              void runOp("Unlocking LFS file", () =>
+                                rpc("lfsUnlock", { repo: state.repo, path: lock.path, force: false }),
+                              ).then(() => loadLfs())
+                            }
+                          >
+                            Unlock
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                  <Show when={(info().locks ?? []).length === 0}>
+                    <p class="hint">No locks recorded locally.</p>
+                  </Show>
+                  <h3 class="side-heading">Files</h3>
                   <ul class="side-list">
                     <For each={info().files}>
                       {(file) => (
@@ -401,6 +474,17 @@ export function Sidebar() {
                               {file.size != null ? ` · ${formatSize(file.size)}` : ""}
                               {file.checkedOut ? "" : " · pointer"}
                             </span>
+                          </button>
+                          <button
+                            class="mini"
+                            type="button"
+                            onClick={() =>
+                              void runOp("Locking LFS file", () =>
+                                rpc("lfsLock", { repo: state.repo, path: file.path }),
+                              ).then(() => loadLfs())
+                            }
+                          >
+                            Lock
                           </button>
                         </li>
                       )}

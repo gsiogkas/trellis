@@ -113,6 +113,38 @@ struct SubmoduleUpdateArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct LfsTrackArgs {
+    repo: String,
+    pattern: String,
+    #[serde(default)]
+    lockable: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LfsPatternArgs {
+    repo: String,
+    pattern: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LfsPathArgs {
+    repo: String,
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LfsUnlockArgs {
+    repo: String,
+    path: String,
+    #[serde(default)]
+    force: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct WorktreeAddArgs {
     repo: String,
     path: String,
@@ -378,6 +410,22 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "lfsPush" => {
             let args = decode::<RepoArgs>(args)?;
             json!(lfs::push(&args.repo)?)
+        }
+        "lfsTrack" => {
+            let args = decode::<LfsTrackArgs>(args)?;
+            json!(lfs::track(&args.repo, &args.pattern, args.lockable)?)
+        }
+        "lfsUntrack" => {
+            let args = decode::<LfsPatternArgs>(args)?;
+            json!(lfs::untrack(&args.repo, &args.pattern)?)
+        }
+        "lfsLock" => {
+            let args = decode::<LfsPathArgs>(args)?;
+            json!(lfs::lock(&args.repo, &args.path)?)
+        }
+        "lfsUnlock" => {
+            let args = decode::<LfsUnlockArgs>(args)?;
+            json!(lfs::unlock(&args.repo, &args.path, args.force)?)
         }
         "runShell" => {
             let args = decode::<ShellArgs>(args)?;

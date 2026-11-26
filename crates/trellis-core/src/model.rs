@@ -257,10 +257,32 @@ pub struct LfsFile {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct LfsPattern {
+    pub pattern: String,
+    pub source: String,
+    pub tracked: bool,
+    pub lockable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LfsLock {
+    pub id: String,
+    pub path: String,
+    pub owner: String,
+    pub locked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct LfsStatus {
     pub installed: bool,
     pub version: Option<String>,
     pub files: Vec<LfsFile>,
+    #[serde(default)]
+    pub patterns: Vec<LfsPattern>,
+    #[serde(default)]
+    pub locks: Vec<LfsLock>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

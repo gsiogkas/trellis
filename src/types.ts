@@ -271,10 +271,26 @@ export interface LfsFile {
   checkedOut: boolean;
 }
 
+export interface LfsPattern {
+  pattern: string;
+  source: string;
+  tracked: boolean;
+  lockable: boolean;
+}
+
+export interface LfsLock {
+  id: string;
+  path: string;
+  owner: string;
+  lockedAt: string;
+}
+
 export interface LfsStatus {
   installed: boolean;
   version: string | null;
   files: LfsFile[];
+  patterns?: LfsPattern[];
+  locks?: LfsLock[];
 }
 
 export interface SubmoduleInfo {
@@ -331,4 +347,5 @@ export type DialogRequest =
   | { type: "editor"; path?: string }
   | { type: "insight" }
   | { type: "rebase"; onto?: string }
-  | { type: "bisect" };
+  | { type: "bisect" }
+  | { type: "lfsTrack" };
