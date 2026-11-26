@@ -318,6 +318,18 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             let args = decode::<BlameArgs>(args)?;
             json!(files::read_text_file(&args.repo, &args.path)?)
         }
+        "imageDiff" => {
+            let args = decode::<DiffArgs>(args)?;
+            let path = args
+                .path
+                .ok_or_else(|| Error::msg("path is required for imageDiff"))?;
+            json!(files::image_diff(
+                &args.repo,
+                &path,
+                args.rev.as_deref(),
+                args.staged
+            )?)
+        }
         "writeFile" => {
             let args = decode::<WriteFileArgs>(args)?;
             files::write_text_file(&args.repo, &args.path, &args.text)?;

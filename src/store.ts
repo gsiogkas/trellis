@@ -11,6 +11,7 @@ import type {
   Blame,
   Diff,
   FileList,
+  ImageDiff,
   ProviderInfo,
   RecentRepo,
   ReflogEntry,
@@ -49,6 +50,8 @@ export const [state, setState] = createStore({
   diff: null as Diff | null,
   diffLoading: false,
   diffNonce: 0,
+  imageDiff: null as ImageDiff | null,
+  imageDiffLoading: false,
   showBlame: false,
   blame: null as Blame | null,
   blameLoading: false,
@@ -104,12 +107,19 @@ export function bindEffects() {
     const blaming = state.showBlame;
     state.diffNonce;
     if (!repo || !path) {
-      setState({ diff: null, diffLoading: false, blame: null, blameLoading: false });
+      setState({
+        diff: null,
+        diffLoading: false,
+        imageDiff: null,
+        imageDiffLoading: false,
+        blame: null,
+        blameLoading: false,
+      });
       return;
     }
     const gen = ++diffGen;
     if (blaming) {
-      setState({ blameLoading: true, diffLoading: false, diff: null });
+      setState({ blameLoading: true, diffLoading: false, diff: null, imageDiff: null, imageDiffLoading: false });
       rpc<Blame>("blame", { repo, path, rev })
         .then((blame) => {
           if (gen === diffGen) setState({ blame, blameLoading: false });
@@ -131,7 +141,25 @@ export function bindEffects() {
         setState({ diff: null, diffLoading: false });
         toast(errorText(error), "error");
       });
+    if (isImagePath(path)) {
+      setState({ imageDiffLoading: true, imageDiff: null });
+      rpc<ImageDiff>("imageDiff", { repo, path, rev, staged: rev ? false : staged })
+        .then((imageDiff) => {
+          if (gen === diffGen) setState({ imageDiff, imageDiffLoading: false });
+        })
+        .catch((error) => {
+          if (gen !== diffGen) return;
+          setState({ imageDiff: null, imageDiffLoading: false });
+          toast(errorText(error), "error");
+        });
+    } else {
+      setState({ imageDiff: null, imageDiffLoading: false });
+    }
   });
+}
+
+export function isImagePath(path: string) {
+  return /\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i.test(path);
 }
 
 export async function probeServer() {
@@ -180,6 +208,7 @@ export async function openRepo(path: string) {
       query: "",
       logLimit: 300,
       diff: null,
+      imageDiff: null,
       watchToken: "",
       changePicks: {},
       commitMessage: "",

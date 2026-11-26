@@ -225,6 +225,25 @@ pub struct TextFile {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct ImageBlob {
+    pub label: String,
+    pub mime: String,
+    pub base64: String,
+    pub size: u64,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageDiff {
+    pub path: String,
+    pub mime: String,
+    pub before: Option<ImageBlob>,
+    pub after: Option<ImageBlob>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct WorktreeInfo {
     pub path: String,
     pub head: String,

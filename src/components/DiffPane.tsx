@@ -1,8 +1,8 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
-import { openEditor, runOp, selectCommit, setState, state } from "../store";
-import type { BlameLine, DiffFile, DiffHunk, DiffLine } from "../types";
+import { isImagePath, openEditor, runOp, selectCommit, setState, state } from "../store";
+import type { BlameLine, DiffFile, DiffHunk, DiffLine, ImageBlob } from "../types";
 
 type FlatRow =
   | { kind: "file"; file: DiffFile; height: number }
@@ -130,15 +130,15 @@ export function DiffPane() {
             Clear
           </button>
         </Show>
-        <Show when={state.selectedPath && state.selectedCommit === null}>
+        <Show when={state.selectedPath && state.selectedCommit === null && !isImagePath(state.selectedPath)}>
           <button class="mini" type="button" onClick={() => openEditor(state.selectedPath ?? undefined)}>
             Edit
           </button>
         </Show>
-        <Show when={state.diff?.truncated || state.blame?.truncated}>
+        <Show when={state.diff?.truncated || state.blame?.truncated || state.imageDiff?.before?.truncated || state.imageDiff?.after?.truncated}>
           <span class="hint">Output truncated for speed.</span>
         </Show>
-        <Show when={state.diffLoading || state.blameLoading}>
+        <Show when={state.diffLoading || state.blameLoading || state.imageDiffLoading}>
           <span class="hint">Loading…</span>
         </Show>
       </header>
@@ -149,40 +149,47 @@ export function DiffPane() {
         <Show
           when={state.showBlame}
           fallback={
-            <Show when={state.diff} fallback={<p class="empty-copy">No diff for this selection.</p>}>
-              <div
-                class="diff-scroll"
-                ref={(element) => queueMicrotask(() => setViewHeight(element.clientHeight))}
-                onScroll={(event) => {
-                  const element = event.currentTarget;
-                  setScrollTop(element.scrollTop);
-                  setViewHeight(element.clientHeight);
-                }}
-              >
-                <div style={{ height: virtual() ? `${total()}px` : "auto", position: "relative" }}>
-                  <div style={{ transform: virtual() ? `translateY(${offset()}px)` : "none" }}>
-                    <For each={visible()}>
-                      {(row) => (
-                        <DiffRow
-                          row={row}
-                          selected={selected()}
-                          onToggle={(hunkIndex, lineIndex) => {
-                            const key = `${hunkIndex}:${lineIndex}`;
-                            setSelected((prev) => {
-                              const next = { ...prev };
-                              if (next[key]) delete next[key];
-                              else next[key] = true;
-                              return next;
-                            });
-                          }}
-                          selectionForHunk={selectionForHunk}
-                          clearSelection={() => setSelected({})}
-                        />
-                      )}
-                    </For>
+            <Show
+              when={state.selectedPath && isImagePath(state.selectedPath) && state.imageDiff}
+              fallback={
+                <Show when={state.diff} fallback={<p class="empty-copy">No diff for this selection.</p>}>
+                  <div
+                    class="diff-scroll"
+                    ref={(element) => queueMicrotask(() => setViewHeight(element.clientHeight))}
+                    onScroll={(event) => {
+                      const element = event.currentTarget;
+                      setScrollTop(element.scrollTop);
+                      setViewHeight(element.clientHeight);
+                    }}
+                  >
+                    <div style={{ height: virtual() ? `${total()}px` : "auto", position: "relative" }}>
+                      <div style={{ transform: virtual() ? `translateY(${offset()}px)` : "none" }}>
+                        <For each={visible()}>
+                          {(row) => (
+                            <DiffRow
+                              row={row}
+                              selected={selected()}
+                              onToggle={(hunkIndex, lineIndex) => {
+                                const key = `${hunkIndex}:${lineIndex}`;
+                                setSelected((prev) => {
+                                  const next = { ...prev };
+                                  if (next[key]) delete next[key];
+                                  else next[key] = true;
+                                  return next;
+                                });
+                              }}
+                              selectionForHunk={selectionForHunk}
+                              clearSelection={() => setSelected({})}
+                            />
+                          )}
+                        </For>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                </Show>
+              }
+            >
+              <ImageDiffView />
             </Show>
           }
         >
@@ -213,6 +220,46 @@ export function DiffPane() {
         </Show>
       </Show>
     </section>
+  );
+}
+
+function ImageDiffView() {
+  const view = () => state.imageDiff;
+  return (
+    <div class="image-diff">
+      <Show when={view()?.before || view()?.after} fallback={<p class="empty-copy">No image preview.</p>}>
+        <div class="image-diff-grid">
+          <ImagePane blob={view()?.before ?? null} empty="Removed or missing" />
+          <ImagePane blob={view()?.after ?? null} empty="Added or missing" />
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+function ImagePane(props: { blob: ImageBlob | null; empty: string }) {
+  return (
+    <figure class="image-pane">
+      <figcaption>
+        {props.blob?.label ?? "—"}
+        <Show when={props.blob}>
+          {(blob) => (
+            <span>
+              {blob().size} bytes
+              {blob().truncated ? " · too large" : ""}
+            </span>
+          )}
+        </Show>
+      </figcaption>
+      <div class="image-frame">
+        <Show
+          when={props.blob && props.blob.base64 && !props.blob.truncated}
+          fallback={<p class="hint">{props.blob?.truncated ? "Image is larger than 8 MB." : props.empty}</p>}
+        >
+          <img src={`data:${props.blob!.mime};base64,${props.blob!.base64}`} alt={props.blob?.label ?? ""} />
+        </Show>
+      </div>
+    </figure>
   );
 }
 

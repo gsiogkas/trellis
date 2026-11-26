@@ -16,6 +16,14 @@ pub(crate) struct GitOut {
     pub truncated: bool,
 }
 
+#[derive(Debug)]
+pub(crate) struct GitBytes {
+    pub code: i32,
+    pub stdout: Vec<u8>,
+    pub stderr: String,
+    pub truncated: bool,
+}
+
 pub(crate) struct Git {
     repo: PathBuf,
 }
@@ -81,6 +89,22 @@ impl Git {
         )
     }
 
+    pub(crate) fn run_bytes(
+        &self,
+        args: &[&str],
+        allow: &[i32],
+        max_output: usize,
+    ) -> Result<GitBytes> {
+        exec_bytes_at(
+            Some(&self.repo),
+            args,
+            None,
+            Duration::from_secs(60),
+            allow,
+            max_output,
+        )
+    }
+
     fn exec(
         &self,
         args: &[&str],
@@ -89,7 +113,13 @@ impl Git {
         allow: &[i32],
         max_output: usize,
     ) -> Result<GitOut> {
-        exec_at(Some(&self.repo), args, input, timeout, allow, max_output)
+        let bytes = exec_bytes_at(Some(&self.repo), args, input, timeout, allow, max_output)?;
+        Ok(GitOut {
+            code: bytes.code,
+            stdout: String::from_utf8_lossy(&bytes.stdout).to_string(),
+            stderr: bytes.stderr,
+            truncated: bytes.truncated,
+        })
     }
 
     pub(crate) fn has_head(&self) -> Result<bool> {
@@ -206,6 +236,23 @@ fn exec_at(
     allow: &[i32],
     max_output: usize,
 ) -> Result<GitOut> {
+    let bytes = exec_bytes_at(repo, args, input, timeout, allow, max_output)?;
+    Ok(GitOut {
+        code: bytes.code,
+        stdout: String::from_utf8_lossy(&bytes.stdout).to_string(),
+        stderr: bytes.stderr,
+        truncated: bytes.truncated,
+    })
+}
+
+fn exec_bytes_at(
+    repo: Option<&Path>,
+    args: &[&str],
+    input: Option<Vec<u8>>,
+    timeout: Duration,
+    allow: &[i32],
+    max_output: usize,
+) -> Result<GitBytes> {
     let mut cmd = Command::new("git");
     cmd.arg("--no-pager");
     if let Some(repo) = repo {
@@ -277,9 +324,9 @@ fn exec_at(
 
     let stdout_bytes = stdout_handle.join().unwrap_or_default();
     let stderr_bytes = stderr_handle.join().unwrap_or_default();
-    let out = GitOut {
+    let out = GitBytes {
         code: status.and_then(|s| s.code()).unwrap_or(0),
-        stdout: String::from_utf8_lossy(&stdout_bytes).to_string(),
+        stdout: stdout_bytes,
         stderr: String::from_utf8_lossy(&stderr_bytes).to_string(),
         truncated: truncated.load(Ordering::Relaxed),
     };
@@ -290,14 +337,14 @@ fn exec_at(
         return Ok(out);
     }
     let detail = if out.stderr.trim().is_empty() {
-        out.stdout.trim()
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
     } else {
-        out.stderr.trim()
+        out.stderr.trim().to_string()
     };
     let detail = if detail.chars().count() > 2000 {
         detail.chars().take(2000).collect::<String>()
     } else {
-        detail.to_string()
+        detail
     };
     Err(Error::msg(if detail.is_empty() {
         format!("git exited with status {}", out.code)

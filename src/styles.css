@@ -616,6 +616,58 @@ textarea { resize: vertical; min-height: 88px; }
 .diff-line.selected { box-shadow: inset 4px 0 0 var(--accent); }
 .diff-line:disabled { cursor: default; opacity: 1; }
 .diff-line code { white-space: pre; color: inherit; }
+.image-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  background: var(--bg-sunken);
+}
+.image-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  min-height: 100%;
+}
+.image-pane {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.image-pane figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.image-frame {
+  flex: 1;
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background:
+    linear-gradient(45deg, var(--bg) 25%, transparent 25%) 0 0 / 16px 16px,
+    linear-gradient(-45deg, var(--bg) 25%, transparent 25%) 0 8px / 16px 16px,
+    linear-gradient(45deg, transparent 75%, var(--bg) 75%) 8px -8px / 16px 16px,
+    linear-gradient(-45deg, transparent 75%, var(--bg) 75%) -8px 0 / 16px 16px,
+    var(--bg-raised);
+}
+.image-frame img {
+  max-width: 100%;
+  max-height: min(52vh, 520px);
+  object-fit: contain;
+  image-rendering: auto;
+  background: transparent;
+}
+@media (max-width: 1100px) {
+  .image-diff-grid { grid-template-columns: 1fr; }
+}
 .blame-line {
   display: grid;
   grid-template-columns: minmax(200px, 260px) 44px 1fr;

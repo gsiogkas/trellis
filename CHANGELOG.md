@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- Visual image diff: PNG/JPEG/GIF/WebP/BMP/SVG/ICO show side-by-side before/after previews (working tree, staged, or commit).
+
 ## 0.10.3
 
 - Lock the look-and-feel in `docs/design.md` and a Cursor UI rule so later features keep the ribbon, dense tree, framed editor, and vertical sidebar.

@@ -21,7 +21,7 @@ mod testutil;
 
 pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
-pub use files::{read_text_file, write_text_file};
+pub use files::{image_diff, read_text_file, write_text_file};
 pub use model::*;
 pub use read::{
     blame, branches, commit_files, diff, discover, list_files, list_tree, log_commits, reflog,

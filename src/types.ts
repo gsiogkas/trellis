@@ -182,6 +182,21 @@ export interface TextFile {
   writable: boolean;
 }
 
+export interface ImageBlob {
+  label: string;
+  mime: string;
+  base64: string;
+  size: number;
+  truncated: boolean;
+}
+
+export interface ImageDiff {
+  path: string;
+  mime: string;
+  before: ImageBlob | null;
+  after: ImageBlob | null;
+}
+
 export interface WorktreeInfo {
   path: string;
   head: string;

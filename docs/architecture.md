@@ -57,4 +57,4 @@ The model is only contacted when you press **Ask model**.
 
 ## This release
 
-0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, and auto-suggested commit messages. 0.10.0–0.10.2 settle the shell (ribbon, dense tree, framed editor, vertical sidebar). The look-and-feel is locked in [design.md](design.md). Interactive rebase, bisect, Git LFS, visual image diff, and submodules are later work.
+0.9.0 adds a file tree explorer, a grouped changes explorer with multi-select, and auto-suggested commit messages. 0.10.0–0.10.2 settle the shell (ribbon, dense tree, framed editor, vertical sidebar). The look-and-feel is locked in [design.md](design.md). 0.11.0 adds visual image diffs via `imageDiff` (base64 blobs from the worktree or `git show`). Interactive rebase, bisect, Git LFS, and submodules are later work.
