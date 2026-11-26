@@ -31,23 +31,33 @@ pub(crate) struct Git {
 impl Git {
     pub(crate) fn open(path: &str) -> Result<Self> {
         if path.trim().is_empty() {
-            return Err(Error::msg("choose a repository folder"));
+            return Err(Error::msg("Choose a repository folder."));
         }
         let start = PathBuf::from(path);
         if !start.exists() {
-            return Err(Error::msg(format!("path does not exist: {path}")));
+            return Err(Error::msg(format!("That path does not exist:\n{path}")));
+        }
+        if !start.is_dir() {
+            return Err(Error::msg(format!("That path is not a folder:\n{path}")));
         }
         let out = exec_at(
             Some(&start),
             &["rev-parse", "--show-toplevel"],
             None,
             Duration::from_secs(15),
-            &[0],
+            &[0, 128],
             64 * 1024,
         )?;
+        if out.code != 0 {
+            return Err(Error::msg(format!(
+                "This folder is not a Git repository:\n{path}"
+            )));
+        }
         let top = out.stdout.trim();
         if top.is_empty() {
-            return Err(Error::msg("not a git repository"));
+            return Err(Error::msg(format!(
+                "This folder is not a Git repository:\n{path}"
+            )));
         }
         Ok(Self {
             repo: PathBuf::from(top),

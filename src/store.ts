@@ -210,8 +210,12 @@ export async function loadAssistMeta() {
 
 export async function openRepo(path: string) {
   const trimmed = path.trim();
-  if (!trimmed) return;
-  setState({ loading: true, busy: "Opening repository", repo: trimmed });
+  if (!trimmed) {
+    toast("Enter a folder path first", "error");
+    return;
+  }
+  const previous = state.repo;
+  setState({ loading: true, busy: "Opening repository" });
   try {
     const top = await rpc<string>("discover", { path: trimmed });
     await rpc("remember", { path: top });
@@ -244,11 +248,37 @@ export async function openRepo(path: string) {
     if (state.sidebar === "reflog") await loadReflog();
     setDialog(null);
   } catch (error) {
-    setState("repo", null);
-    toast(errorText(error), "error");
+    setState("repo", previous);
+    const message = errorText(error);
+    if (isNotGitRepoMessage(message)) {
+      ask({
+        title: "Not a Git repository",
+        body: `${message}\n\nInitialize a new repository here with main as the first branch?`,
+        label: "Initialize",
+        run: async () => {
+          setDialog(null);
+          setState("busy", "Initializing");
+          try {
+            const top = await rpc<string>("init", { path: trimmed });
+            await openRepo(top);
+          } catch (initError) {
+            toast(errorText(initError), "error");
+          } finally {
+            setState("busy", null);
+          }
+        },
+      });
+    } else {
+      toast(message, "error");
+    }
   } finally {
     setState({ loading: false, busy: null });
   }
+}
+
+function isNotGitRepoMessage(message: string) {
+  const lower = message.toLowerCase();
+  return lower.includes("not a git repository") || lower.includes("not a git repo");
 }
 
 export async function refresh(options: { silent?: boolean } = {}) {

@@ -282,7 +282,7 @@ export type DialogRequest =
   | { type: "branch" }
   | { type: "tag" }
   | { type: "clone" }
-  | { type: "init" }
+  | { type: "init"; path?: string }
   | { type: "explain" }
   | { type: "settings" }
   | { type: "worktree" }

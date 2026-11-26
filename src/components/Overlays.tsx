@@ -170,7 +170,7 @@ function Confirm() {
         <div class="scrim" onClick={() => setConfirm(null)}>
           <div class="modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
             <h2>{request().title}</h2>
-            <p>{request().body}</p>
+            <p class="confirm-body">{request().body}</p>
             <div class="modal-actions">
               <button class="btn" type="button" onClick={() => setConfirm(null)}>
                 Cancel
@@ -210,7 +210,14 @@ function Dialogs() {
               <PathForm title="Open repository" label="Folder" submit="Open" onSubmit={openRepo} browse />
             </Show>
             <Show when={current().type === "init"}>
-              <PathForm title="Initialize a repository" label="New folder" submit="Create" onSubmit={(path) => start("Initializing", () => rpc<string>("init", { path }))} />
+              <PathForm
+                title="Initialize a repository"
+                label="Folder"
+                submit="Create"
+                initial={initPath(current())}
+                browse
+                onSubmit={(path) => start("Initializing", () => rpc<string>("init", { path }))}
+              />
             </Show>
             <Show when={current().type === "clone"}>
               <CloneForm />
@@ -258,8 +265,15 @@ function Dialogs() {
   );
 }
 
-function PathForm(props: { title: string; label: string; submit: string; browse?: boolean; onSubmit: (path: string) => Promise<void> }) {
-  const [path, setPath] = createSignal("");
+function PathForm(props: {
+  title: string;
+  label: string;
+  submit: string;
+  browse?: boolean;
+  initial?: string;
+  onSubmit: (path: string) => Promise<void>;
+}) {
+  const [path, setPath] = createSignal(props.initial ?? "");
   return (
     <form
       onSubmit={(event) => {
@@ -518,6 +532,10 @@ function SettingsForm() {
 
 function editorPath(request: { type: string; path?: string }) {
   return request.type === "editor" ? request.path : undefined;
+}
+
+function initPath(request: { type: string; path?: string }) {
+  return request.type === "init" ? request.path : undefined;
 }
 
 async function start(label: string, action: () => Promise<string>) {

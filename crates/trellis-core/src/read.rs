@@ -1236,6 +1236,26 @@ mod tests {
     }
 
     #[test]
+    fn discover_rejects_a_plain_folder() {
+        let dir = std::env::temp_dir().join(format!(
+            "trellis-nongit-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let err = discover(&dir.display().to_string()).unwrap_err();
+        assert!(
+            err.message.contains("not a Git repository"),
+            "unexpected message: {}",
+            err.message
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn lists_tree_entries() {
         let repo = TestRepo::new();
         std::fs::create_dir_all(repo.path.join("src")).unwrap();

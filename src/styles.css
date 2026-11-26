@@ -917,7 +917,7 @@ textarea { resize: vertical; min-height: 88px; }
 .palette button { flex-direction: row; justify-content: space-between; align-items: center; }
 .palette button.selected { background: var(--selection); }
 kbd { color: var(--muted); font-size: 11px; }
-.explain { white-space: pre-wrap; }
+.explain, .confirm-body { white-space: pre-wrap; }
 .toast {
   position: fixed;
   left: 16px;

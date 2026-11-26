@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.3
+
+- Opening a non-Git folder no longer throws into a broken UI: clear message, keep the previous repo, and offer Initialize.
+
 ## 0.13.2
 
 - Reload the Files tree when the open repository changes (it previously stayed on the first project).

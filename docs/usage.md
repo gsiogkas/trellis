@@ -4,7 +4,7 @@ The shell layout (ribbon, sidebar menu, dense file tree and changes lists, frame
 
 ## Open, clone, or init
 
-On the welcome screen, paste a repository folder and choose **Open**. **Browse** is available in the desktop app.
+On the welcome screen, paste a repository folder and choose **Open**. **Browse** is available in the desktop app. If the folder is not a Git repository, Trellis stays on the welcome screen and offers to **Initialize** it (no crash, previous repo kept if one was already open).
 
 **Clone** needs a Git URL and an empty destination folder. **Init** creates a repository with `main` as the first branch.
 
