@@ -51,6 +51,88 @@ impl RawDiff {
         patch.push('\n');
         Some(patch)
     }
+
+    /// Build a patch that stages or unstages only the selected change lines
+    /// inside one hunk. `line_indices` indexes into `DiffHunk.lines`.
+    pub(crate) fn patch_for_lines(
+        &self,
+        path: &str,
+        hunk_index: usize,
+        line_indices: &[usize],
+    ) -> Option<String> {
+        let file = self.files.iter().find(|file| file.path == path)?;
+        let hunk = file.hunks.get(hunk_index)?;
+        if hunk.body.len() != hunk.view.lines.len() {
+            return None;
+        }
+        let selected: std::collections::BTreeSet<usize> = line_indices.iter().copied().collect();
+        if selected.is_empty() {
+            return None;
+        }
+        let mut body = Vec::new();
+        let mut old_count = 0u32;
+        let mut new_count = 0u32;
+        for (index, (raw, view)) in hunk.body.iter().zip(hunk.view.lines.iter()).enumerate() {
+            match view.kind.as_str() {
+                "ctx" | "meta" => {
+                    body.push(raw.clone());
+                    if view.kind == "ctx" {
+                        old_count += 1;
+                        new_count += 1;
+                    }
+                }
+                "add" => {
+                    if selected.contains(&index) {
+                        body.push(raw.clone());
+                        new_count += 1;
+                    }
+                }
+                "del" => {
+                    if selected.contains(&index) {
+                        body.push(raw.clone());
+                        old_count += 1;
+                    } else {
+                        // Keep the old text in the index / worktree side that is
+                        // not being changed by this partial apply.
+                        let text = view.text.as_str();
+                        body.push(format!(" {text}"));
+                        old_count += 1;
+                        new_count += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if body.is_empty() || (old_count == 0 && new_count == 0) {
+            return None;
+        }
+        let header = if old_count == 0 {
+            format!(
+                "@@ -{},0 +{},{} @@",
+                hunk.view.old_start.saturating_sub(1),
+                hunk.view.new_start,
+                new_count
+            )
+        } else if new_count == 0 {
+            format!(
+                "@@ -{},{} +{},0 @@",
+                hunk.view.old_start,
+                old_count,
+                hunk.view.new_start.saturating_sub(1)
+            )
+        } else {
+            format!(
+                "@@ -{},{} +{},{} @@",
+                hunk.view.old_start, old_count, hunk.view.new_start, new_count
+            )
+        };
+        let mut lines = file.header.clone();
+        lines.push(header);
+        lines.extend(body);
+        let mut patch = lines.join("\n");
+        patch.push('\n');
+        Some(patch)
+    }
 }
 
 impl RawFile {

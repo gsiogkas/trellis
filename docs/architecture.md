@@ -40,7 +40,7 @@ File search does not load the tree up front. `git ls-files` runs when the query 
 
 Staging, commit, switch, stash, tags, revert, cherry-pick, and conflict resolution are thin wrappers. Paths must be relative and must not contain `..`. Revisions are checked with `git rev-parse --verify` before they are passed back to Git.
 
-Hunk staging rebuilds one hunk from the parsed diff and runs `git apply --cached`. Unstaging a hunk applies that patch in reverse.
+Hunk staging rebuilds one hunk from the parsed diff and runs `git apply --cached`. Unstaging a hunk applies that patch in reverse. Line staging rebuilds a partial hunk: selected additions are kept, unselected deletions become context, then the same `git apply --cached` path runs.
 
 ## Assist
 
@@ -57,4 +57,4 @@ The model is only contacted when you press **Ask model**.
 
 ## This release
 
-0.6.0 adds worktree list / add / remove on top of blame and auto-refresh. Interactive rebase, line-level staging, bisect, Git LFS, and submodules are later work.
+0.7.0 adds line-level stage/unstage on top of worktrees, blame, and auto-refresh. Interactive rebase, bisect, Git LFS, and submodules are later work.

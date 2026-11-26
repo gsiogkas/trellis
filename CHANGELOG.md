@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- Line-level stage and unstage: click changed lines in the working-tree diff, then stage or unstage the selection (or use the hunk button when lines are selected).
+
 ## 0.6.0
 
 - Worktrees sidebar: list linked checkouts, open one, add a new worktree with an optional new branch, and remove a worktree.

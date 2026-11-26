@@ -42,16 +42,45 @@ pub fn unstage_all(repo: &str) -> Result<()> {
 }
 
 pub fn stage_hunk(repo: &str, path: &str, hunk_index: usize, staged: bool) -> Result<()> {
+    apply_cached_patch(repo, path, staged, true, hunk_index, |raw| {
+        raw.patch_for(path, hunk_index)
+    })
+}
+
+pub fn stage_lines(
+    repo: &str,
+    path: &str,
+    hunk_index: usize,
+    line_indices: &[usize],
+    staged: bool,
+) -> Result<()> {
+    if line_indices.is_empty() {
+        return Err(Error::msg("select at least one changed line"));
+    }
+    let owned: Vec<usize> = line_indices.to_vec();
+    apply_cached_patch(repo, path, staged, false, hunk_index, move |raw| {
+        raw.patch_for_lines(path, hunk_index, &owned)
+    })
+}
+
+fn apply_cached_patch(
+    repo: &str,
+    path: &str,
+    staged: bool,
+    allow_untracked_file: bool,
+    hunk_index: usize,
+    patch: impl FnOnce(&crate::diffparse::RawDiff) -> Option<String>,
+) -> Result<()> {
     check_rel_path(path)?;
     let raw = read::raw_diff(repo, None, Some(path), staged)?;
     if raw.truncated {
         return Err(Error::msg(
-            "diff is too large to stage by hunk; stage the whole file instead",
+            "diff is too large for partial staging; stage the whole file instead",
         ));
     }
-    let Some(patch) = raw.patch_for(path, hunk_index) else {
+    let Some(patch) = patch(&raw) else {
         return Err(Error::msg(
-            "that hunk is no longer in the diff; refresh and try again",
+            "that selection is no longer in the diff; refresh and try again",
         ));
     };
     let git = Git::open(repo)?;
@@ -63,7 +92,8 @@ pub fn stage_hunk(repo: &str, path: &str, hunk_index: usize, staged: bool) -> Re
     match git.run_input(&args, patch.as_bytes()) {
         Ok(_) => Ok(()),
         Err(err)
-            if !staged
+            if allow_untracked_file
+                && !staged
                 && raw.files.iter().any(|file| file.path == path)
                 && looks_untracked(&git, path)? =>
         {
@@ -483,6 +513,46 @@ mod tests {
         assert_eq!(summary.branch.as_deref(), Some("feature"));
         switch_branch(&root, "main").unwrap();
         delete_branch(&root, "feature", false).unwrap();
+    }
+
+    #[test]
+    fn stages_selected_lines_inside_a_hunk() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\ntwo\nthree\nfour\n").unwrap();
+        repo.commit_all("base");
+        std::fs::write(
+            repo.path.join("a.txt"),
+            "one\ntwo\nINSERT\nEXTRA\nthree\nfour\n",
+        )
+        .unwrap();
+        let diff = read::diff(&root, None, Some("a.txt"), false).unwrap();
+        let hunk = &diff.files[0].hunks[0];
+        let add_indices: Vec<usize> = hunk
+            .lines
+            .iter()
+            .enumerate()
+            .filter_map(|(index, line)| {
+                (line.kind == "add" && line.text == "INSERT").then_some(index)
+            })
+            .collect();
+        assert_eq!(add_indices.len(), 1);
+        stage_lines(&root, "a.txt", 0, &add_indices, false).unwrap();
+        let after = status(&root).unwrap();
+        let file = after
+            .files
+            .iter()
+            .find(|file| file.path == "a.txt")
+            .unwrap();
+        assert!(file.staged && file.unstaged);
+        let staged = read::diff(&root, None, Some("a.txt"), true).unwrap();
+        let staged_adds: Vec<_> = staged.files[0].hunks[0]
+            .lines
+            .iter()
+            .filter(|line| line.kind == "add")
+            .map(|line| line.text.as_str())
+            .collect();
+        assert_eq!(staged_adds, vec!["INSERT"]);
     }
 
     #[test]

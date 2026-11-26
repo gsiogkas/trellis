@@ -129,6 +129,17 @@ struct HunkArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct LinesArgs {
+    repo: String,
+    path: String,
+    hunk_index: usize,
+    line_indices: Vec<usize>,
+    #[serde(default)]
+    staged: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CommitArgs {
     repo: String,
     message: String,
@@ -332,6 +343,17 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "stageHunk" => {
             let args = decode::<HunkArgs>(args)?;
             write::stage_hunk(&args.repo, &args.path, args.hunk_index, args.staged)?;
+            json!(null)
+        }
+        "stageLines" => {
+            let args = decode::<LinesArgs>(args)?;
+            write::stage_lines(
+                &args.repo,
+                &args.path,
+                args.hunk_index,
+                &args.line_indices,
+                args.staged,
+            )?;
             json!(null)
         }
         "discard" => {

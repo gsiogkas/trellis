@@ -27,6 +27,7 @@ The right column lists unstaged, staged, and untracked files.
 - **Stage** / **Unstage** a file, or **Stage all** / **Unstage all**.
 - Open a file to read the diff. If it is both staged and unstaged, switch **Unstaged** and **Staged**.
 - **Stage hunk** / **Unstage hunk** applies just that hunk.
+- Click changed lines (`+` / `−`) to select them, then **Stage lines** / **Unstage lines** (toolbar or the hunk button). Context lines stay put.
 - **Discard** throws away uncommitted work in that path. Trellis asks first. This cannot be undone.
 - Conflicted files offer **Current** (ours) and **Incoming** (theirs). During a rebase, Git swaps those names.
 

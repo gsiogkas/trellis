@@ -255,10 +255,14 @@ textarea { resize: vertical; min-height: 88px; }
 }
 .diff-file { height: 32px; background: var(--bg-raised); }
 .diff-hunk { height: 28px; color: var(--info); justify-content: space-between; }
-.diff-line { height: 20px; }
+.diff-line { height: 20px; width: 100%; text-align: left; border-radius: 0; }
 .diff-line span { width: 36px; text-align: right; color: var(--muted); flex: none; }
 .diff-line.add { background: rgba(63, 191, 127, 0.12); }
 .diff-line.del { background: rgba(240, 113, 120, 0.12); }
+.diff-line.pickable { cursor: pointer; }
+.diff-line.pickable:hover { outline: 1px solid var(--accent); outline-offset: -1px; }
+.diff-line.selected { box-shadow: inset 3px 0 0 var(--accent); }
+.diff-line:disabled { cursor: default; opacity: 1; }
 .diff-line code { white-space: pre; }
 .blame-line {
   display: grid;

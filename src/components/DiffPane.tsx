@@ -7,11 +7,12 @@ import type { BlameLine, DiffFile, DiffHunk, DiffLine } from "../types";
 type FlatRow =
   | { kind: "file"; file: DiffFile; height: number }
   | { kind: "hunk"; file: DiffFile; hunk: DiffHunk; index: number; height: number }
-  | { kind: "line"; line: DiffLine; height: number };
+  | { kind: "line"; line: DiffLine; hunkIndex: number; lineIndex: number; height: number };
 
 export function DiffPane() {
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewHeight, setViewHeight] = createSignal(400);
+  const [selected, setSelected] = createSignal<Record<string, true>>({});
 
   const flat = createMemo(() => {
     const rows: FlatRow[] = [];
@@ -20,7 +21,9 @@ export function DiffPane() {
       if (file.binary) continue;
       file.hunks.forEach((hunk, index) => {
         rows.push({ kind: "hunk", file, hunk, index, height: 28 });
-        for (const line of hunk.lines) rows.push({ kind: "line", line, height: 20 });
+        hunk.lines.forEach((line, lineIndex) => {
+          rows.push({ kind: "line", line, hunkIndex: index, lineIndex, height: 20 });
+        });
       });
     }
     return rows;
@@ -63,6 +66,13 @@ export function DiffPane() {
     return [start, end] as const;
   });
 
+  const selectedCount = () => Object.keys(selected()).length;
+  const selectionForHunk = (hunkIndex: number) =>
+    Object.keys(selected())
+      .filter((key) => key.startsWith(`${hunkIndex}:`))
+      .map((key) => Number(key.split(":")[1]))
+      .filter((value) => Number.isFinite(value));
+
   return (
     <section class="diff-pane">
       <header class="diff-toolbar">
@@ -86,6 +96,39 @@ export function DiffPane() {
               Staged
             </button>
           </div>
+        </Show>
+        <Show when={!state.showBlame && state.selectedCommit === null && selectedCount() > 0}>
+          <button
+            class="mini"
+            type="button"
+            onClick={() => {
+              if (!state.repo || !state.selectedPath) return;
+              const byHunk = new Map<number, number[]>();
+              for (const key of Object.keys(selected())) {
+                const [hunk, line] = key.split(":").map(Number);
+                if (!byHunk.has(hunk)) byHunk.set(hunk, []);
+                byHunk.get(hunk)!.push(line);
+              }
+              const path = state.selectedPath;
+              const staged = state.diffStaged;
+              void runOp(staged ? "Unstaging lines" : "Staging lines", async () => {
+                for (const [hunkIndex, lineIndices] of byHunk) {
+                  await rpc("stageLines", {
+                    repo: state.repo,
+                    path,
+                    hunkIndex,
+                    lineIndices,
+                    staged,
+                  });
+                }
+              }).then(() => setSelected({}));
+            }}
+          >
+            {state.diffStaged ? `Unstage ${selectedCount()} lines` : `Stage ${selectedCount()} lines`}
+          </button>
+          <button class="mini" type="button" onClick={() => setSelected({})}>
+            Clear
+          </button>
         </Show>
         <Show when={state.diff?.truncated || state.blame?.truncated}>
           <span class="hint">Output truncated for speed.</span>
@@ -113,7 +156,25 @@ export function DiffPane() {
               >
                 <div style={{ height: virtual() ? `${total()}px` : "auto", position: "relative" }}>
                   <div style={{ transform: virtual() ? `translateY(${offset()}px)` : "none" }}>
-                    <For each={visible()}>{(row) => <DiffRow row={row} />}</For>
+                    <For each={visible()}>
+                      {(row) => (
+                        <DiffRow
+                          row={row}
+                          selected={selected()}
+                          onToggle={(hunkIndex, lineIndex) => {
+                            const key = `${hunkIndex}:${lineIndex}`;
+                            setSelected((prev) => {
+                              const next = { ...prev };
+                              if (next[key]) delete next[key];
+                              else next[key] = true;
+                              return next;
+                            });
+                          }}
+                          selectionForHunk={selectionForHunk}
+                          clearSelection={() => setSelected({})}
+                        />
+                      )}
+                    </For>
                   </div>
                 </div>
               </div>
@@ -178,19 +239,36 @@ function BlameRow(props: { line: BlameLine }) {
   );
 }
 
-function DiffRow(props: { row: FlatRow }) {
+function DiffRow(props: {
+  row: FlatRow;
+  selected: Record<string, true>;
+  onToggle: (hunkIndex: number, lineIndex: number) => void;
+  selectionForHunk: (hunkIndex: number) => number[];
+  clearSelection: () => void;
+}) {
   const row = props.row;
   if (row.kind === "line") {
     const prefix = row.line.kind === "add" ? "+" : row.line.kind === "del" ? "−" : " ";
+    const selectable = state.selectedCommit === null && (row.line.kind === "add" || row.line.kind === "del");
+    const key = `${row.hunkIndex}:${row.lineIndex}`;
+    const isSelected = !!props.selected[key];
     return (
-      <div class={"diff-line " + row.line.kind}>
+      <button
+        class={"diff-line " + row.line.kind}
+        classList={{ selected: isSelected, pickable: selectable }}
+        type="button"
+        disabled={!selectable}
+        onClick={() => {
+          if (selectable) props.onToggle(row.hunkIndex, row.lineIndex);
+        }}
+      >
         <span>{row.line.oldNo ?? ""}</span>
         <span>{row.line.newNo ?? ""}</span>
         <code>
           {prefix}
           {row.line.text}
         </code>
-      </div>
+      </button>
     );
   }
   if (row.kind === "hunk") {
@@ -206,12 +284,25 @@ function DiffRow(props: { row: FlatRow }) {
               const index = row.index;
               const staged = state.diffStaged;
               const path = state.selectedPath;
+              const lines = props.selectionForHunk(index);
+              if (lines.length > 0) {
+                void runOp(staged ? "Unstaging lines" : "Staging lines", () =>
+                  rpc("stageLines", { repo: state.repo, path, hunkIndex: index, lineIndices: lines, staged }),
+                ).then(() => props.clearSelection());
+                return;
+              }
               void runOp(staged ? "Unstaging hunk" : "Staging hunk", () =>
                 rpc("stageHunk", { repo: state.repo, path, hunkIndex: index, staged }),
               );
             }}
           >
-            {state.diffStaged ? "Unstage hunk" : "Stage hunk"}
+            {props.selectionForHunk(row.index).length > 0
+              ? state.diffStaged
+                ? "Unstage lines"
+                : "Stage lines"
+              : state.diffStaged
+                ? "Unstage hunk"
+                : "Stage hunk"}
           </button>
         </Show>
       </div>
