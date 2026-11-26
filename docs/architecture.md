@@ -51,6 +51,10 @@ Providers are a setting, not a compile flag.
 
 The model is only contacted when you press **Ask model**.
 
+## Auto-refresh
+
+`watchStamp` builds a token from `.git` metadata (HEAD, index, packed-refs, branch tips) plus quiet `diff-index` / `diff-files` exit codes and a hashed directory-only untracked listing. The UI polls that token; a full `workspace` snapshot runs only when the token changes. That keeps large trees from paying for a full log on every tick.
+
 ## This release
 
-0.3.0 covers reading history, diffs, and the working tree, plus the writes listed above. Interactive rebase, blame, bisect, Git LFS, worktrees, submodules, and a filesystem watcher are later work. The window refreshes on focus and when you press Refresh.
+0.4.0 adds auto-refresh on top of the 0.3.0 workflows. Interactive rebase, blame, bisect, Git LFS, worktrees, and submodules are later work.

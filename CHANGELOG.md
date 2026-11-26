@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Auto-refresh: a cheap `watchStamp` fingerprint of HEAD, the index, and dirtiness polls every 1.5s and reloads the workspace when something changes outside the window.
+
 ## 0.3.0
 
 - Desktop interface for history, the commit graph, diffs, the working tree, and the branch sidebar.

@@ -15,6 +15,7 @@ import type {
   ReflogEntry,
   SidebarTab,
   Snapshot,
+  WatchStamp,
 } from "./types";
 
 const savedTheme = localStorage.getItem("trellis-theme");
@@ -59,6 +60,7 @@ export const [state, setState] = createStore({
   version: "",
   commitMessage: "",
   amend: false,
+  watchToken: "",
 });
 
 export const [confirm, setConfirm] = createSignal<ConfirmRequest | null>(null);
@@ -149,6 +151,7 @@ export async function openRepo(path: string) {
       query: "",
       logLimit: 300,
       diff: null,
+      watchToken: "",
     });
     await refresh();
     await loadRecent();
@@ -161,10 +164,10 @@ export async function openRepo(path: string) {
   }
 }
 
-export async function refresh() {
+export async function refresh(options: { silent?: boolean } = {}) {
   if (!state.repo) return;
   const inherited = state.busy;
-  if (!inherited) setState("busy", "Refreshing");
+  if (!options.silent && !inherited) setState("busy", "Refreshing");
   try {
     const snap = await rpc<Snapshot>("workspace", {
       repo: state.repo,
@@ -176,6 +179,12 @@ export async function refresh() {
       (state.selectedCommit
         ? state.commitFiles.some((file) => file.path === state.selectedPath)
         : snap.status.files.some((file) => file.path === state.selectedPath));
+    let watchToken = state.watchToken;
+    try {
+      watchToken = (await rpc<WatchStamp>("watchStamp", { repo: state.repo })).token;
+    } catch {
+      /* stamp is best-effort for auto-refresh */
+    }
     setState({
       summary: snap.summary,
       status: snap.status,
@@ -185,15 +194,32 @@ export async function refresh() {
       remotes: snap.remotes,
       stashes: snap.stashes,
       selectedPath: selectedStillThere ? state.selectedPath : null,
+      watchToken,
     });
     if (state.selectedCommit) {
       await loadCommitFiles(state.selectedCommit);
     }
     if (state.sidebar === "reflog") await loadReflog();
   } catch (error) {
-    toast(errorText(error), "error");
+    if (!options.silent) toast(errorText(error), "error");
   } finally {
-    if (!inherited) setState("busy", null);
+    if (!options.silent && !inherited) setState("busy", null);
+  }
+}
+
+export async function pollWatch() {
+  if (!state.repo || state.busy || state.loading || document.hidden) return;
+  try {
+    const stamp = await rpc<WatchStamp>("watchStamp", { repo: state.repo });
+    if (!state.watchToken) {
+      setState("watchToken", stamp.token);
+      return;
+    }
+    if (stamp.token !== state.watchToken) {
+      await refresh({ silent: true });
+    }
+  } catch {
+    /* ignore transient poll failures */
   }
 }
 

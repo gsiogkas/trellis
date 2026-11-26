@@ -260,6 +260,7 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             let args = decode::<FilesArgs>(args)?;
             json!(read::list_files(&args.repo, &args.query, args.limit)?)
         }
+        "watchStamp" => json!(read::watch_stamp(&decode::<RepoArgs>(args)?.repo)?),
         "stage" => {
             let args = decode::<PathsArgs>(args)?;
             write::stage(&args.repo, &args.paths)?;

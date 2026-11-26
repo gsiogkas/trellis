@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.3.0** is a working client for everyday Git: history and the commit graph, diffs, staging, commit, branches, tags, stashes, remotes, and fetch / pull / push. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
+**Version 0.4.0** is a working client for everyday Git: history and the commit graph, diffs, staging, commit, branches, tags, stashes, remotes, and fetch / pull / push. The window auto-refreshes when the repository changes outside Trellis. An offline assistant can draft a commit message. A model can be plugged in when you have an API key.
 
 ## Run it
 
@@ -40,7 +40,7 @@ Day-to-day use is in [docs/usage.md](docs/usage.md). How the pieces fit is in [d
 
 ## Still ahead
 
-Interactive rebase, line-level staging, blame, bisect, Git LFS, worktrees, submodules, a file watcher, and auto-update are not in this release. Refresh, or return to the window, reloads the repository. History pages are bounded so a large repo stays responsive.
+Interactive rebase, line-level staging, blame, bisect, Git LFS, worktrees, submodules, and auto-update are not in this release. History pages are bounded so a large repo stays responsive. See [docs/large-repos.md](docs/large-repos.md) for opening a multi-thousand-commit tree.
 
 ## Versioning
 

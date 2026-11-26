@@ -146,6 +146,10 @@ export interface Snapshot {
   stashes: Stash[];
 }
 
+export interface WatchStamp {
+  token: string;
+}
+
 export interface AssistSettings {
   provider: string;
   baseUrl: string;

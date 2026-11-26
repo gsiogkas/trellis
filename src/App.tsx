@@ -11,6 +11,7 @@ import {
   commitNow,
   loadAssistMeta,
   loadRecent,
+  pollWatch,
   probeServer,
   refresh,
   setDialog,
@@ -25,6 +26,7 @@ export default function App() {
     void loadRecent();
     void loadAssistMeta();
     let lastFocus = 0;
+    const watchTimer = window.setInterval(() => void pollWatch(), 1500);
     const onKey = (event: KeyboardEvent) => {
       const meta = event.metaKey || event.ctrlKey;
       if (meta && event.key.toLowerCase() === "k") {
@@ -59,6 +61,7 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     window.addEventListener("focus", onFocus);
     onCleanup(() => {
+      window.clearInterval(watchTimer);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("focus", onFocus);
     });

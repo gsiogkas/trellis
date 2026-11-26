@@ -196,6 +196,14 @@ pub struct Snapshot {
     pub stashes: Vec<Stash>,
 }
 
+/// Cheap fingerprint of HEAD, the index, and dirtiness. Used to auto-refresh
+/// without running a full workspace snapshot on every poll.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WatchStamp {
+    pub token: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistSettings {

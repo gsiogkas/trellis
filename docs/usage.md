@@ -74,3 +74,7 @@ With a commit selected:
 ## Themes
 
 **Light** and **Dark** in the toolbar. The choice is remembered in this browser or webview.
+
+## Auto-refresh
+
+While a repository is open, Trellis polls a cheap fingerprint of HEAD, the index, and worktree dirtiness about every 1.5 seconds. When that fingerprint changes (an edit in another editor, a terminal commit, a fetch), the workspace reloads without a full busy banner. **Refresh** and returning focus to the window still force a reload.

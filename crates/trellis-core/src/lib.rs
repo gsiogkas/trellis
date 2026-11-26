@@ -23,7 +23,7 @@ pub use error::{Error, Result};
 pub use model::*;
 pub use read::{
     branches, commit_files, diff, discover, list_files, log_commits, reflog, remotes, stashes,
-    status, summary, tags, workspace,
+    status, summary, tags, watch_stamp, workspace,
 };
 pub use recent::{recent_repos, remember};
 pub use rpc::rpc;

@@ -1,4 +1,7 @@
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::thread;
+use std::time::SystemTime;
 
 use crate::diffparse::{self, RawDiff};
 use crate::error::{Error, Result};
@@ -8,6 +11,12 @@ use crate::model::*;
 
 pub fn discover(path: &str) -> Result<String> {
     Ok(Git::open(path)?.path_string())
+}
+
+pub fn watch_stamp(repo: &str) -> Result<WatchStamp> {
+    Ok(WatchStamp {
+        token: Git::open(repo)?.watch_token()?,
+    })
 }
 
 pub fn summary(repo: &str) -> Result<Summary> {
@@ -467,6 +476,61 @@ impl Git {
         Ok(out.code != 0)
     }
 
+    fn watch_token(&self) -> Result<String> {
+        let git_dir = self.git_dir()?;
+        let mut parts = Vec::with_capacity(8);
+        for name in ["HEAD", "index", "packed-refs", "FETCH_HEAD", "ORIG_HEAD"] {
+            parts.push(file_stamp(&git_dir.join(name)));
+        }
+        parts.push(dir_stamp(&git_dir.join("refs/heads")));
+        parts.push(dir_stamp(&git_dir.join("refs/tags")));
+        if self.has_head()? {
+            let index_clean =
+                self.run_allow(&["diff-index", "--quiet", "HEAD", "--"], &[0, 1], 4_096)?;
+            parts.push(format!("i{}", index_clean.code));
+        } else {
+            parts.push("i-".into());
+        }
+        let work_clean = self.run_allow(&["diff-files", "--quiet", "--"], &[0, 1], 4_096)?;
+        parts.push(format!("w{}", work_clean.code));
+        // Directory-only untracked listing stays cheap on huge trees.
+        let untracked = self.run_allow(
+            &[
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+                "--directory",
+                "-z",
+            ],
+            &[0],
+            2_000_000,
+        )?;
+        let mut count = 0u32;
+        let mut hash = 0u64;
+        for path in untracked.stdout.split('\0') {
+            if path.is_empty() {
+                continue;
+            }
+            count += 1;
+            for byte in path.as_bytes() {
+                hash = hash.wrapping_mul(31).wrapping_add(u64::from(*byte));
+            }
+        }
+        parts.push(format!("u{count}:{hash:x}"));
+        Ok(parts.join("|"))
+    }
+
+    fn git_dir(&self) -> Result<PathBuf> {
+        let out = self.run(&["rev-parse", "--git-dir"])?;
+        let raw = out.stdout.trim();
+        let path = PathBuf::from(raw);
+        if path.is_absolute() {
+            Ok(path)
+        } else {
+            Ok(self.path().join(path))
+        }
+    }
+
     fn commit_files(&self, rev: &str) -> Result<Vec<CommitFile>> {
         let hash = self.verify_commit(rev)?;
         let out = self.run(&[
@@ -717,6 +781,39 @@ pub(crate) fn clamp_limit(value: u64, default: u64, max: u64) -> u64 {
     if value == 0 { default } else { value.min(max) }
 }
 
+fn file_stamp(path: &Path) -> String {
+    match fs::metadata(path) {
+        Ok(meta) => {
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            format!("{}:{}", modified, meta.len())
+        }
+        Err(_) => "0".into(),
+    }
+}
+
+fn dir_stamp(path: &Path) -> String {
+    let Ok(entries) = fs::read_dir(path) else {
+        return "0".into();
+    };
+    let mut newest = 0u128;
+    let mut count = 0u32;
+    for entry in entries.flatten() {
+        count += 1;
+        if let Ok(meta) = entry.metadata()
+            && let Ok(modified) = meta.modified()
+            && let Ok(since) = modified.duration_since(SystemTime::UNIX_EPOCH)
+        {
+            newest = newest.max(since.as_millis());
+        }
+    }
+    format!("{count}:{newest}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -775,6 +872,26 @@ mod tests {
         assert!(diff.files[0].additions >= 1);
         let files = list_files(&root, "a.t", 50).unwrap();
         assert_eq!(files.shown, vec!["a.txt".to_string()]);
+    }
+
+    #[test]
+    fn watch_stamp_moves_when_the_worktree_changes() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        let root = repo.root();
+        let clean = watch_stamp(&root).unwrap().token;
+        assert!(!clean.is_empty());
+        std::fs::write(repo.path.join("a.txt"), "one\ntwo\n").unwrap();
+        let dirty = watch_stamp(&root).unwrap().token;
+        assert_ne!(clean, dirty);
+        repo.git(&["add", "a.txt"]);
+        let staged = watch_stamp(&root).unwrap().token;
+        assert_ne!(dirty, staged);
+        std::fs::create_dir_all(repo.path.join("new-dir")).unwrap();
+        std::fs::write(repo.path.join("new-dir/x.txt"), "x\n").unwrap();
+        let with_untracked = watch_stamp(&root).unwrap().token;
+        assert_ne!(staged, with_untracked);
     }
 
     #[test]
