@@ -1,0 +1,24 @@
+---
+description: Locked Trellis look-and-feel — do not regress ribbon, sidebar, dense tree, or diff chrome
+alwaysApply: true
+---
+
+# Trellis UI lock
+
+Follow `docs/design.md`. The look-and-feel from v0.10.2 is locked unless the user asks to redesign.
+
+## Do
+
+- Keep the **ribbon** as the home for large labeled action icons.
+- Keep the left **vertical view menu** (Files, Branches, …), not wrapping pill tabs.
+- Keep the file tree **dense**, with **visible names** beside small type icons.
+- Open the editor via double-click / context menu; keep the editor **framed**.
+- Keep diff/blame rows borderless (no thick separators from button UA styles).
+- Prefer incremental feature UI that matches existing density and tokens.
+
+## Do not
+
+- Put decorative icons on every change-list row again.
+- Force `flex-direction: column` on `.sidebar li button` / `.tree-row` (that clips names).
+- Reintroduce per-row Edit buttons in the file tree.
+- Restyle the shell into a new visual language without an explicit request.
