@@ -5,6 +5,7 @@
 //! Callers use [`rpc`] from the desktop shell or the local HTTP server.
 
 mod assist;
+mod bisect;
 mod diffparse;
 mod error;
 mod files;
@@ -26,6 +27,10 @@ pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
 pub use files::{image_diff, read_text_file, write_text_file};
 pub use lfs::{pull as lfs_pull, push as lfs_push, status as lfs_status};
+pub use bisect::{
+    bad as bisect_bad, good as bisect_good, reset as bisect_reset, skip as bisect_skip,
+    start as bisect_start, state as bisect_state,
+};
 pub use rebase::{
     abort as rebase_abort, commits as rebase_commits, cont as rebase_continue, skip as rebase_skip,
     start as rebase_start, state as rebase_state,

@@ -11,6 +11,17 @@ export interface Summary {
   dirty: boolean;
   conflicted: boolean;
   rebaseInProgress?: boolean;
+  bisectInProgress?: boolean;
+}
+
+export interface BisectState {
+  inProgress: boolean;
+  current: string | null;
+  currentShort: string | null;
+  subject: string | null;
+  stepsLeft: number | null;
+  firstBad: string | null;
+  log: string;
 }
 
 export interface RebaseCommit {
@@ -306,4 +317,5 @@ export type DialogRequest =
   | { type: "worktree" }
   | { type: "editor"; path?: string }
   | { type: "insight" }
-  | { type: "rebase"; onto?: string };
+  | { type: "rebase"; onto?: string }
+  | { type: "bisect" };

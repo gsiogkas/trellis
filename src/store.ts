@@ -14,6 +14,7 @@ import type {
   EditorPlacement,
   FileList,
   ImageDiff,
+  BisectState,
   LfsStatus,
   ProviderInfo,
   RecentRepo,
@@ -49,6 +50,7 @@ export const [state, setState] = createStore({
   reflog: [] as ReflogEntry[],
   worktrees: [] as WorktreeInfo[],
   lfs: null as LfsStatus | null,
+  bisect: null as BisectState | null,
   recent: [] as RecentRepo[],
   commitFiles: [] as CommitFile[],
   filesLoading: false,
@@ -233,6 +235,7 @@ export async function openRepo(path: string) {
       imageDiff: null,
       blame: null,
       lfs: null,
+      bisect: null,
       watchToken: "",
       changePicks: {},
       commitMessage: "",
@@ -318,6 +321,8 @@ export async function refresh(options: { silent?: boolean } = {}) {
     }
     if (state.sidebar === "reflog") await loadReflog();
     if (state.sidebar === "worktrees") await loadWorktrees();
+    if (snap.summary.bisectInProgress) await loadBisect();
+    else setState("bisect", null);
   } catch (error) {
     if (!options.silent) toast(errorText(error), "error");
   } finally {
@@ -450,6 +455,15 @@ export async function loadLfs() {
   if (!state.repo) return;
   try {
     setState("lfs", await rpc<LfsStatus>("lfsStatus", { repo: state.repo }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function loadBisect() {
+  if (!state.repo) return;
+  try {
+    setState("bisect", await rpc<BisectState>("bisectState", { repo: state.repo }));
   } catch (error) {
     toast(errorText(error), "error");
   }

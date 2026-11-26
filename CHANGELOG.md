@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- Bisect: start with bad/good commits, mark Good / Bad / Skip on the current checkout (or a selected commit), show first-bad when found, and Reset.
+
 ## 0.14.0
 
 - Interactive rebase: plan dialog (pick / squash / fixup / drop / edit / reword, reorder), start via system `git rebase -i`, and Continue / Skip / Abort while paused.

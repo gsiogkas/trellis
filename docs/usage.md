@@ -90,6 +90,8 @@ With a commit selected:
 
 **Interactive rebase** (command palette or commit detail) lists commits after the base oldest-first. Choose pick / reword / edit / squash / fixup / drop, reorder, then start. While a rebase is paused, the Changes panel shows Continue / Skip / Abort.
 
+**Bisect** (command palette) asks for a bad commit and a known-good ancestor, then checks out midpoints. Use Good / Bad / Skip in the Changes banner (or Mark good / Mark bad on a selected commit). When Git finds the first bad commit, Reset to leave bisect mode.
+
 **Undo** (also in the command palette) runs `git reset --soft HEAD~1`. The commit is removed locally and the changes stay staged. It does not update the remote.
 
 ## Keyboard

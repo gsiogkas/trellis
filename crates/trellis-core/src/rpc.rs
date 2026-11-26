@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, files, lfs, read, rebase, recent, shell, write};
+use crate::{VERSION, assist, bisect, files, lfs, read, rebase, recent, shell, write};
 use crate::model::RebaseStep;
 
 #[derive(Deserialize)]
@@ -85,6 +85,22 @@ struct RebaseStartArgs {
     repo: String,
     onto: String,
     steps: Vec<RebaseStep>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BisectStartArgs {
+    repo: String,
+    bad: String,
+    good: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BisectMarkArgs {
+    repo: String,
+    #[serde(default)]
+    rev: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -371,6 +387,24 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "rebaseContinue" => json!(rebase::cont(&decode::<RepoArgs>(args)?.repo)?),
         "rebaseAbort" => json!(rebase::abort(&decode::<RepoArgs>(args)?.repo)?),
         "rebaseSkip" => json!(rebase::skip(&decode::<RepoArgs>(args)?.repo)?),
+        "bisectState" => json!(bisect::state(&decode::<RepoArgs>(args)?.repo)?),
+        "bisectStart" => {
+            let args = decode::<BisectStartArgs>(args)?;
+            json!(bisect::start(&args.repo, &args.bad, &args.good)?)
+        }
+        "bisectGood" => {
+            let args = decode::<BisectMarkArgs>(args)?;
+            json!(bisect::good(&args.repo, args.rev.as_deref())?)
+        }
+        "bisectBad" => {
+            let args = decode::<BisectMarkArgs>(args)?;
+            json!(bisect::bad(&args.repo, args.rev.as_deref())?)
+        }
+        "bisectSkip" => {
+            let args = decode::<BisectMarkArgs>(args)?;
+            json!(bisect::skip(&args.repo, args.rev.as_deref())?)
+        }
+        "bisectReset" => json!(bisect::reset(&decode::<RepoArgs>(args)?.repo)?),
         "writeFile" => {
             let args = decode::<WriteFileArgs>(args)?;
             files::write_text_file(&args.repo, &args.path, &args.text)?;

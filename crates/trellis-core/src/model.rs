@@ -16,6 +16,8 @@ pub struct Summary {
     pub conflicted: bool,
     #[serde(default)]
     pub rebase_in_progress: bool,
+    #[serde(default)]
+    pub bisect_in_progress: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -292,6 +294,18 @@ pub struct RebaseStep {
 pub struct RebaseState {
     pub in_progress: bool,
     pub head_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BisectState {
+    pub in_progress: bool,
+    pub current: Option<String>,
+    pub current_short: Option<String>,
+    pub subject: Option<String>,
+    pub steps_left: Option<u32>,
+    pub first_bad: Option<String>,
+    pub log: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

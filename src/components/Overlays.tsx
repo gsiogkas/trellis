@@ -144,6 +144,12 @@ function commands(): Action[] {
       needsRepo: true,
       run: () => setDialog({ type: "rebase", onto: state.selectedCommit ?? undefined }),
     },
+    {
+      id: "bisect",
+      label: "Start bisect",
+      needsRepo: true,
+      run: () => setDialog({ type: "bisect" }),
+    },
     { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
     { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
     { id: "draft", label: "Draft commit message", needsRepo: true, run: () => void draftMessage("heuristic", "commit") },
@@ -254,6 +260,9 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "rebase"}>
               <RebaseForm onto={rebaseOnto(current())} />
+            </Show>
+            <Show when={current().type === "bisect"}>
+              <BisectForm />
             </Show>
             <Show when={current().type === "insight"}>
               <h2>Repository insight</h2>
@@ -549,6 +558,47 @@ function initPath(request: { type: string; path?: string }) {
 
 function rebaseOnto(request: { type: string; onto?: string }) {
   return request.type === "rebase" ? request.onto : undefined;
+}
+
+function BisectForm() {
+  const [bad, setBad] = createSignal(state.selectedCommit ?? state.summary?.head ?? "HEAD");
+  const [good, setGood] = createSignal("");
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!state.repo || !bad().trim() || !good().trim()) return;
+        setDialog(null);
+        void runOp("Starting bisect", () =>
+          rpc("bisectStart", {
+            repo: state.repo,
+            bad: bad().trim(),
+            good: good().trim(),
+          }),
+        );
+      }}
+    >
+      <h2>Start bisect</h2>
+      <p class="hint">Mark a known-bad commit and a known-good ancestor. Trellis will check out the midpoint for you to test.</p>
+      <label>
+        Bad (contains the bug)
+        <input value={bad()} onInput={(event) => setBad(event.currentTarget.value)} placeholder="HEAD" required />
+      </label>
+      <label>
+        Good (known working)
+        <input value={good()} onInput={(event) => setGood(event.currentTarget.value)} placeholder="hash or tag" required />
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit" disabled={!bad().trim() || !good().trim()}>
+          Start
+        </button>
+      </div>
+    </form>
+  );
 }
 
 function RebaseForm(props: { onto?: string }) {

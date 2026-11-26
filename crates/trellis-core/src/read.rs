@@ -200,6 +200,7 @@ impl Git {
             conflicted: false,
             rebase_in_progress: self.path().join(".git").join("rebase-merge").is_dir()
                 || self.path().join(".git").join("rebase-apply").is_dir(),
+            bisect_in_progress: crate::bisect::in_progress(self.path()),
         })
     }
 

@@ -84,6 +84,65 @@ export function Changes() {
         </div>
       </Show>
 
+      <Show when={state.summary?.bisectInProgress}>
+        <div class="banner rebase-banner">
+          <strong>Bisect in progress</strong>
+          <Show when={state.bisect?.firstBad}>
+            <p class="hint">
+              First bad: <span class="mono">{state.bisect?.firstBad?.slice(0, 7)}</span>
+            </p>
+          </Show>
+          <Show when={!state.bisect?.firstBad && state.bisect?.currentShort}>
+            <p class="hint">
+              Testing <span class="mono">{state.bisect?.currentShort}</span>
+              <Show when={state.bisect?.subject}> — {state.bisect?.subject}</Show>
+              <Show when={state.bisect?.stepsLeft != null}> · ~{state.bisect?.stepsLeft} left</Show>
+            </p>
+          </Show>
+          <div class="row-actions">
+            <button
+              class="mini"
+              type="button"
+              disabled={!!state.bisect?.firstBad}
+              onClick={() => void runOp("Marking good", () => rpc("bisectGood", { repo: state.repo }))}
+            >
+              Good
+            </button>
+            <button
+              class="mini"
+              type="button"
+              disabled={!!state.bisect?.firstBad}
+              onClick={() => void runOp("Marking bad", () => rpc("bisectBad", { repo: state.repo }))}
+            >
+              Bad
+            </button>
+            <button
+              class="mini"
+              type="button"
+              disabled={!!state.bisect?.firstBad}
+              onClick={() => void runOp("Skipping bisect", () => rpc("bisectSkip", { repo: state.repo }))}
+            >
+              Skip
+            </button>
+            <button
+              class="mini"
+              type="button"
+              onClick={() =>
+                ask({
+                  title: "Reset bisect?",
+                  body: "Ends the bisect and returns HEAD to the starting point.",
+                  label: "Reset",
+                  danger: true,
+                  run: () => runOp("Resetting bisect", () => rpc("bisectReset", { repo: state.repo })),
+                })
+              }
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      </Show>
+
       <Show when={viewingCommit() && commit()}>
         <div class="commit-detail">
           <strong>{commit()?.subject}</strong>
@@ -97,6 +156,30 @@ export function Changes() {
             <button class="mini" type="button" onClick={() => setDialog({ type: "rebase", onto: state.selectedCommit ?? undefined })}>
               Rebase onto…
             </button>
+            <Show when={state.summary?.bisectInProgress && !state.bisect?.firstBad}>
+              <button
+                class="mini"
+                type="button"
+                onClick={() =>
+                  void runOp("Marking good", () =>
+                    rpc("bisectGood", { repo: state.repo, rev: state.selectedCommit }),
+                  )
+                }
+              >
+                Mark good
+              </button>
+              <button
+                class="mini"
+                type="button"
+                onClick={() =>
+                  void runOp("Marking bad", () =>
+                    rpc("bisectBad", { repo: state.repo, rev: state.selectedCommit }),
+                  )
+                }
+              >
+                Mark bad
+              </button>
+            </Show>
             <button
               class="mini"
               type="button"
