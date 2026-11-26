@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Rust git engine: status, virtualized-ready history graph, diffs, branches, tags, remotes, stashes, and reflog.
+- Writes go through system `git`: stage and hunk stage, commit, checkout, fetch, pull, push, stash, tags, clone, init, revert, cherry-pick, and conflict resolution.
+- Pluggable assist seam: an offline commit draft, plus an OpenAI-compatible provider that stays disabled until an API key is present.
+- Single `rpc` entry point shared by the desktop shell and the local server.
+
 ## 0.1.0
 
 - Tauri 2 + SolidJS application shell named Trellis.

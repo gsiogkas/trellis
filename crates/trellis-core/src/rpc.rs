@@ -1,0 +1,406 @@
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::error::{Error, Result};
+use crate::model::AssistSettings;
+use crate::{VERSION, assist, read, recent, write};
+
+#[derive(Deserialize)]
+struct Empty {}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PathArgs {
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepoArgs {
+    repo: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LogArgs {
+    repo: String,
+    #[serde(default)]
+    limit: u64,
+    #[serde(default = "yes")]
+    all: bool,
+    #[serde(default)]
+    grep: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorkspaceArgs {
+    repo: String,
+    #[serde(default)]
+    limit: u64,
+    #[serde(default = "yes")]
+    all: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DiffArgs {
+    repo: String,
+    #[serde(default)]
+    rev: Option<String>,
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    staged: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RevArgs {
+    repo: String,
+    rev: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LimitArgs {
+    repo: String,
+    #[serde(default)]
+    limit: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FilesArgs {
+    repo: String,
+    #[serde(default)]
+    query: String,
+    #[serde(default)]
+    limit: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PathsArgs {
+    repo: String,
+    paths: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HunkArgs {
+    repo: String,
+    path: String,
+    hunk_index: usize,
+    #[serde(default)]
+    staged: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommitArgs {
+    repo: String,
+    message: String,
+    #[serde(default)]
+    amend: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BranchArgs {
+    repo: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateBranchArgs {
+    repo: String,
+    name: String,
+    #[serde(default)]
+    from: Option<String>,
+    #[serde(default = "yes")]
+    checkout: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DeleteBranchArgs {
+    repo: String,
+    name: String,
+    #[serde(default)]
+    force: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FetchArgs {
+    repo: String,
+    #[serde(default)]
+    remote: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PushArgs {
+    repo: String,
+    #[serde(default)]
+    set_upstream: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StashArgs {
+    repo: String,
+    #[serde(default)]
+    message: Option<String>,
+    #[serde(default)]
+    include_untracked: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StashIndexArgs {
+    repo: String,
+    #[serde(default)]
+    index: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TagArgs {
+    repo: String,
+    name: String,
+    #[serde(default)]
+    message: Option<String>,
+    #[serde(default)]
+    rev: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CloneArgs {
+    url: String,
+    dest: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConflictArgs {
+    repo: String,
+    path: String,
+    side: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AssistArgs {
+    repo: String,
+    kind: String,
+    #[serde(default)]
+    staged_only: bool,
+    #[serde(default)]
+    provider: Option<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+pub fn rpc(cmd: &str, args: Value) -> std::result::Result<Value, String> {
+    dispatch(cmd, args).map_err(|err| err.message)
+}
+
+fn dispatch(cmd: &str, args: Value) -> Result<Value> {
+    let value = match cmd {
+        "version" => {
+            let _: Empty = decode(args)?;
+            json!({ "name": "Trellis", "version": VERSION })
+        }
+        "discover" => json!(read::discover(&decode::<PathArgs>(args)?.path)?),
+        "remember" => json!(recent::remember(&decode::<PathArgs>(args)?.path)?),
+        "recent" => {
+            let _: Empty = decode(args)?;
+            json!(recent::recent_repos()?)
+        }
+        "summary" => json!(read::summary(&decode::<RepoArgs>(args)?.repo)?),
+        "status" => json!(read::status(&decode::<RepoArgs>(args)?.repo)?),
+        "log" => {
+            let args = decode::<LogArgs>(args)?;
+            json!(read::log_commits(
+                &args.repo, args.limit, args.all, &args.grep
+            )?)
+        }
+        "workspace" => {
+            let args = decode::<WorkspaceArgs>(args)?;
+            json!(read::workspace(&args.repo, args.limit, args.all)?)
+        }
+        "branches" => json!(read::branches(&decode::<RepoArgs>(args)?.repo)?),
+        "tags" => json!(read::tags(&decode::<RepoArgs>(args)?.repo)?),
+        "remotes" => json!(read::remotes(&decode::<RepoArgs>(args)?.repo)?),
+        "stashes" => json!(read::stashes(&decode::<RepoArgs>(args)?.repo)?),
+        "reflog" => {
+            let args = decode::<LimitArgs>(args)?;
+            json!(read::reflog(&args.repo, args.limit)?)
+        }
+        "diff" => {
+            let args = decode::<DiffArgs>(args)?;
+            json!(read::diff(
+                &args.repo,
+                args.rev.as_deref(),
+                args.path.as_deref(),
+                args.staged
+            )?)
+        }
+        "commitFiles" => {
+            let args = decode::<RevArgs>(args)?;
+            json!(read::commit_files(&args.repo, &args.rev)?)
+        }
+        "listFiles" => {
+            let args = decode::<FilesArgs>(args)?;
+            json!(read::list_files(&args.repo, &args.query, args.limit)?)
+        }
+        "stage" => {
+            let args = decode::<PathsArgs>(args)?;
+            write::stage(&args.repo, &args.paths)?;
+            json!(null)
+        }
+        "unstage" => {
+            let args = decode::<PathsArgs>(args)?;
+            write::unstage(&args.repo, &args.paths)?;
+            json!(null)
+        }
+        "stageAll" => {
+            write::stage_all(&decode::<RepoArgs>(args)?.repo)?;
+            json!(null)
+        }
+        "unstageAll" => {
+            write::unstage_all(&decode::<RepoArgs>(args)?.repo)?;
+            json!(null)
+        }
+        "stageHunk" => {
+            let args = decode::<HunkArgs>(args)?;
+            write::stage_hunk(&args.repo, &args.path, args.hunk_index, args.staged)?;
+            json!(null)
+        }
+        "discard" => {
+            let args = decode::<PathsArgs>(args)?;
+            write::discard(&args.repo, &args.paths)?;
+            json!(null)
+        }
+        "commit" => {
+            let args = decode::<CommitArgs>(args)?;
+            json!(write::commit(&args.repo, &args.message, args.amend)?)
+        }
+        "switchBranch" => {
+            let args = decode::<BranchArgs>(args)?;
+            write::switch_branch(&args.repo, &args.name)?;
+            json!(null)
+        }
+        "createBranch" => {
+            let args = decode::<CreateBranchArgs>(args)?;
+            write::create_branch(&args.repo, &args.name, args.from.as_deref(), args.checkout)?;
+            json!(null)
+        }
+        "deleteBranch" => {
+            let args = decode::<DeleteBranchArgs>(args)?;
+            write::delete_branch(&args.repo, &args.name, args.force)?;
+            json!(null)
+        }
+        "detach" => {
+            let args = decode::<RevArgs>(args)?;
+            write::detach(&args.repo, &args.rev)?;
+            json!(null)
+        }
+        "fetch" => {
+            let args = decode::<FetchArgs>(args)?;
+            json!(write::fetch(&args.repo, args.remote.as_deref())?)
+        }
+        "pull" => json!(write::pull(&decode::<RepoArgs>(args)?.repo)?),
+        "push" => {
+            let args = decode::<PushArgs>(args)?;
+            json!(write::push(&args.repo, args.set_upstream)?)
+        }
+        "stashPush" => {
+            let args = decode::<StashArgs>(args)?;
+            json!(write::stash_push(
+                &args.repo,
+                args.message.as_deref(),
+                args.include_untracked
+            )?)
+        }
+        "stashPop" => {
+            let args = decode::<StashIndexArgs>(args)?;
+            json!(write::stash_pop(&args.repo, args.index)?)
+        }
+        "stashApply" => {
+            let args = decode::<StashIndexArgs>(args)?;
+            json!(write::stash_apply(&args.repo, args.index)?)
+        }
+        "stashDrop" => {
+            let args = decode::<StashIndexArgs>(args)?;
+            json!(write::stash_drop(&args.repo, args.index)?)
+        }
+        "createTag" => {
+            let args = decode::<TagArgs>(args)?;
+            write::create_tag(
+                &args.repo,
+                &args.name,
+                args.message.as_deref(),
+                args.rev.as_deref(),
+            )?;
+            json!(null)
+        }
+        "deleteTag" => {
+            let args = decode::<BranchArgs>(args)?;
+            write::delete_tag(&args.repo, &args.name)?;
+            json!(null)
+        }
+        "clone" => {
+            let args = decode::<CloneArgs>(args)?;
+            json!(write::clone_repo(&args.url, &args.dest)?)
+        }
+        "init" => json!(write::init_repo(&decode::<PathArgs>(args)?.path)?),
+        "revert" => {
+            let args = decode::<RevArgs>(args)?;
+            json!(write::revert_commit(&args.repo, &args.rev)?)
+        }
+        "cherryPick" => {
+            let args = decode::<RevArgs>(args)?;
+            json!(write::cherry_pick(&args.repo, &args.rev)?)
+        }
+        "undoLastCommit" => json!(write::undo_last_commit(&decode::<RepoArgs>(args)?.repo)?),
+        "conflictTake" => {
+            let args = decode::<ConflictArgs>(args)?;
+            write::conflict_take(&args.repo, &args.path, &args.side)?;
+            json!(null)
+        }
+        "providers" => {
+            let _: Empty = decode(args)?;
+            json!(assist::providers())
+        }
+        "assistSettings" => {
+            let _: Empty = decode(args)?;
+            json!(assist::read_settings())
+        }
+        "saveAssistSettings" => json!(assist::write_settings(&decode::<AssistSettings>(args)?)?),
+        "assist" => {
+            let args = decode::<AssistArgs>(args)?;
+            json!(assist::assist(
+                &args.repo,
+                &args.kind,
+                args.staged_only,
+                args.provider.as_deref()
+            )?)
+        }
+        other => return Err(Error::msg(format!("unknown command: {other}"))),
+    };
+    Ok(value)
+}
+
+fn decode<T: for<'de> Deserialize<'de>>(args: Value) -> Result<T> {
+    if args.is_null() {
+        return Ok(serde_json::from_value(Value::Object(Default::default()))?);
+    }
+    Ok(serde_json::from_value(args)?)
+}

@@ -1,0 +1,803 @@
+use std::thread;
+
+use crate::diffparse::{self, RawDiff};
+use crate::error::{Error, Result};
+use crate::gitcmd::Git;
+use crate::graph::{self, GraphInput};
+use crate::model::*;
+
+pub fn discover(path: &str) -> Result<String> {
+    Ok(Git::open(path)?.path_string())
+}
+
+pub fn summary(repo: &str) -> Result<Summary> {
+    let git = Git::open(repo)?;
+    let mut summary = git.summary_light()?;
+    let status = git.status()?;
+    summary.dirty = status.is_dirty();
+    summary.conflicted = status.has_conflicts();
+    Ok(summary)
+}
+
+pub fn status(repo: &str) -> Result<Status> {
+    Git::open(repo)?.status()
+}
+
+pub fn log_commits(repo: &str, limit: u64, all_refs: bool, grep: &str) -> Result<Vec<CommitRow>> {
+    Git::open(repo)?.log_commits(limit, all_refs, grep)
+}
+
+pub fn branches(repo: &str) -> Result<Vec<Branch>> {
+    Git::open(repo)?.branches()
+}
+
+pub fn tags(repo: &str) -> Result<Vec<TagInfo>> {
+    Git::open(repo)?.tags()
+}
+
+pub fn remotes(repo: &str) -> Result<Vec<Remote>> {
+    Git::open(repo)?.remotes()
+}
+
+pub fn stashes(repo: &str) -> Result<Vec<Stash>> {
+    Git::open(repo)?.stashes()
+}
+
+pub fn reflog(repo: &str, limit: u64) -> Result<Vec<ReflogEntry>> {
+    Git::open(repo)?.reflog(limit)
+}
+
+pub fn diff(repo: &str, rev: Option<&str>, path: Option<&str>, staged: bool) -> Result<Diff> {
+    Ok(raw_diff(repo, rev, path, staged)?.view())
+}
+
+pub(crate) fn raw_diff(
+    repo: &str,
+    rev: Option<&str>,
+    path: Option<&str>,
+    staged: bool,
+) -> Result<RawDiff> {
+    let git = Git::open(repo)?;
+    let out = git.diff_out(rev, path, staged)?;
+    Ok(diffparse::parse_diff(&out.stdout, out.truncated))
+}
+
+pub fn commit_files(repo: &str, rev: &str) -> Result<Vec<CommitFile>> {
+    Git::open(repo)?.commit_files(rev)
+}
+
+pub fn list_files(repo: &str, query: &str, limit: u64) -> Result<FileList> {
+    Git::open(repo)?.list_files(query, limit)
+}
+
+pub fn workspace(repo: &str, limit: u64, all_refs: bool) -> Result<Snapshot> {
+    let git = Git::open(repo)?;
+    let limit = clamp_limit(limit, 300, 5000);
+    let status = git.status()?;
+    let mut summary = git.summary_light()?;
+    summary.dirty = status.is_dirty();
+    summary.conflicted = status.has_conflicts();
+    thread::scope(|scope| {
+        let commits = scope.spawn(|| git.log_commits(limit, all_refs, ""));
+        let branches = scope.spawn(|| git.branches());
+        let tags = scope.spawn(|| git.tags());
+        let remotes = scope.spawn(|| git.remotes());
+        let stashes = scope.spawn(|| git.stashes());
+        Ok(Snapshot {
+            summary,
+            status,
+            commits: join(commits.join())?,
+            branches: join(branches.join())?,
+            tags: join(tags.join())?,
+            remotes: join(remotes.join())?,
+            stashes: join(stashes.join())?,
+        })
+    })
+}
+
+fn join<T>(value: thread::Result<Result<T>>) -> Result<T> {
+    match value {
+        Ok(inner) => inner,
+        Err(_) => Err(Error::msg("a git task panicked")),
+    }
+}
+
+impl Git {
+    fn summary_light(&self) -> Result<Summary> {
+        let branch_out =
+            self.run_allow(&["symbolic-ref", "--short", "HEAD"], &[0, 1, 128], 8_000)?;
+        let branch = if branch_out.code == 0 {
+            let name = branch_out.stdout.trim();
+            if name.is_empty() {
+                None
+            } else {
+                Some(name.to_string())
+            }
+        } else {
+            None
+        };
+        let head = if self.has_head()? {
+            Some(self.run(&["rev-parse", "HEAD"])?.stdout.trim().to_string())
+        } else {
+            None
+        };
+        let detached = branch.is_none() && head.is_some();
+        let upstream_out = self.run_allow(
+            &["rev-parse", "--abbrev-ref", "@{upstream}"],
+            &[0, 128],
+            8_000,
+        )?;
+        let upstream = if upstream_out.code == 0 {
+            let name = upstream_out.stdout.trim();
+            if name.is_empty() {
+                None
+            } else {
+                Some(name.to_string())
+            }
+        } else {
+            None
+        };
+        let (ahead, behind) = if head.is_some() && upstream.is_some() {
+            let counts = self.run_allow(
+                &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+                &[0, 128],
+                16_000,
+            )?;
+            if counts.code == 0 {
+                let mut parts = counts.stdout.split_whitespace();
+                (
+                    parts.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                    parts.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                )
+            } else {
+                (0, 0)
+            }
+        } else {
+            (0, 0)
+        };
+        let path = self.path_string();
+        let name = self
+            .path()
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| path.clone());
+        Ok(Summary {
+            path,
+            name,
+            branch,
+            detached,
+            head_short: head.as_ref().map(|hash| short_hash(hash)),
+            head,
+            upstream,
+            ahead,
+            behind,
+            dirty: false,
+            conflicted: false,
+        })
+    }
+
+    fn status(&self) -> Result<Status> {
+        let out = self.run(&["status", "--porcelain=v1", "-z"])?;
+        Ok(parse_porcelain(&out.stdout))
+    }
+
+    fn log_commits(&self, limit: u64, all_refs: bool, grep: &str) -> Result<Vec<CommitRow>> {
+        let limit = clamp_limit(limit, 300, 5000);
+        let remotes = self.remotes().unwrap_or_default();
+        let remote_names: Vec<String> = remotes.into_iter().map(|remote| remote.name).collect();
+        let mut args = vec![
+            "log".to_string(),
+            "--date-order".into(),
+            "--no-color".into(),
+            "-z".into(),
+            "-n".into(),
+            limit.to_string(),
+            "--pretty=format:%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%D".into(),
+        ];
+        if all_refs {
+            args.insert(1, "--branches".into());
+            args.insert(2, "--tags".into());
+            args.insert(3, "--remotes".into());
+        }
+        if !grep.is_empty() {
+            args.push("--fixed-strings".into());
+            args.push("--regexp-ignore-case".into());
+            args.push(format!("--grep={grep}"));
+        }
+        let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        let out = match self.run_allow(&arg_refs, &[0, 128], 4_000_000) {
+            Ok(out) => out,
+            Err(err) if err.message.contains("does not have any commits") => return Ok(Vec::new()),
+            Err(err) => return Err(err),
+        };
+        if out.code != 0 {
+            if out.stderr.contains("does not have any commits") {
+                return Ok(Vec::new());
+            }
+            if out.stderr.trim().is_empty() && out.stdout.trim().is_empty() {
+                return Ok(Vec::new());
+            }
+            return Err(Error::msg(if out.stderr.trim().is_empty() {
+                "could not read history"
+            } else {
+                out.stderr.trim()
+            }));
+        }
+        let mut drafts = parse_log(&out.stdout, &remote_names);
+        let graphs = graph::layout(
+            &drafts
+                .iter()
+                .map(|draft| GraphInput {
+                    hash: draft.hash.clone(),
+                    parents: draft.parents.clone(),
+                })
+                .collect::<Vec<_>>(),
+        );
+        for (draft, graph) in drafts.iter_mut().zip(graphs) {
+            draft.graph = graph;
+        }
+        Ok(drafts)
+    }
+
+    fn branches(&self) -> Result<Vec<Branch>> {
+        let out = self.run(&[
+            "for-each-ref",
+            "--format=%(refname:short)%x1f%(objectname)%x1f%(upstream:short)%x1f%(HEAD)%x1f%(committerdate:iso-strict)",
+            "refs/heads",
+        ])?;
+        let mut branches = Vec::new();
+        for line in out.stdout.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let fields: Vec<&str> = line.split('\u{1f}').collect();
+            if fields.len() < 5 {
+                continue;
+            }
+            let hash = fields[1].to_string();
+            branches.push(Branch {
+                name: fields[0].to_string(),
+                short: short_hash(&hash),
+                hash,
+                upstream: non_empty(fields[2]),
+                current: fields[3].contains('*'),
+                at: fields[4].to_string(),
+            });
+        }
+        branches.sort_by(|a, b| b.current.cmp(&a.current).then_with(|| a.name.cmp(&b.name)));
+        Ok(branches)
+    }
+
+    fn tags(&self) -> Result<Vec<TagInfo>> {
+        let out = self.run(&[
+            "for-each-ref",
+            "--sort=-creatordate",
+            "--format=%(refname:short)%x1f%(objectname)%x1f%(creatordate:iso-strict)",
+            "refs/tags",
+        ])?;
+        let mut tags = Vec::new();
+        for line in out.stdout.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let fields: Vec<&str> = line.split('\u{1f}').collect();
+            if fields.len() < 3 {
+                continue;
+            }
+            let hash = fields[1].to_string();
+            tags.push(TagInfo {
+                name: fields[0].to_string(),
+                short: short_hash(&hash),
+                hash,
+                at: fields[2].to_string(),
+            });
+        }
+        Ok(tags)
+    }
+
+    fn remotes(&self) -> Result<Vec<Remote>> {
+        let out = self.run(&["remote", "-v"])?;
+        let mut remotes: Vec<Remote> = Vec::new();
+        for line in out.stdout.lines() {
+            let mut parts = line.split_whitespace();
+            let Some(name) = parts.next() else { continue };
+            let Some(url) = parts.next() else { continue };
+            let kind = parts.next().unwrap_or("");
+            if let Some(existing) = remotes.iter_mut().find(|remote| remote.name == name) {
+                if kind.contains("push") {
+                    existing.push_url = url.to_string();
+                }
+            } else {
+                remotes.push(Remote {
+                    name: name.to_string(),
+                    fetch_url: url.to_string(),
+                    push_url: url.to_string(),
+                });
+            }
+        }
+        Ok(remotes)
+    }
+
+    fn stashes(&self) -> Result<Vec<Stash>> {
+        let out = self.run_allow(
+            &["stash", "list", "--pretty=format:%gd%x1f%gs%x1f%H"],
+            &[0, 1],
+            1_000_000,
+        )?;
+        if out.code != 0 {
+            return Ok(Vec::new());
+        }
+        let mut stashes = Vec::new();
+        for (index, line) in out.stdout.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let fields: Vec<&str> = line.split('\u{1f}').collect();
+            if fields.len() < 3 {
+                continue;
+            }
+            stashes.push(Stash {
+                index: index as u32,
+                name: fields[0].to_string(),
+                message: fields[1].to_string(),
+                hash: fields[2].to_string(),
+            });
+        }
+        Ok(stashes)
+    }
+
+    fn reflog(&self, limit: u64) -> Result<Vec<ReflogEntry>> {
+        let limit = clamp_limit(limit, 80, 500);
+        let n = limit.to_string();
+        let out = self.run_allow(
+            &[
+                "reflog",
+                "-n",
+                &n,
+                "--date=iso-strict",
+                "--pretty=format:%gd%x1f%gs%x1f%H%x1f%cI",
+            ],
+            &[0, 128],
+            1_000_000,
+        )?;
+        if out.code != 0 {
+            return Ok(Vec::new());
+        }
+        let mut entries = Vec::new();
+        for line in out.stdout.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let fields: Vec<&str> = line.split('\u{1f}').collect();
+            if fields.len() < 4 {
+                continue;
+            }
+            entries.push(ReflogEntry {
+                selector: fields[0].to_string(),
+                message: fields[1].to_string(),
+                hash: fields[2].to_string(),
+                at: fields[3].to_string(),
+            });
+        }
+        Ok(entries)
+    }
+
+    fn diff_out(
+        &self,
+        rev: Option<&str>,
+        path: Option<&str>,
+        staged: bool,
+    ) -> Result<crate::gitcmd::GitOut> {
+        if let Some(path) = path {
+            crate::gitcmd::check_rel_path(path)?;
+        }
+        if let Some(rev) = rev.filter(|rev| !rev.is_empty()) {
+            let hash = self.verify_commit(rev)?;
+            let mut args = vec![
+                "show",
+                "--no-ext-diff",
+                "--no-color",
+                "--format=",
+                "-U3",
+                &hash,
+            ];
+            if let Some(path) = path {
+                args.extend(["--", path]);
+            }
+            return self.run_allow(&args, &[0], 500_000);
+        }
+        if let Some(path) = path {
+            if self.is_untracked(path)? {
+                return self.run_allow(
+                    &[
+                        "diff",
+                        "--no-index",
+                        "--no-color",
+                        "-U3",
+                        "--",
+                        "/dev/null",
+                        path,
+                    ],
+                    &[0, 1],
+                    500_000,
+                );
+            }
+            if staged {
+                return self.run_allow(
+                    &[
+                        "diff",
+                        "--cached",
+                        "--no-ext-diff",
+                        "--no-color",
+                        "-U3",
+                        "--",
+                        path,
+                    ],
+                    &[0],
+                    500_000,
+                );
+            }
+            return self.run_allow(
+                &["diff", "--no-ext-diff", "--no-color", "-U3", "--", path],
+                &[0],
+                500_000,
+            );
+        }
+        if staged {
+            self.run_allow(
+                &["diff", "--cached", "--no-ext-diff", "--no-color", "-U3"],
+                &[0],
+                500_000,
+            )
+        } else {
+            self.run_allow(
+                &["diff", "--no-ext-diff", "--no-color", "-U3"],
+                &[0],
+                500_000,
+            )
+        }
+    }
+
+    fn is_untracked(&self, path: &str) -> Result<bool> {
+        let out = self.run_allow(
+            &["ls-files", "--error-unmatch", "--", path],
+            &[0, 1],
+            64_000,
+        )?;
+        Ok(out.code != 0)
+    }
+
+    fn commit_files(&self, rev: &str) -> Result<Vec<CommitFile>> {
+        let hash = self.verify_commit(rev)?;
+        let out = self.run(&[
+            "diff-tree",
+            "--no-commit-id",
+            "--root",
+            "-r",
+            "-z",
+            "--name-status",
+            &hash,
+        ])?;
+        Ok(parse_name_status(&out.stdout))
+    }
+
+    fn list_files(&self, query: &str, limit: u64) -> Result<FileList> {
+        let limit = clamp_limit(limit, 200, 2000) as usize;
+        let out = self.run_allow(&["ls-files", "-z"], &[0], 8_000_000)?;
+        let needle = query.trim().to_lowercase();
+        let mut total = 0;
+        let mut shown = Vec::new();
+        for path in out.stdout.split('\0') {
+            if path.is_empty() {
+                continue;
+            }
+            if !needle.is_empty() && !path.to_lowercase().contains(&needle) {
+                continue;
+            }
+            total += 1;
+            if shown.len() < limit {
+                shown.push(path.to_string());
+            }
+        }
+        let cap = if needle.is_empty() {
+            limit.min(200)
+        } else {
+            limit
+        };
+        if needle.is_empty() && shown.len() > cap {
+            shown.truncate(cap);
+        }
+        Ok(FileList {
+            truncated: out.truncated || shown.len() < total,
+            total,
+            shown,
+        })
+    }
+}
+
+pub(crate) fn parse_porcelain(data: &str) -> Status {
+    let parts: Vec<&str> = data.split('\0').filter(|part| !part.is_empty()).collect();
+    let mut files = Vec::new();
+    let mut index = 0;
+    while index < parts.len() {
+        let record = parts[index];
+        index += 1;
+        let bytes = record.as_bytes();
+        if bytes.len() < 4 {
+            continue;
+        }
+        let x = bytes[0] as char;
+        let y = bytes[1] as char;
+        if x == '!' || y == '!' {
+            continue;
+        }
+        let path = record[3..].to_string();
+        let mut old_path = None;
+        if x == 'R' || x == 'C' || y == 'R' || y == 'C' {
+            if index < parts.len() {
+                old_path = Some(parts[index].to_string());
+                index += 1;
+            }
+        }
+        let untracked = x == '?' && y == '?';
+        let conflicted = matches!((x, y), ('U', _) | (_, 'U') | ('A', 'A') | ('D', 'D'));
+        let staged = !untracked && !conflicted && x != ' ' && x != '?';
+        let unstaged = !untracked && !conflicted && y != ' ' && y != '?';
+        let status = if untracked {
+            "?".to_string()
+        } else if conflicted {
+            "U".to_string()
+        } else if x == 'R' || y == 'R' {
+            "R".to_string()
+        } else if x == 'A' || y == 'A' {
+            "A".to_string()
+        } else if x == 'D' || y == 'D' {
+            "D".to_string()
+        } else {
+            "M".to_string()
+        };
+        files.push(FileChange {
+            path,
+            old_path,
+            status,
+            staged,
+            unstaged: unstaged || untracked,
+            untracked,
+            conflicted,
+        });
+    }
+    files.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.path.cmp(&b.path)));
+    Status { files }
+}
+
+fn rank(file: &FileChange) -> u8 {
+    if file.conflicted {
+        0
+    } else if file.staged && file.unstaged {
+        1
+    } else if file.staged {
+        2
+    } else if file.untracked {
+        4
+    } else {
+        3
+    }
+}
+
+fn parse_log(text: &str, remotes: &[String]) -> Vec<CommitRow> {
+    text.split('\0')
+        .filter(|record| !record.trim().is_empty())
+        .filter_map(|record| {
+            let fields: Vec<&str> = record.trim().split('\u{1f}').collect();
+            if fields.len() < 7 {
+                return None;
+            }
+            let hash = fields[0].trim();
+            if hash.len() < 7 {
+                return None;
+            }
+            let parents = if fields[1].trim().is_empty() {
+                Vec::new()
+            } else {
+                fields[1]
+                    .split_whitespace()
+                    .map(|parent| parent.to_string())
+                    .collect()
+            };
+            Some(CommitRow {
+                short: short_hash(hash),
+                hash: hash.to_string(),
+                parents,
+                author: fields[2].to_string(),
+                email: fields[3].to_string(),
+                at: fields[4].to_string(),
+                subject: fields[5].to_string(),
+                refs: chips(fields[6], remotes),
+                graph: GraphRow {
+                    lane: 0,
+                    color: 0,
+                    columns: 1,
+                    top: vec![None],
+                    bottom: vec![None],
+                    forks: Vec::new(),
+                },
+            })
+        })
+        .collect()
+}
+
+fn chips(raw: &str, remotes: &[String]) -> Vec<RefChip> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    raw.split(", ")
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            if let Some(name) = part.strip_prefix("HEAD -> ") {
+                RefChip {
+                    name: name.to_string(),
+                    kind: "head".into(),
+                }
+            } else if part == "HEAD" {
+                RefChip {
+                    name: "HEAD".into(),
+                    kind: "head".into(),
+                }
+            } else if let Some(name) = part.strip_prefix("tag: ") {
+                RefChip {
+                    name: name.to_string(),
+                    kind: "tag".into(),
+                }
+            } else if remotes
+                .iter()
+                .any(|remote| part.starts_with(&format!("{remote}/")))
+            {
+                RefChip {
+                    name: part.to_string(),
+                    kind: "remote".into(),
+                }
+            } else {
+                RefChip {
+                    name: part.to_string(),
+                    kind: "branch".into(),
+                }
+            }
+        })
+        .collect()
+}
+
+fn parse_name_status(data: &str) -> Vec<CommitFile> {
+    let parts: Vec<&str> = data.split('\0').filter(|part| !part.is_empty()).collect();
+    let mut files = Vec::new();
+    let mut index = 0;
+    while index < parts.len() {
+        let status = parts[index];
+        index += 1;
+        if status.starts_with('R') || status.starts_with('C') {
+            let old_path = parts.get(index).unwrap_or(&"").to_string();
+            index += 1;
+            let path = parts.get(index).unwrap_or(&"").to_string();
+            index += 1;
+            files.push(CommitFile {
+                path,
+                old_path: Some(old_path),
+                status: status.chars().next().unwrap_or('R').to_string(),
+            });
+        } else if index <= parts.len() {
+            let path = parts.get(index).unwrap_or(&"").to_string();
+            index += 1;
+            if path.is_empty() {
+                continue;
+            }
+            files.push(CommitFile {
+                path,
+                old_path: None,
+                status: status.to_string(),
+            });
+        }
+    }
+    files
+}
+
+fn non_empty(value: &str) -> Option<String> {
+    let value = value.trim();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_string())
+    }
+}
+
+pub(crate) fn short_hash(hash: &str) -> String {
+    hash.chars().take(7).collect()
+}
+
+pub(crate) fn clamp_limit(value: u64, default: u64, max: u64) -> u64 {
+    if value == 0 { default } else { value.min(max) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testutil::TestRepo;
+
+    #[test]
+    fn parses_status_sample() {
+        let raw = "MM a.txt\0R  sub/b2.txt\0sub/b.txt\0?? sub/nested/\0";
+        let status = parse_porcelain(raw);
+        assert_eq!(status.files.len(), 3);
+        let modified = status
+            .files
+            .iter()
+            .find(|file| file.path == "a.txt")
+            .unwrap();
+        assert!(modified.staged && modified.unstaged);
+        let renamed = status
+            .files
+            .iter()
+            .find(|file| file.path == "sub/b2.txt")
+            .unwrap();
+        assert_eq!(renamed.old_path.as_deref(), Some("sub/b.txt"));
+        assert_eq!(renamed.status, "R");
+        let untracked = status
+            .files
+            .iter()
+            .find(|file| file.path == "sub/nested/")
+            .unwrap();
+        assert!(untracked.untracked);
+    }
+
+    #[test]
+    fn reads_a_repository() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        std::fs::write(repo.path.join("a.txt"), "one\ntwo\n").unwrap();
+        let root = repo.root();
+        let status = status(&root).unwrap();
+        assert!(
+            status
+                .files
+                .iter()
+                .any(|file| file.path == "a.txt" && file.unstaged)
+        );
+        let summary = summary(&root).unwrap();
+        assert_eq!(summary.branch.as_deref(), Some("main"));
+        assert!(summary.dirty);
+        let commits = log_commits(&root, 10, true, "").unwrap();
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].subject, "first");
+        assert_eq!(commits[0].graph.lane, 0);
+        assert!(commits[0].refs.iter().any(|chip| chip.kind == "head"));
+        let diff = diff(&root, None, Some("a.txt"), false).unwrap();
+        assert_eq!(diff.files[0].path, "a.txt");
+        assert!(diff.files[0].additions >= 1);
+        let files = list_files(&root, "a.t", 50).unwrap();
+        assert_eq!(files.shown, vec!["a.txt".to_string()]);
+    }
+
+    #[test]
+    fn graph_shows_a_merge() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "base\n").unwrap();
+        repo.commit_all("base");
+        repo.git(&["switch", "-c", "feature"]);
+        std::fs::write(repo.path.join("b.txt"), "side\n").unwrap();
+        repo.commit_all("feature work");
+        repo.git(&["switch", "main"]);
+        repo.git(&["merge", "--no-ff", "feature", "-m", "merge feature"]);
+        let commits = log_commits(&repo.root(), 20, true, "").unwrap();
+        let merge = commits
+            .iter()
+            .find(|commit| commit.subject == "merge feature")
+            .unwrap();
+        assert_eq!(merge.parents.len(), 2);
+        assert_eq!(merge.graph.forks.len(), 1);
+        let feature = commits
+            .iter()
+            .find(|commit| commit.subject == "feature work")
+            .unwrap();
+        assert_ne!(feature.graph.lane, merge.graph.lane);
+    }
+}

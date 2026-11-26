@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.1.0** is the application shell: Tauri 2, a SolidJS frontend, and the workspace that later crates plug into. Git workflows land in the following releases.
+**Version 0.2.0** adds the Rust git engine (`trellis-core`). The desktop interface is still the shell from 0.1.0; the daily-driver UI is the next release.
 
 ## Stack
 
@@ -23,6 +23,12 @@ Requirements: Node.js 22+, Rust stable, and a system `git`. Desktop dev on Linux
 ```bash
 npm install
 npm run tauri dev
+```
+
+Test the git engine:
+
+```bash
+cargo test -p trellis-core
 ```
 
 The frontend alone:

@@ -1,0 +1,514 @@
+use std::path::Path;
+
+use crate::error::{Error, Result};
+use crate::gitcmd::{Git, check_fs_path, check_ref_name, check_rel_path, combined, exec_global};
+use crate::read;
+
+pub fn stage(repo: &str, paths: &[String]) -> Result<()> {
+    let git = Git::open(repo)?;
+    let paths = require_paths(paths)?;
+    let mut args = vec!["add", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    git.run(&args)?;
+    Ok(())
+}
+
+pub fn unstage(repo: &str, paths: &[String]) -> Result<()> {
+    let git = Git::open(repo)?;
+    let paths = require_paths(paths)?;
+    if git.has_head()? {
+        let mut args = vec!["restore", "--staged", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        git.run(&args)?;
+    } else {
+        let mut args = vec!["rm", "--cached", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        git.run(&args)?;
+    }
+    Ok(())
+}
+
+pub fn stage_all(repo: &str) -> Result<()> {
+    Git::open(repo)?.run(&["add", "-A"])?;
+    Ok(())
+}
+
+pub fn unstage_all(repo: &str) -> Result<()> {
+    let git = Git::open(repo)?;
+    if git.has_head()? {
+        git.run(&["restore", "--staged", ":/"])?;
+    }
+    Ok(())
+}
+
+pub fn stage_hunk(repo: &str, path: &str, hunk_index: usize, staged: bool) -> Result<()> {
+    check_rel_path(path)?;
+    let raw = read::raw_diff(repo, None, Some(path), staged)?;
+    if raw.truncated {
+        return Err(Error::msg(
+            "diff is too large to stage by hunk; stage the whole file instead",
+        ));
+    }
+    let Some(patch) = raw.patch_for(path, hunk_index) else {
+        return Err(Error::msg(
+            "that hunk is no longer in the diff; refresh and try again",
+        ));
+    };
+    let git = Git::open(repo)?;
+    let mut args = vec!["apply", "--cached", "--whitespace=nowarn"];
+    if staged {
+        args.push("--reverse");
+    }
+    args.push("-");
+    match git.run_input(&args, patch.as_bytes()) {
+        Ok(_) => Ok(()),
+        Err(err)
+            if !staged
+                && raw.files.iter().any(|file| file.path == path)
+                && looks_untracked(&git, path)? =>
+        {
+            if hunk_index == 0
+                && raw
+                    .files
+                    .iter()
+                    .find(|file| file.path == path)
+                    .is_some_and(|file| file.hunks.len() <= 1)
+            {
+                git.run(&["add", "--", path])?;
+                Ok(())
+            } else {
+                Err(err)
+            }
+        }
+        Err(err) => Err(err),
+    }
+}
+
+fn looks_untracked(git: &Git, path: &str) -> Result<bool> {
+    let out = git.run_allow(
+        &["ls-files", "--error-unmatch", "--", path],
+        &[0, 1],
+        64_000,
+    )?;
+    Ok(out.code != 0)
+}
+
+pub fn discard(repo: &str, paths: &[String]) -> Result<()> {
+    let git = Git::open(repo)?;
+    let paths = require_paths(paths)?;
+    let status = git.status_snapshot()?;
+    let mut tracked = Vec::new();
+    let mut added = Vec::new();
+    let mut untracked = Vec::new();
+    for path in &paths {
+        let file = status.iter().find(|file| file.0 == *path);
+        match file {
+            Some((_, true, _)) => untracked.push(path.as_str()),
+            Some((_, false, true)) => added.push(path.as_str()),
+            _ => tracked.push(path.as_str()),
+        }
+    }
+    if !tracked.is_empty() {
+        let mut args = vec!["restore", "--source=HEAD", "--staged", "--worktree", "--"];
+        args.extend(tracked);
+        git.run(&args)?;
+    }
+    if !added.is_empty() {
+        let mut args = vec!["rm", "-f", "--"];
+        args.extend(added);
+        git.run(&args)?;
+    }
+    for path in untracked {
+        if path.ends_with('/') {
+            git.run(&["clean", "-fd", "--", path])?;
+        } else {
+            git.run(&["clean", "-f", "--", path])?;
+        }
+    }
+    Ok(())
+}
+
+pub fn commit(repo: &str, message: &str, amend: bool) -> Result<String> {
+    let message = message.trim();
+    if message.is_empty() {
+        return Err(Error::msg("write a commit message first"));
+    }
+    if message.len() > 100_000 {
+        return Err(Error::msg("commit message is too long"));
+    }
+    let git = Git::open(repo)?;
+    let mut args = vec!["commit"];
+    if amend {
+        args.push("--amend");
+    }
+    args.extend(["-F", "-"]);
+    let out = git.run_input(&args, message.as_bytes())?;
+    Ok(combined(&out))
+}
+
+pub fn switch_branch(repo: &str, name: &str) -> Result<()> {
+    check_ref_name(name)?;
+    Git::open(repo)?.run(&["switch", name])?;
+    Ok(())
+}
+
+pub fn create_branch(repo: &str, name: &str, from: Option<&str>, checkout: bool) -> Result<()> {
+    check_ref_name(name)?;
+    let git = Git::open(repo)?;
+    let start = match from.filter(|value| !value.trim().is_empty()) {
+        Some(rev) => Some(git.verify_rev(rev)?),
+        None => None,
+    };
+    if checkout {
+        match &start {
+            Some(hash) => git.run(&["switch", "-c", name, hash])?,
+            None => git.run(&["switch", "-c", name])?,
+        };
+    } else {
+        match &start {
+            Some(hash) => git.run(&["branch", name, hash])?,
+            None => git.run(&["branch", name])?,
+        };
+    }
+    Ok(())
+}
+
+pub fn delete_branch(repo: &str, name: &str, force: bool) -> Result<()> {
+    check_ref_name(name)?;
+    let git = Git::open(repo)?;
+    let summary = read::summary(repo)?;
+    if summary.branch.as_deref() == Some(name) {
+        return Err(Error::msg(
+            "switch to another branch before deleting this one",
+        ));
+    }
+    let flag = if force { "-D" } else { "-d" };
+    git.run(&["branch", flag, "--", name])?;
+    Ok(())
+}
+
+pub fn detach(repo: &str, rev: &str) -> Result<()> {
+    let git = Git::open(repo)?;
+    let hash = git.verify_commit(rev)?;
+    git.run(&["switch", "--detach", &hash])?;
+    Ok(())
+}
+
+pub fn fetch(repo: &str, remote: Option<&str>) -> Result<String> {
+    let git = Git::open(repo)?;
+    let out = if let Some(remote) = remote.filter(|name| !name.is_empty()) {
+        check_ref_name(remote)?;
+        git.run_net(&["fetch", "--prune", remote])?
+    } else {
+        git.run_net(&["fetch", "--prune"])?
+    };
+    Ok(combined(&out))
+}
+
+pub fn pull(repo: &str) -> Result<String> {
+    let out = Git::open(repo)?.run_net(&["pull"])?;
+    Ok(combined(&out))
+}
+
+pub fn push(repo: &str, set_upstream: bool) -> Result<String> {
+    let git = Git::open(repo)?;
+    let out = if set_upstream {
+        let remotes = git.remotes_list()?;
+        let remote = if remotes.iter().any(|name| name == "origin") {
+            "origin".to_string()
+        } else if remotes.len() == 1 {
+            remotes[0].clone()
+        } else if remotes.is_empty() {
+            return Err(Error::msg("there is no remote to push to"));
+        } else {
+            return Err(Error::msg(
+                "choose a remote named origin, or push the branch that already has an upstream",
+            ));
+        };
+        git.run_net(&["push", "-u", &remote, "HEAD"])?
+    } else {
+        git.run_net(&["push"])?
+    };
+    Ok(combined(&out))
+}
+
+pub fn stash_push(repo: &str, message: Option<&str>, include_untracked: bool) -> Result<String> {
+    let git = Git::open(repo)?;
+    let mut args = vec!["stash".to_string(), "push".into()];
+    if include_untracked {
+        args.push("-u".into());
+    }
+    if let Some(message) = message.map(str::trim).filter(|message| !message.is_empty()) {
+        args.push("-m".into());
+        args.push(message.to_string());
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let out = git.run(&refs)?;
+    Ok(combined(&out))
+}
+
+pub fn stash_pop(repo: &str, index: u32) -> Result<String> {
+    stash_action(repo, "pop", index)
+}
+
+pub fn stash_apply(repo: &str, index: u32) -> Result<String> {
+    stash_action(repo, "apply", index)
+}
+
+pub fn stash_drop(repo: &str, index: u32) -> Result<String> {
+    stash_action(repo, "drop", index)
+}
+
+fn stash_action(repo: &str, action: &str, index: u32) -> Result<String> {
+    if index > 200 {
+        return Err(Error::msg("stash index is out of range"));
+    }
+    let spec = format!("stash@{{{index}}}");
+    let out = Git::open(repo)?.run(&["stash", action, &spec])?;
+    Ok(combined(&out))
+}
+
+pub fn create_tag(repo: &str, name: &str, message: Option<&str>, rev: Option<&str>) -> Result<()> {
+    check_ref_name(name)?;
+    let git = Git::open(repo)?;
+    let mut args = vec!["tag".to_string()];
+    let message = message
+        .map(str::trim)
+        .filter(|message| !message.is_empty())
+        .map(str::to_string);
+    if message.is_some() {
+        args.push("-a".into());
+    }
+    args.push(name.to_string());
+    if let Some(message) = &message {
+        args.push("-m".into());
+        args.push(message.clone());
+    }
+    if let Some(rev) = rev.filter(|rev| !rev.trim().is_empty()) {
+        args.push(git.verify_commit(rev)?);
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    git.run(&refs)?;
+    Ok(())
+}
+
+pub fn delete_tag(repo: &str, name: &str) -> Result<()> {
+    check_ref_name(name)?;
+    Git::open(repo)?.run(&["tag", "-d", "--", name])?;
+    Ok(())
+}
+
+pub fn clone_repo(url: &str, dest: &str) -> Result<String> {
+    check_url(url)?;
+    check_fs_path(dest)?;
+    let destination = Path::new(dest);
+    if destination.exists() {
+        let mut entries = std::fs::read_dir(destination)?;
+        if entries.next().is_some() {
+            return Err(Error::msg("the destination folder is not empty"));
+        }
+    } else if let Some(parent) = destination.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    exec_global(
+        &["clone", "--", url, dest],
+        std::time::Duration::from_secs(300),
+    )?;
+    discover_after(dest)
+}
+
+pub fn init_repo(path: &str) -> Result<String> {
+    check_fs_path(path)?;
+    std::fs::create_dir_all(path)?;
+    exec_global(
+        &["init", "-b", "main", "--", path],
+        std::time::Duration::from_secs(30),
+    )?;
+    discover_after(path)
+}
+
+fn discover_after(path: &str) -> Result<String> {
+    read::discover(path)
+}
+
+pub fn revert_commit(repo: &str, rev: &str) -> Result<String> {
+    let git = Git::open(repo)?;
+    let hash = git.verify_commit(rev)?;
+    let out = git.run(&["revert", "--no-edit", &hash])?;
+    Ok(combined(&out))
+}
+
+pub fn cherry_pick(repo: &str, rev: &str) -> Result<String> {
+    let git = Git::open(repo)?;
+    let hash = git.verify_commit(rev)?;
+    let out = git.run(&["cherry-pick", &hash])?;
+    Ok(combined(&out))
+}
+
+pub fn undo_last_commit(repo: &str) -> Result<String> {
+    let out = Git::open(repo)?.run(&["reset", "--soft", "HEAD~1"])?;
+    Ok(combined(&out))
+}
+
+pub fn conflict_take(repo: &str, path: &str, side: &str) -> Result<()> {
+    check_rel_path(path)?;
+    let flag = match side {
+        "ours" => "--ours",
+        "theirs" => "--theirs",
+        _ => return Err(Error::msg("choose ours or theirs")),
+    };
+    let git = Git::open(repo)?;
+    git.run(&["checkout", flag, "--", path])?;
+    git.run(&["add", "--", path])?;
+    Ok(())
+}
+
+fn require_paths(paths: &[String]) -> Result<Vec<String>> {
+    if paths.is_empty() {
+        return Err(Error::msg("select at least one file"));
+    }
+    for path in paths {
+        check_rel_path(path)?;
+    }
+    Ok(paths.to_vec())
+}
+
+fn check_url(url: &str) -> Result<()> {
+    if url.len() < 3
+        || url.len() > 2000
+        || url.starts_with('-')
+        || url.contains([' ', '\n', '\0', '\t'])
+    {
+        return Err(Error::msg("that URL is not usable"));
+    }
+    let plausible =
+        url.contains("://") || url.starts_with('/') || url.starts_with('.') || url.contains(':');
+    if !plausible {
+        return Err(Error::msg("that does not look like a Git URL or path"));
+    }
+    Ok(())
+}
+
+impl Git {
+    fn status_snapshot(&self) -> Result<Vec<(String, bool, bool)>> {
+        let status = read::status(&self.path_string())?;
+        Ok(status
+            .files
+            .into_iter()
+            .map(|file| {
+                (
+                    file.path,
+                    file.untracked,
+                    file.status == "A" && file.staged && file.old_path.is_none(),
+                )
+            })
+            .collect())
+    }
+
+    fn remotes_list(&self) -> Result<Vec<String>> {
+        Ok(read::remotes(&self.path_string())?
+            .into_iter()
+            .map(|remote| remote.name)
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read::{self, status};
+    use crate::testutil::TestRepo;
+
+    #[test]
+    fn stages_commits_and_branches() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        stage(&root, &["a.txt".into()]).unwrap();
+        let staged = status(&root).unwrap();
+        assert!(
+            staged
+                .files
+                .iter()
+                .any(|file| file.path == "a.txt" && file.staged)
+        );
+        commit(&root, "first\n\nBody line.", false).unwrap();
+        std::fs::write(repo.path.join("a.txt"), "one\ntwo\n").unwrap();
+        let dirty = status(&root).unwrap();
+        assert!(dirty.files[0].unstaged);
+        create_branch(&root, "feature", None, true).unwrap();
+        let summary = read::summary(&root).unwrap();
+        assert_eq!(summary.branch.as_deref(), Some("feature"));
+        switch_branch(&root, "main").unwrap();
+        delete_branch(&root, "feature", false).unwrap();
+    }
+
+    #[test]
+    fn stages_one_hunk_and_leaves_the_other() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        let original: String = (0..30).map(|n| format!("line {n}\n")).collect();
+        std::fs::write(repo.path.join("a.txt"), &original).unwrap();
+        repo.commit_all("base");
+        let mut lines: Vec<String> = original.lines().map(|line| line.to_string()).collect();
+        lines[1] = "changed early".into();
+        lines[20] = "changed late".into();
+        std::fs::write(repo.path.join("a.txt"), lines.join("\n") + "\n").unwrap();
+        let before = read::diff(&root, None, Some("a.txt"), false).unwrap();
+        assert!(
+            before.files[0].hunks.len() >= 2,
+            "expected two hunks, got {}",
+            before.files[0].hunks.len()
+        );
+        stage_hunk(&root, "a.txt", 0, false).unwrap();
+        let after = status(&root).unwrap();
+        let file = after
+            .files
+            .iter()
+            .find(|file| file.path == "a.txt")
+            .unwrap();
+        assert!(file.staged && file.unstaged);
+    }
+
+    #[test]
+    fn discards_a_modification_and_keeps_a_commit() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        std::fs::write(repo.path.join("a.txt"), "changed\n").unwrap();
+        discard(&root, &["a.txt".into()]).unwrap();
+        let status = status(&root).unwrap();
+        assert!(status.files.is_empty());
+        let text = std::fs::read_to_string(repo.path.join("a.txt")).unwrap();
+        assert_eq!(text, "one\n");
+    }
+
+    #[test]
+    fn resolves_a_merge_conflict_with_ours() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "base\n").unwrap();
+        repo.commit_all("base");
+        repo.git(&["switch", "-c", "feature"]);
+        std::fs::write(repo.path.join("a.txt"), "feature\n").unwrap();
+        repo.commit_all("feature");
+        repo.git(&["switch", "main"]);
+        std::fs::write(repo.path.join("a.txt"), "main\n").unwrap();
+        repo.commit_all("main");
+        let merge = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo.path)
+            .args(["merge", "feature"])
+            .status()
+            .unwrap();
+        assert!(!merge.success());
+        assert!(status(&root).unwrap().has_conflicts());
+        conflict_take(&root, "a.txt", "ours").unwrap();
+        assert!(!status(&root).unwrap().has_conflicts());
+        let text = std::fs::read_to_string(repo.path.join("a.txt")).unwrap();
+        assert!(text.contains("main"));
+    }
+}

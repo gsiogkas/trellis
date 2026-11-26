@@ -1,0 +1,37 @@
+//! Git operations for Trellis.
+//!
+//! Reads and writes go through the system `git` binary so hooks, signing,
+//! credential helpers, and SSH behave the same way they do in a terminal.
+//! Callers use [`rpc`] from the desktop shell or the local HTTP server.
+
+mod assist;
+mod diffparse;
+mod error;
+mod gitcmd;
+mod graph;
+mod model;
+mod read;
+mod recent;
+mod rpc;
+mod write;
+
+#[cfg(test)]
+mod testutil;
+
+pub use assist::{assist, providers, read_settings, write_settings};
+pub use error::{Error, Result};
+pub use model::*;
+pub use read::{
+    branches, commit_files, diff, discover, list_files, log_commits, reflog, remotes, stashes,
+    status, summary, tags, workspace,
+};
+pub use recent::{recent_repos, remember};
+pub use rpc::rpc;
+pub use write::{
+    cherry_pick, clone_repo, commit, conflict_take, create_branch, create_tag, delete_branch,
+    delete_tag, detach, discard, fetch, init_repo, pull, push, revert_commit, stage, stage_all,
+    stage_hunk, stash_apply, stash_drop, stash_pop, stash_push, switch_branch, undo_last_commit,
+    unstage, unstage_all,
+};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
