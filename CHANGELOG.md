@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- Dense file explorer rows with small type icons; edit via double-click or right-click (no per-row Edit button).
+- Framed file editor modal with a bordered code pane and chrome header.
+
 ## 0.10.0
 
 - Fork-inspired action ribbon: large labeled icons for Fetch, Pull, Push/Publish, Stash, New Branch, Open, Commands, Insight, Theme, Refresh, and Undo.

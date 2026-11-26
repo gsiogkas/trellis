@@ -22,7 +22,7 @@ The graph is hidden while a filter is active so lanes are not drawn across missi
 
 ## File explorer
 
-The left **Files** tab is a tree of the repository. Expand folders, click a file to show its diff, double-click or use **Edit** to open the editor. Status badges appear on dirty paths. Search (two or more characters) filters tracked files without loading the whole tree up front.
+The left **Files** tab is a dense tree of the repository. Expand folders, click a file to show its diff, double-click or right-click → **Edit** to open the editor. Status badges appear on dirty paths. Search (two or more characters) filters tracked files without loading the whole tree up front.
 
 ## Changes and commits
 

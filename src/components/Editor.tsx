@@ -56,9 +56,31 @@ export function EditorForm(props: { path?: string }) {
         })();
       }}
     >
-      <h2>Edit file</h2>
-      <label>
-        Path
+      <header class="editor-chrome">
+        <div>
+          <h2>Edit file</h2>
+          <Show when={meta()}>
+            {(file) => (
+              <p class="hint">
+                {file().size} bytes
+                {file().binary ? " · binary" : ""}
+                {file().truncated ? " · truncated" : ""}
+                {dirty() ? " · unsaved" : ""}
+              </p>
+            )}
+          </Show>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" type="button" onClick={() => setDialog(null)}>
+            Close
+          </button>
+          <button class="btn primary" type="submit" disabled={!meta()?.writable || meta()?.binary || !dirty()}>
+            Save
+          </button>
+        </div>
+      </header>
+      <label class="editor-path">
+        <span class="sr">Path</span>
         <div class="row-actions">
           <input
             name="path"
@@ -71,37 +93,17 @@ export function EditorForm(props: { path?: string }) {
           </button>
         </div>
       </label>
-      <Show when={meta()}>
-        {(file) => (
-          <p class="hint">
-            {file().size} bytes
-            {file().binary ? " · binary" : ""}
-            {file().truncated ? " · truncated" : ""}
-            {dirty() ? " · unsaved" : ""}
-          </p>
-        )}
-      </Show>
-      <textarea
-        class="editor-area"
-        value={text()}
-        disabled={!meta() || meta()?.binary || !meta()?.writable}
-        spellcheck={false}
-        onInput={(event) => {
-          setText(event.currentTarget.value);
-          setDirty(true);
-        }}
-      />
-      <div class="modal-actions">
-        <button class="btn" type="button" onClick={() => setDialog(null)}>
-          Close
-        </button>
-        <button
-          class="btn primary"
-          type="submit"
-          disabled={!meta()?.writable || meta()?.binary || !dirty()}
-        >
-          Save
-        </button>
+      <div class="editor-frame">
+        <textarea
+          class="editor-area"
+          value={text()}
+          disabled={!meta() || meta()?.binary || !meta()?.writable}
+          spellcheck={false}
+          onInput={(event) => {
+            setText(event.currentTarget.value);
+            setDirty(true);
+          }}
+        />
       </div>
     </form>
   );

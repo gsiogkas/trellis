@@ -191,7 +191,13 @@ function Dialogs() {
     <Show when={dialog()}>
       {(current) => (
         <div class="scrim" onClick={() => setDialog(null)}>
-          <div class="modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+          <div
+            class="modal"
+            classList={{ "editor-modal": current().type === "editor" }}
+            role="dialog"
+            aria-modal="true"
+            onClick={(event) => event.stopPropagation()}
+          >
             <Show when={current().type === "open"}>
               <PathForm title="Open repository" label="Folder" submit="Open" onSubmit={openRepo} browse />
             </Show>

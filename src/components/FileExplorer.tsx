@@ -1,6 +1,6 @@
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { errorText, rpc } from "../api";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
 import { openEditor, searchFiles, selectPath, setState, state, toast } from "../store";
 import type { TreeEntry } from "../types";
 
@@ -9,6 +9,7 @@ export function FileExplorer() {
   const [expanded, setExpanded] = createSignal<Record<string, TreeEntry[]>>({});
   const [loading, setLoading] = createSignal(false);
   const [query, setQuery] = createSignal("");
+  const [menu, setMenu] = createSignal<{ x: number; y: number; path: string } | null>(null);
   let timer = 0;
 
   async function loadRoot() {
@@ -38,15 +39,31 @@ export function FileExplorer() {
     }
   }
 
-  onMount(() => void loadRoot());
+  function closeMenu() {
+    setMenu(null);
+  }
+
+  onMount(() => {
+    void loadRoot();
+    const onPointer = () => closeMenu();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeMenu();
+    };
+    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => {
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    });
+  });
 
   const searching = () => query().trim().length >= 2;
 
   return (
     <div class="explorer">
-      <div class="side-tools">
+      <div class="side-tools dense">
         <div class="search-field">
-          <Icon name="search" />
+          <Icon name="search" size={12} />
           <input
             placeholder="Search files"
             value={query()}
@@ -63,15 +80,24 @@ export function FileExplorer() {
         </button>
       </div>
       <Show when={searching()}>
-        <ul class="tree">
+        <ul class="tree dense">
           <For each={state.fileHits?.shown ?? []}>
             {(path) => (
               <li>
-                <button type="button" class="tree-row" onClick={() => selectPath(path, false)}>
+                <button
+                  type="button"
+                  class="tree-row"
+                  classList={{ selected: state.selectedPath === path }}
+                  title="Double-click or right-click to edit"
+                  onClick={() => selectPath(path, false)}
+                  onDblClick={() => openEditor(path)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenu({ x: event.clientX, y: event.clientY, path });
+                  }}
+                >
+                  <Icon name={fileTypeIcon(path)} size={12} class="type-icon" />
                   <span title={path}>{path}</span>
-                </button>
-                <button class="mini" type="button" title="Edit" onClick={() => openEditor(path)}>
-                  Edit
                 </button>
               </li>
             )}
@@ -85,9 +111,41 @@ export function FileExplorer() {
         <Show when={loading()}>
           <p class="hint">Loading tree…</p>
         </Show>
-        <ul class="tree">
-          <For each={roots()}>{(entry) => <TreeNode entry={entry} depth={0} expanded={expanded()} onToggle={toggle} />}</For>
+        <ul class="tree dense">
+          <For each={roots()}>
+            {(entry) => (
+              <TreeNode
+                entry={entry}
+                depth={0}
+                expanded={expanded()}
+                onToggle={toggle}
+                onMenu={(event, path) => {
+                  event.preventDefault();
+                  setMenu({ x: event.clientX, y: event.clientY, path });
+                }}
+              />
+            )}
+          </For>
         </ul>
+      </Show>
+      <Show when={menu()}>
+        {(item) => (
+          <div
+            class="ctx-menu"
+            style={{ left: `${item().x}px`, top: `${item().y}px` }}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                openEditor(item().path);
+                closeMenu();
+              }}
+            >
+              Edit
+            </button>
+          </div>
+        )}
       </Show>
     </div>
   );
@@ -98,18 +156,23 @@ function TreeNode(props: {
   depth: number;
   expanded: Record<string, TreeEntry[]>;
   onToggle: (entry: TreeEntry) => void;
+  onMenu: (event: MouseEvent, path: string) => void;
 }) {
   const kids = () => props.expanded[props.entry.path];
   const open = () => !!kids();
-  const change = () => state.status?.files.find((file) => file.path === props.entry.path || file.path.startsWith(props.entry.path + "/"));
+  const change = () =>
+    state.status?.files.find(
+      (file) => file.path === props.entry.path || file.path.startsWith(props.entry.path + "/"),
+    );
   return (
     <>
       <li>
         <button
           type="button"
           class="tree-row"
-          style={{ "padding-left": `${8 + props.depth * 12}px` }}
+          style={{ "padding-left": `${6 + props.depth * 12}px` }}
           classList={{ selected: state.selectedPath === props.entry.path }}
+          title={props.entry.kind === "file" ? "Double-click or right-click to edit" : undefined}
           onClick={() => {
             if (props.entry.kind === "dir") props.onToggle(props.entry);
             else {
@@ -120,32 +183,45 @@ function TreeNode(props: {
           onDblClick={() => {
             if (props.entry.kind === "file") openEditor(props.entry.path);
           }}
+          onContextMenu={(event) => {
+            if (props.entry.kind === "file") props.onMenu(event, props.entry.path);
+          }}
         >
           <Show when={props.entry.kind === "dir"}>
-            <Icon name="chevron" class={open() ? "chev open" : "chev"} />
-            <Icon name={open() ? "folderOpen" : "folder"} size={14} />
+            <Icon name="chevron" size={10} class={open() ? "chev open" : "chev"} />
+            <Icon name={open() ? "folderOpen" : "folder"} size={12} class="type-icon" />
           </Show>
           <Show when={props.entry.kind === "file"}>
             <span class="chev-spacer" />
+            <Icon name={fileTypeIcon(props.entry.name)} size={12} class="type-icon" />
           </Show>
           <span title={props.entry.path}>{props.entry.name}</span>
-          <Show when={change()}>
-            {(file) => <em class={"badge " + file().status}>{file().status}</em>}
-          </Show>
+          <Show when={change()}>{(file) => <em class={"badge " + file().status}>{file().status}</em>}</Show>
         </button>
-        <Show when={props.entry.kind === "file"}>
-          <button class="mini" type="button" title="Edit" onClick={() => openEditor(props.entry.path)}>
-            Edit
-          </button>
-        </Show>
       </li>
       <Show when={kids()}>
         <For each={kids()}>
           {(child) => (
-            <TreeNode entry={child} depth={props.depth + 1} expanded={props.expanded} onToggle={props.onToggle} />
+            <TreeNode
+              entry={child}
+              depth={props.depth + 1}
+              expanded={props.expanded}
+              onToggle={props.onToggle}
+              onMenu={props.onMenu}
+            />
           )}
         </For>
       </Show>
     </>
   );
+}
+
+function fileTypeIcon(name: string): IconName {
+  const lower = name.toLowerCase();
+  if (/\.(png|jpe?g|gif|svg|webp|ico|bmp)$/.test(lower)) return "image";
+  if (/\.(sh|bash|zsh|bat|cmd|ps1)$/.test(lower)) return "script";
+  if (/\.(json|toml|ya?ml|ini|cfg|conf|env)$/.test(lower) || lower === "dockerfile" || lower.startsWith("makefile")) return "config";
+  if (/\.(ts|tsx|js|jsx|mjs|cjs|rs|py|go|c|cc|cpp|h|hpp|java|kt|cs|rb|php|swift)$/.test(lower)) return "code";
+  if (/\.(md|txt|rst|adoc)$/.test(lower)) return "file";
+  return "file";
 }
