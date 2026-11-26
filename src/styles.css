@@ -260,6 +260,31 @@ textarea { resize: vertical; min-height: 88px; }
 .diff-line.add { background: rgba(63, 191, 127, 0.12); }
 .diff-line.del { background: rgba(240, 113, 120, 0.12); }
 .diff-line code { white-space: pre; }
+.blame-line {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 40px 1fr;
+  gap: 8px;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  width: 100%;
+  text-align: left;
+  font-family: ui-monospace, "Cascadia Code", "Noto Sans Mono", monospace;
+  font-size: 12px;
+  border-radius: 0;
+}
+.blame-line:hover { background: var(--selection); }
+.blame-meta {
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+}
+.blame-meta em { font-style: normal; color: var(--info); flex: none; }
+.blame-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blame-no { text-align: right; color: var(--muted); }
+.blame-line code { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .empty-copy, .hint.bar { padding: 8px 12px; }
 .file-list { flex: 1; }
 .file-list li { align-items: flex-start; flex-wrap: wrap; padding: 2px; }

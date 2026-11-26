@@ -150,6 +150,23 @@ export interface WatchStamp {
   token: string;
 }
 
+export interface BlameLine {
+  line: number;
+  text: string;
+  hash: string;
+  short: string;
+  author: string;
+  at: string;
+  subject: string;
+}
+
+export interface Blame {
+  path: string;
+  rev: string | null;
+  lines: BlameLine[];
+  truncated: boolean;
+}
+
 export interface AssistSettings {
   provider: string;
   baseUrl: string;

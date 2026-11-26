@@ -8,6 +8,7 @@ import type {
   CommitRow,
   ConfirmRequest,
   DialogRequest,
+  Blame,
   Diff,
   FileList,
   ProviderInfo,
@@ -40,6 +41,9 @@ export const [state, setState] = createStore({
   diff: null as Diff | null,
   diffLoading: false,
   diffNonce: 0,
+  showBlame: false,
+  blame: null as Blame | null,
+  blameLoading: false,
   logLimit: 300,
   logAll: true,
   query: "",
@@ -86,13 +90,27 @@ export function bindEffects() {
     const path = state.selectedPath;
     const rev = state.selectedCommit;
     const staged = state.diffStaged;
+    const blaming = state.showBlame;
     state.diffNonce;
     if (!repo || !path) {
-      setState({ diff: null, diffLoading: false });
+      setState({ diff: null, diffLoading: false, blame: null, blameLoading: false });
       return;
     }
     const gen = ++diffGen;
-    setState("diffLoading", true);
+    if (blaming) {
+      setState({ blameLoading: true, diffLoading: false, diff: null });
+      rpc<Blame>("blame", { repo, path, rev })
+        .then((blame) => {
+          if (gen === diffGen) setState({ blame, blameLoading: false });
+        })
+        .catch((error) => {
+          if (gen !== diffGen) return;
+          setState({ blame: null, blameLoading: false });
+          toast(errorText(error), "error");
+        });
+      return;
+    }
+    setState({ diffLoading: true, blame: null, blameLoading: false });
     rpc<Diff>("diff", { repo, path, rev, staged: rev ? false : staged })
       .then((diff) => {
         if (gen === diffGen) setState({ diff, diffLoading: false });
@@ -247,11 +265,25 @@ export async function runOp(label: string, action: () => Promise<unknown>) {
 }
 
 export function selectWorkingCopy() {
-  setState({ selectedCommit: null, commitFiles: [], filesLoading: false, selectedPath: null, diffStaged: false });
+  setState({
+    selectedCommit: null,
+    commitFiles: [],
+    filesLoading: false,
+    selectedPath: null,
+    diffStaged: false,
+    showBlame: false,
+  });
 }
 
 export async function selectCommit(hash: string) {
-  setState({ selectedCommit: hash, selectedPath: null, diffStaged: false, commitFiles: [], filesLoading: true });
+  setState({
+    selectedCommit: hash,
+    selectedPath: null,
+    diffStaged: false,
+    commitFiles: [],
+    filesLoading: true,
+    showBlame: false,
+  });
   await loadCommitFiles(hash);
 }
 

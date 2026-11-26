@@ -19,6 +19,11 @@ pub fn watch_stamp(repo: &str) -> Result<WatchStamp> {
     })
 }
 
+pub fn blame(repo: &str, path: &str, rev: Option<&str>) -> Result<Blame> {
+    crate::gitcmd::check_rel_path(path)?;
+    Git::open(repo)?.blame(path, rev)
+}
+
 pub fn summary(repo: &str) -> Result<Summary> {
     let git = Git::open(repo)?;
     let mut summary = git.summary_light()?;
@@ -531,6 +536,29 @@ impl Git {
         }
     }
 
+    fn blame(&self, path: &str, rev: Option<&str>) -> Result<Blame> {
+        let mut args = vec!["blame", "--line-porcelain"];
+        let rev_owned;
+        if let Some(rev) = rev {
+            rev_owned = self.verify_commit(rev)?;
+            args.push(&rev_owned);
+        }
+        args.push("--");
+        args.push(path);
+        let out = self.run_allow(&args, &[0], 3_000_000)?;
+        if out.code != 0 {
+            return Err(Error::msg(
+                out.stderr
+                    .trim()
+                    .split('\n')
+                    .next()
+                    .unwrap_or("blame failed")
+                    .to_string(),
+            ));
+        }
+        Ok(parse_blame(path, rev, &out.stdout, out.truncated))
+    }
+
     fn commit_files(&self, rev: &str) -> Result<Vec<CommitFile>> {
         let hash = self.verify_commit(rev)?;
         let out = self.run(&[
@@ -781,6 +809,134 @@ pub(crate) fn clamp_limit(value: u64, default: u64, max: u64) -> u64 {
     if value == 0 { default } else { value.min(max) }
 }
 
+fn parse_blame(path: &str, rev: Option<&str>, data: &str, truncated: bool) -> Blame {
+    let mut lines = Vec::new();
+    let mut hash = String::new();
+    let mut author = String::new();
+    let mut at = String::new();
+    let mut subject = String::new();
+    let mut line_no = 0u32;
+    for raw in data.lines() {
+        if let Some(text) = raw.strip_prefix('\t') {
+            if line_no == 0 {
+                line_no = (lines.len() as u32).saturating_add(1);
+            }
+            lines.push(BlameLine {
+                line: line_no,
+                text: text.to_string(),
+                hash: hash.clone(),
+                short: short_hash(&hash),
+                author: author.clone(),
+                at: at.clone(),
+                subject: subject.clone(),
+            });
+            line_no = line_no.saturating_add(1);
+            if lines.len() >= 4000 {
+                return Blame {
+                    path: path.to_string(),
+                    rev: rev.map(str::to_string),
+                    lines,
+                    truncated: true,
+                };
+            }
+            continue;
+        }
+        if raw.is_empty() {
+            continue;
+        }
+        if raw.starts_with("author ") {
+            author = raw[7..].to_string();
+            continue;
+        }
+        if raw.starts_with("author-time ") {
+            if let Ok(secs) = raw[12..].parse::<i64>() {
+                at = chrono_like(secs);
+            }
+            continue;
+        }
+        if raw.starts_with("summary ") {
+            subject = raw[8..].to_string();
+            continue;
+        }
+        if raw.starts_with("filename ")
+            || raw.starts_with("previous ")
+            || raw.starts_with("author-mail ")
+            || raw.starts_with("author-tz ")
+            || raw.starts_with("committer ")
+            || raw.starts_with("committer-mail ")
+            || raw.starts_with("committer-time ")
+            || raw.starts_with("committer-tz ")
+            || raw.starts_with("boundary")
+        {
+            continue;
+        }
+        // Header: <40-hex> <orig> <final> [<num>]
+        let mut parts = raw.split_whitespace();
+        if let Some(candidate) = parts.next()
+            && candidate.len() >= 7
+            && candidate.chars().all(|c| c.is_ascii_hexdigit())
+        {
+            hash = candidate.to_string();
+            let _orig = parts.next();
+            if let Some(final_line) = parts.next()
+                && let Ok(n) = final_line.parse::<u32>()
+            {
+                line_no = n;
+            }
+        }
+    }
+    let hit_cap = lines.len() >= 4000;
+    Blame {
+        path: path.to_string(),
+        rev: rev.map(str::to_string),
+        lines,
+        truncated: truncated || hit_cap,
+    }
+}
+
+fn chrono_like(secs: i64) -> String {
+    // Keep ISO-ish UTC without pulling chrono as a dependency.
+    let days = secs.div_euclid(86_400);
+    let tod = secs.rem_euclid(86_400) as u32;
+    let (y, m, d) = civil_from_days(days);
+    let hh = tod / 3600;
+    let mm = (tod % 3600) / 60;
+    let ss = tod % 60;
+    format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
+}
+
+fn civil_from_days(days: i64) -> (i32, u32, u32) {
+    // Howard Hinnant civil_from_days, days since 1970-01-01.
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u32;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = (yoe as i64 + era * 400) as i32;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    (y, m, d)
+}
+
+#[cfg(test)]
+fn parse_blame_fixture() -> Blame {
+    let sample = "\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 1
+author Ada
+author-time 1700000000
+summary first line
+\tone
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 2 2 1
+author Beau
+author-time 1700001000
+summary second line
+\ttwo
+";
+    parse_blame("a.txt", Some("HEAD"), sample, false)
+}
+
 fn file_stamp(path: &Path) -> String {
     match fs::metadata(path) {
         Ok(meta) => {
@@ -872,6 +1028,29 @@ mod tests {
         assert!(diff.files[0].additions >= 1);
         let files = list_files(&root, "a.t", 50).unwrap();
         assert_eq!(files.shown, vec!["a.txt".to_string()]);
+    }
+
+    #[test]
+    fn parses_blame_porcelain() {
+        let blame = parse_blame_fixture();
+        assert_eq!(blame.lines.len(), 2);
+        assert_eq!(blame.lines[0].text, "one");
+        assert_eq!(blame.lines[0].author, "Ada");
+        assert_eq!(blame.lines[0].short, "aaaaaaa");
+        assert_eq!(blame.lines[1].author, "Beau");
+        assert_eq!(blame.lines[1].line, 2);
+    }
+
+    #[test]
+    fn blames_a_tracked_file() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "alpha\nbeta\n").unwrap();
+        repo.commit_all("seed");
+        let blame = blame(&repo.root(), "a.txt", Some("HEAD")).unwrap();
+        assert_eq!(blame.lines.len(), 2);
+        assert_eq!(blame.lines[0].text, "alpha");
+        assert!(!blame.lines[0].hash.is_empty());
+        assert_eq!(blame.lines[0].author, "Trellis Test");
     }
 
     #[test]

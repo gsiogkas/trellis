@@ -56,6 +56,15 @@ struct DiffArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct BlameArgs {
+    repo: String,
+    path: String,
+    #[serde(default)]
+    rev: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RevArgs {
     repo: String,
     rev: String,
@@ -261,6 +270,10 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             json!(read::list_files(&args.repo, &args.query, args.limit)?)
         }
         "watchStamp" => json!(read::watch_stamp(&decode::<RepoArgs>(args)?.repo)?),
+        "blame" => {
+            let args = decode::<BlameArgs>(args)?;
+            json!(read::blame(&args.repo, &args.path, args.rev.as_deref())?)
+        }
         "stage" => {
             let args = decode::<PathsArgs>(args)?;
             write::stage(&args.repo, &args.paths)?;

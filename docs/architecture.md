@@ -57,4 +57,4 @@ The model is only contacted when you press **Ask model**.
 
 ## This release
 
-0.4.0 adds auto-refresh on top of the 0.3.0 workflows. Interactive rebase, blame, bisect, Git LFS, worktrees, and submodules are later work.
+0.5.0 adds blame (`git blame --line-porcelain`, capped and virtualized) on top of auto-refresh. Interactive rebase, line-level staging, bisect, Git LFS, worktrees, and submodules are later work.

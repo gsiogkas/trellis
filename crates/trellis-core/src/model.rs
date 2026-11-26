@@ -204,6 +204,27 @@ pub struct WatchStamp {
     pub token: String,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameLine {
+    pub line: u32,
+    pub text: String,
+    pub hash: String,
+    pub short: String,
+    pub author: String,
+    pub at: String,
+    pub subject: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Blame {
+    pub path: String,
+    pub rev: Option<String>,
+    pub lines: Vec<BlameLine>,
+    pub truncated: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistSettings {

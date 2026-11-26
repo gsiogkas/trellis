@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Blame view for the selected file (working tree or a commit). Virtualized for long files; click a line to jump to that commit.
+
 ## 0.4.0
 
 - Auto-refresh: a cheap `watchStamp` fingerprint of HEAD, the index, and dirtiness polls every 1.5s and reloads the workspace when something changes outside the window.

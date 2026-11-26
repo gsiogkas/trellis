@@ -14,6 +14,7 @@ The center list is the commit graph for all branches, tags, and remotes. Drag th
 
 - Select **Working copy** when you have uncommitted changes.
 - Select a commit to see the files it changed. The diff is read-only.
+- With a file selected, switch **Diff** / **Blame**. Blame shows author and commit per line; click a line to jump to that commit. Long files are virtualized and capped.
 - **All branches** / **This branch** changes the scope. Refresh loads the next page when you scroll to the end (up to 5000 commits).
 - Type in the search box to filter what is already loaded. Press Enter to search the rest of history. **Clear** returns to the graph.
 

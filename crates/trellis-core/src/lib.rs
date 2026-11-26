@@ -22,8 +22,8 @@ pub use assist::{assist, providers, read_settings, write_settings};
 pub use error::{Error, Result};
 pub use model::*;
 pub use read::{
-    branches, commit_files, diff, discover, list_files, log_commits, reflog, remotes, stashes,
-    status, summary, tags, watch_stamp, workspace,
+    blame, branches, commit_files, diff, discover, list_files, log_commits, reflog, remotes,
+    stashes, status, summary, tags, watch_stamp, workspace,
 };
 pub use recent::{recent_repos, remember};
 pub use rpc::rpc;
