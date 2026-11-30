@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+
+- Right-click context menus across History (cherry-pick, revert, checkout, branch/tag, rebase, bisect marks, soft/mixed/hard reset), Changes, Files, Branches, Tags, Stashes, Remotes, Worktrees, Submodules, and Reflog.
+- New branch dialog starts from the selected commit when one is selected.
+- `resetTo` RPC for soft / mixed / hard reset to a revision.
+- Window icon apply + PTY `TERM=xterm-256color` so the titlebar shows Trellis and interactive shells stop complaining about missing terminfo.
+
 ## 0.23.0
 
 - Pull requests via GitHub CLI (`gh`): list/create from the command palette.

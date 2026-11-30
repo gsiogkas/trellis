@@ -17,6 +17,7 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 - Changes / commit file lists on the right are the same density: status letter + path on one 22px row (actions stay on the row, not stacked).
 - Tree and file-list names must stay readable: row flex is **horizontal**; never column-stack icons above names inside a fixed-height row.
 - Edit opens via **double-click** or **right-click → Edit**, not a per-row Edit button.
+- **Context menus** (right-click) on History, Changes, Files, and sidebar lists expose compatible Git actions (cherry-pick, revert, reset, switch, stash apply/pop/drop, …). Keep them dense text menus — no decorative row icons.
 - Diff/blame lines have **no thick borders** between rows (reset button chrome: `border: 0`, no default appearance).
 
 ## Editor and terminal

@@ -1,6 +1,21 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { errorText, rpc } from "../api";
 import { relativeTime } from "../format";
-import { clearQuery, loadMore, refresh, searchHistory, selectCommit, selectWorkingCopy, setState, state } from "../store";
+import {
+  ask,
+  clearQuery,
+  loadMore,
+  searchHistory,
+  selectCommit,
+  selectWorkingCopy,
+  setDialog,
+  setState,
+  state,
+  toast,
+  runOp,
+} from "../store";
+import type { CommitRow } from "../types";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { GraphMark } from "./GraphMark";
 
 const ROW = 36;
@@ -8,6 +23,7 @@ const ROW = 36;
 export function History() {
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewHeight, setViewHeight] = createSignal(320);
+  const [menu, setMenu] = createSignal<{ x: number; y: number; commit: CommitRow } | null>(null);
   let scroller: HTMLDivElement | undefined;
   let loadingMore = false;
 
@@ -34,6 +50,149 @@ export function History() {
     observer.observe(element);
     onCleanup(() => observer.disconnect());
   });
+
+  function menuItems(commit: CommitRow): ContextMenuItem[] {
+    const head = state.summary?.head;
+    const isHead = !!head && (commit.hash === head || head.startsWith(commit.hash));
+    return [
+      {
+        id: "select",
+        label: "View commit",
+        run: () => void selectCommit(commit.hash),
+      },
+      {
+        id: "copy",
+        label: "Copy hash",
+        run: () => {
+          void navigator.clipboard.writeText(commit.hash).then(
+            () => toast("Hash copied"),
+            () => toast("Could not copy hash", "error"),
+          );
+        },
+      },
+      { id: "sep1", label: "", separator: true },
+      {
+        id: "checkout",
+        label: "Check out…",
+        run: () =>
+          ask({
+            title: "Check out this commit?",
+            body: `${commit.short} — ${commit.subject}\n\nHEAD becomes detached. Branches are not moved.`,
+            label: "Check out",
+            run: () => runOp("Checking out", () => rpc("detach", { repo: state.repo, rev: commit.hash })),
+          }),
+      },
+      {
+        id: "branch",
+        label: "New branch here…",
+        run: () => {
+          void selectCommit(commit.hash);
+          setDialog({ type: "branch" });
+        },
+      },
+      {
+        id: "tag",
+        label: "New tag here…",
+        run: () => {
+          void selectCommit(commit.hash);
+          setDialog({ type: "tag" });
+        },
+      },
+      { id: "sep2", label: "", separator: true },
+      {
+        id: "cherry",
+        label: "Cherry-pick…",
+        disabled: isHead,
+        run: () =>
+          ask({
+            title: "Cherry-pick this commit?",
+            body: `${commit.short} — ${commit.subject}\n\nApplied onto the current branch.`,
+            label: "Cherry-pick",
+            run: () =>
+              runOp("Cherry-picking", () => rpc("cherryPick", { repo: state.repo, rev: commit.hash })),
+          }),
+      },
+      {
+        id: "revert",
+        label: "Revert…",
+        run: () =>
+          ask({
+            title: "Revert this commit?",
+            body: `${commit.short} — ${commit.subject}\n\nCreates a new commit that undoes these changes.`,
+            label: "Revert",
+            run: () => runOp("Reverting", () => rpc("revert", { repo: state.repo, rev: commit.hash })),
+          }),
+      },
+      {
+        id: "rebase",
+        label: "Rebase onto…",
+        run: () => setDialog({ type: "rebase", onto: commit.hash }),
+      },
+      { id: "sep3", label: "", separator: true },
+      {
+        id: "bisect-bad",
+        label: "Bisect: mark bad",
+        disabled: !state.summary?.bisectInProgress,
+        run: () =>
+          void runOp("Marking bad", () => rpc("bisectBad", { repo: state.repo, rev: commit.hash })),
+      },
+      {
+        id: "bisect-good",
+        label: "Bisect: mark good",
+        disabled: !state.summary?.bisectInProgress,
+        run: () =>
+          void runOp("Marking good", () => rpc("bisectGood", { repo: state.repo, rev: commit.hash })),
+      },
+      {
+        id: "reset-soft",
+        label: "Reset soft to here…",
+        danger: true,
+        run: () =>
+          ask({
+            title: "Soft reset to this commit?",
+            body: `${commit.short} — ${commit.subject}\n\nMoves HEAD. Keeps the index and worktree.`,
+            label: "Reset soft",
+            danger: true,
+            run: () =>
+              runOp("Resetting", () =>
+                rpc("resetTo", { repo: state.repo, rev: commit.hash, mode: "soft" }),
+              ),
+          }),
+      },
+      {
+        id: "reset-mixed",
+        label: "Reset mixed to here…",
+        danger: true,
+        run: () =>
+          ask({
+            title: "Mixed reset to this commit?",
+            body: `${commit.short} — ${commit.subject}\n\nMoves HEAD and resets the index. Keeps the worktree.`,
+            label: "Reset mixed",
+            danger: true,
+            run: () =>
+              runOp("Resetting", () =>
+                rpc("resetTo", { repo: state.repo, rev: commit.hash, mode: "mixed" }),
+              ),
+          }),
+      },
+      {
+        id: "reset-hard",
+        label: "Reset hard to here…",
+        danger: true,
+        run: () =>
+          ask({
+            title: "Hard reset to this commit?",
+            body: `${commit.short} — ${commit.subject}\n\nMoves HEAD and discards index and worktree changes. This cannot be undone easily.`,
+            label: "Reset hard",
+            danger: true,
+            run: () =>
+              runOp("Resetting", () =>
+                rpc("resetTo", { repo: state.repo, rev: commit.hash, mode: "hard" }),
+              ),
+          }),
+      },
+    ];
+  }
 
   return (
     <section class="history">
@@ -118,6 +277,11 @@ export function History() {
                   type="button"
                   style={{ height: `${ROW}px` }}
                   onClick={() => void selectCommit(commit.hash)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    void selectCommit(commit.hash);
+                    setMenu({ x: event.clientX, y: event.clientY, commit });
+                  }}
                 >
                   <Show when={!filtering()} fallback={<span class="work-mark flat" />}>
                     <GraphMark row={commit.graph} />
@@ -142,6 +306,16 @@ export function History() {
           <p class="hint">{state.query.trim() || state.searchHits ? "No commits match." : "No commits yet."}</p>
         </Show>
       </div>
+      <Show when={menu()}>
+        {(item) => (
+          <ContextMenu
+            x={item().x}
+            y={item().y}
+            items={menuItems(item().commit)}
+            onClose={() => setMenu(null)}
+          />
+        )}
+      </Show>
     </section>
   );
 }

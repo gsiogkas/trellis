@@ -105,7 +105,7 @@ Icon=trellis
 Terminal=false
 Categories=Development;RevisionControl;
 StartupNotify=true
-StartupWMClass=trellis
+StartupWMClass=dev.cvrlab.trellis
 Keywords=git;vcs;
 X-Trellis-Version=${VERSION}
 EOF

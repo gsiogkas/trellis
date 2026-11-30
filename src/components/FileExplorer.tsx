@@ -1,15 +1,28 @@
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { errorText, rpc } from "../api";
 import { Icon, type IconName } from "../icons";
-import { openEditor, searchFiles, selectPath, setState, state, toast } from "../store";
+import {
+  ask,
+  autoDraftMessage,
+  openEditor,
+  runOp,
+  searchFiles,
+  selectPath,
+  setState,
+  state,
+  toast,
+} from "../store";
 import type { TreeEntry } from "../types";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 
 export function FileExplorer() {
   const [roots, setRoots] = createSignal<TreeEntry[]>([]);
   const [expanded, setExpanded] = createSignal<Record<string, TreeEntry[]>>({});
   const [loading, setLoading] = createSignal(false);
   const [query, setQuery] = createSignal("");
-  const [menu, setMenu] = createSignal<{ x: number; y: number; path: string } | null>(null);
+  const [menu, setMenu] = createSignal<{ x: number; y: number; path: string; kind: "file" | "dir" } | null>(
+    null,
+  );
   let timer = 0;
   let loadGen = 0;
 
@@ -52,10 +65,6 @@ export function FileExplorer() {
     }
   }
 
-  function closeMenu() {
-    setMenu(null);
-  }
-
   createEffect(() => {
     const repo = state.repo;
     setExpanded({});
@@ -65,20 +74,88 @@ export function FileExplorer() {
     void loadRoot(repo);
   });
 
-  onMount(() => {
-    const onPointer = () => closeMenu();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("pointerdown", onPointer);
-    window.addEventListener("keydown", onKey);
-    onCleanup(() => {
-      window.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    });
-  });
-
   const searching = () => query().trim().length >= 2;
+
+  function changeFor(path: string) {
+    return state.status?.files.find((file) => file.path === path);
+  }
+
+  function menuItems(path: string, kind: "file" | "dir"): ContextMenuItem[] {
+    const change = changeFor(path);
+    const items: ContextMenuItem[] = [];
+    if (kind === "file") {
+      items.push({
+        id: "edit",
+        label: "Edit",
+        run: () => openEditor(path),
+      });
+      items.push({
+        id: "diff",
+        label: "View diff",
+        run: () => {
+          selectPath(path, !!change?.staged && !change?.unstaged);
+          setState("selectedCommit", null);
+        },
+      });
+    } else {
+      items.push({
+        id: "reveal",
+        label: "Select in changes",
+        disabled: !change,
+        run: () => {
+          if (!change) return;
+          selectPath(change.path, change.staged && !change.unstaged);
+          setState("selectedCommit", null);
+        },
+      });
+    }
+    items.push({
+      id: "copy",
+      label: "Copy path",
+      run: () => {
+        void navigator.clipboard.writeText(path).then(
+          () => toast("Path copied"),
+          () => toast("Could not copy path", "error"),
+        );
+      },
+    });
+    if (change && !change.conflicted) {
+      items.push({ id: "sep1", label: "", separator: true });
+      if (change.unstaged || change.untracked) {
+        items.push({
+          id: "stage",
+          label: "Stage",
+          run: () =>
+            void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [path] })).then(() =>
+              autoDraftMessage(),
+            ),
+        });
+      }
+      if (change.staged) {
+        items.push({
+          id: "unstage",
+          label: "Unstage",
+          run: () => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [path] })),
+        });
+      }
+      if (change.unstaged || change.staged) {
+        items.push({
+          id: "discard",
+          label: "Discard…",
+          danger: true,
+          run: () =>
+            ask({
+              title: `Discard changes to ${path}?`,
+              body: "Uncommitted work in this path is thrown away. This cannot be undone.",
+              label: "Discard",
+              danger: true,
+              run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [path] })),
+            }),
+        });
+      }
+    }
+    return items;
+  }
 
   return (
     <div class="explorer">
@@ -109,16 +186,18 @@ export function FileExplorer() {
                   type="button"
                   class="tree-row"
                   classList={{ selected: state.selectedPath === path }}
-                  title="Double-click or right-click to edit"
+                  title="Double-click or right-click for actions"
                   onClick={() => selectPath(path, false)}
                   onDblClick={() => openEditor(path)}
                   onContextMenu={(event) => {
                     event.preventDefault();
-                    setMenu({ x: event.clientX, y: event.clientY, path });
+                    setMenu({ x: event.clientX, y: event.clientY, path, kind: "file" });
                   }}
                 >
                   <Icon name={fileTypeIcon(path)} size={12} class="type-icon" />
-                  <span class="tree-name" title={path}>{path}</span>
+                  <span class="tree-name" title={path}>
+                    {path}
+                  </span>
                 </button>
               </li>
             )}
@@ -140,9 +219,9 @@ export function FileExplorer() {
                 depth={0}
                 expanded={expanded()}
                 onToggle={toggle}
-                onMenu={(event, path) => {
+                onMenu={(event, path, kind) => {
                   event.preventDefault();
-                  setMenu({ x: event.clientX, y: event.clientY, path });
+                  setMenu({ x: event.clientX, y: event.clientY, path, kind });
                 }}
               />
             )}
@@ -151,21 +230,12 @@ export function FileExplorer() {
       </Show>
       <Show when={menu()}>
         {(item) => (
-          <div
-            class="ctx-menu"
-            style={{ left: `${item().x}px`, top: `${item().y}px` }}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                openEditor(item().path);
-                closeMenu();
-              }}
-            >
-              Edit
-            </button>
-          </div>
+          <ContextMenu
+            x={item().x}
+            y={item().y}
+            items={menuItems(item().path, item().kind)}
+            onClose={() => setMenu(null)}
+          />
         )}
       </Show>
     </div>
@@ -177,7 +247,7 @@ function TreeNode(props: {
   depth: number;
   expanded: Record<string, TreeEntry[]>;
   onToggle: (entry: TreeEntry) => void;
-  onMenu: (event: MouseEvent, path: string) => void;
+  onMenu: (event: MouseEvent, path: string, kind: "file" | "dir") => void;
 }) {
   const kids = () => props.expanded[props.entry.path];
   const open = () => !!kids();
@@ -193,7 +263,7 @@ function TreeNode(props: {
           class="tree-row"
           style={{ "padding-left": `${6 + props.depth * 12}px` }}
           classList={{ selected: state.selectedPath === props.entry.path }}
-          title={props.entry.kind === "file" ? "Double-click or right-click to edit" : undefined}
+          title={props.entry.kind === "file" ? "Double-click or right-click for actions" : "Right-click for actions"}
           onClick={() => {
             if (props.entry.kind === "dir") props.onToggle(props.entry);
             else {
@@ -205,7 +275,7 @@ function TreeNode(props: {
             if (props.entry.kind === "file") openEditor(props.entry.path);
           }}
           onContextMenu={(event) => {
-            if (props.entry.kind === "file") props.onMenu(event, props.entry.path);
+            props.onMenu(event, props.entry.path, props.entry.kind === "dir" ? "dir" : "file");
           }}
         >
           <Show when={props.entry.kind === "dir"}>
@@ -216,7 +286,9 @@ function TreeNode(props: {
             <span class="chev-spacer" />
             <Icon name={fileTypeIcon(props.entry.name)} size={12} class="type-icon" />
           </Show>
-          <span class="tree-name" title={props.entry.path}>{props.entry.name}</span>
+          <span class="tree-name" title={props.entry.path}>
+            {props.entry.name}
+          </span>
           <Show when={change()}>{(file) => <em class={"badge " + file().status}>{file().status}</em>}</Show>
         </button>
       </li>
@@ -241,7 +313,12 @@ function fileTypeIcon(name: string): IconName {
   const lower = name.toLowerCase();
   if (/\.(png|jpe?g|gif|svg|webp|ico|bmp)$/.test(lower)) return "image";
   if (/\.(sh|bash|zsh|bat|cmd|ps1)$/.test(lower)) return "script";
-  if (/\.(json|toml|ya?ml|ini|cfg|conf|env)$/.test(lower) || lower === "dockerfile" || lower.startsWith("makefile")) return "config";
+  if (
+    /\.(json|toml|ya?ml|ini|cfg|conf|env)$/.test(lower) ||
+    lower === "dockerfile" ||
+    lower.startsWith("makefile")
+  )
+    return "config";
   if (/\.(ts|tsx|js|jsx|mjs|cjs|rs|py|go|c|cc|cpp|h|hpp|java|kt|cs|rb|php|swift)$/.test(lower)) return "code";
   if (/\.(md|txt|rst|adoc)$/.test(lower)) return "file";
   return "file";

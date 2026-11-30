@@ -424,10 +424,20 @@ function BranchForm() {
       onSubmit={(event) => {
         event.preventDefault();
         setDialog(null);
-        void runOp("Creating branch", () => rpc("createBranch", { repo: state.repo, name: name(), checkout: checkout() }));
+        void runOp("Creating branch", () =>
+          rpc("createBranch", {
+            repo: state.repo,
+            name: name(),
+            checkout: checkout(),
+            from: state.selectedCommit,
+          }),
+        );
       }}
     >
       <h2>New branch</h2>
+      <Show when={state.selectedCommit}>
+        <p class="hint">Starts at {state.selectedCommit?.slice(0, 7)} (selected commit).</p>
+      </Show>
       <label>
         Name
         <input value={name()} onInput={(event) => setName(event.currentTarget.value)} />

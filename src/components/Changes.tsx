@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
 import {
@@ -15,9 +15,15 @@ import {
   toast,
   toggleChangePick,
 } from "../store";
-import type { FileChange } from "../types";
+import type { CommitFile, FileChange } from "../types";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 
 export function Changes() {
+  const [menu, setMenu] = createSignal<
+    | { kind: "change"; x: number; y: number; file: FileChange }
+    | { kind: "commit"; x: number; y: number; file: CommitFile }
+    | null
+  >(null);
   const viewingCommit = () => state.selectedCommit !== null;
   const commit = () => state.commits.find((item) => item.hash === state.selectedCommit);
   const work = () => state.status?.files ?? [];
@@ -31,6 +37,108 @@ export function Changes() {
   const modelReady = () => state.providers.some((provider) => provider.id === "openai" && provider.available);
   const picks = () => state.changePicks;
   const pickedList = () => Object.keys(picks()).filter((path) => picks()[path]);
+
+  function changeMenuItems(file: FileChange): ContextMenuItem[] {
+    const items: ContextMenuItem[] = [
+      {
+        id: "diff",
+        label: "View diff",
+        run: () => selectPath(file.path, file.staged && !file.unstaged),
+      },
+      {
+        id: "edit",
+        label: "Edit",
+        run: () => openEditor(file.path),
+      },
+      {
+        id: "copy",
+        label: "Copy path",
+        run: () => {
+          void navigator.clipboard.writeText(file.path).then(
+            () => toast("Path copied"),
+            () => toast("Could not copy path", "error"),
+          );
+        },
+      },
+    ];
+    if (file.conflicted) {
+      items.push({ id: "sep", label: "", separator: true });
+      items.push({
+        id: "ours",
+        label: "Keep current",
+        run: () =>
+          void runOp("Keeping current", () =>
+            rpc("conflictTake", { repo: state.repo, path: file.path, side: "ours" }),
+          ),
+      });
+      items.push({
+        id: "theirs",
+        label: "Take incoming",
+        run: () =>
+          void runOp("Taking incoming", () =>
+            rpc("conflictTake", { repo: state.repo, path: file.path, side: "theirs" }),
+          ),
+      });
+    } else {
+      items.push({ id: "sep", label: "", separator: true });
+      if (file.unstaged || file.untracked) {
+        items.push({
+          id: "stage",
+          label: "Stage",
+          run: () =>
+            void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [file.path] })).then(() =>
+              autoDraftMessage(),
+            ),
+        });
+      }
+      if (file.staged) {
+        items.push({
+          id: "unstage",
+          label: "Unstage",
+          run: () => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [file.path] })),
+        });
+      }
+      items.push({
+        id: "discard",
+        label: "Discard…",
+        danger: true,
+        run: () =>
+          ask({
+            title: `Discard changes to ${file.path}?`,
+            body: "Uncommitted work in this path is thrown away. This cannot be undone.",
+            label: "Discard",
+            danger: true,
+            run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [file.path] })),
+          }),
+      });
+    }
+    return items;
+  }
+
+  function commitFileMenuItems(file: CommitFile): ContextMenuItem[] {
+    return [
+      {
+        id: "diff",
+        label: "View diff",
+        run: () => selectPath(file.path, false),
+      },
+      {
+        id: "edit",
+        label: "Edit",
+        run: () => openEditor(file.path),
+      },
+      {
+        id: "copy",
+        label: "Copy path",
+        run: () => {
+          void navigator.clipboard.writeText(file.path).then(
+            () => toast("Path copied"),
+            () => toast("Could not copy path", "error"),
+          );
+        },
+      },
+    ];
+  }
 
   return (
     <aside class="changes">
@@ -237,7 +345,15 @@ export function Changes() {
           <For each={state.commitFiles}>
             {(file) => (
               <li classList={{ selected: state.selectedPath === file.path }}>
-                <button type="button" class="file-main" onClick={() => selectPath(file.path, false)}>
+                <button
+                  type="button"
+                  class="file-main"
+                  onClick={() => selectPath(file.path, false)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenu({ kind: "commit", x: event.clientX, y: event.clientY, file });
+                  }}
+                >
                   <em data-status={file.status}>{file.status}</em>
                   <span title={file.path}>{file.path}</span>
                 </button>
@@ -284,13 +400,20 @@ export function Changes() {
         </Show>
 
         <div class="change-scroll">
-          <ChangeSection title="Conflicts" files={conflicts()} empty="" actionLabel="" />
+          <ChangeSection
+            title="Conflicts"
+            files={conflicts()}
+            empty=""
+            actionLabel=""
+            onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
+          />
           <ChangeSection
             title="Staged"
             files={staged()}
             empty="Nothing staged yet."
             actionLabel="Unstage"
             onAction={(paths) => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths }))}
+            onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
           />
           <ChangeSection
             title="Unstaged"
@@ -300,6 +423,7 @@ export function Changes() {
             onAction={(paths) =>
               void runOp("Staging", () => rpc("stage", { repo: state.repo, paths })).then(() => autoDraftMessage())
             }
+            onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
           />
           <ChangeSection
             title="Untracked"
@@ -309,6 +433,7 @@ export function Changes() {
             onAction={(paths) =>
               void runOp("Staging", () => rpc("stage", { repo: state.repo, paths })).then(() => autoDraftMessage())
             }
+            onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
           />
           <Show when={work().length === 0}>
             <p class="hint">Working tree is clean.</p>
@@ -397,6 +522,20 @@ export function Changes() {
           </button>
         </form>
       </Show>
+      <Show when={menu()}>
+        {(item) => (
+          <ContextMenu
+            x={item().x}
+            y={item().y}
+            items={
+              item().kind === "change"
+                ? changeMenuItems(item().file as FileChange)
+                : commitFileMenuItems(item().file as CommitFile)
+            }
+            onClose={() => setMenu(null)}
+          />
+        )}
+      </Show>
     </aside>
   );
 }
@@ -407,6 +546,7 @@ function ChangeSection(props: {
   empty: string;
   actionLabel: string;
   onAction?: (paths: string[]) => void;
+  onMenu?: (event: MouseEvent, file: FileChange) => void;
 }) {
   if (props.files.length === 0 && !props.empty) return null;
   return (
@@ -440,6 +580,10 @@ function ChangeSection(props: {
                 type="button"
                 class="file-main"
                 onClick={() => selectPath(file.path, file.staged && !file.unstaged)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  props.onMenu?.(event, file);
+                }}
               >
                 <em data-status={file.status}>{file.status}</em>
                 <span title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>{file.path}</span>

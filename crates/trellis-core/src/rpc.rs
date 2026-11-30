@@ -250,6 +250,14 @@ struct CreateBranchArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct ResetArgs {
+    repo: String,
+    rev: String,
+    mode: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct DeleteBranchArgs {
     repo: String,
     name: String,
@@ -704,6 +712,10 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             json!(write::cherry_pick(&args.repo, &args.rev)?)
         }
         "undoLastCommit" => json!(write::undo_last_commit(&decode::<RepoArgs>(args)?.repo)?),
+        "resetTo" => {
+            let args = decode::<ResetArgs>(args)?;
+            json!(write::reset_to(&args.repo, &args.rev, &args.mode)?)
+        }
         "conflictTake" => {
             let args = decode::<ConflictArgs>(args)?;
             write::conflict_take(&args.repo, &args.path, &args.side)?;

@@ -1,4 +1,4 @@
-import { For, onMount, Show } from "solid-js";
+import { createSignal, For, onMount, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
 import { Icon, type IconName } from "../icons";
@@ -15,9 +15,20 @@ import {
   setDialog,
   setState,
   state,
+  toast,
 } from "../store";
-import type { SidebarTab } from "../types";
+import type { Branch, ReflogEntry, SidebarTab, Stash, TagInfo, WorktreeInfo } from "../types";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { FileExplorer } from "./FileExplorer";
+
+type SideMenu =
+  | { kind: "branch"; x: number; y: number; branch: Branch }
+  | { kind: "tag"; x: number; y: number; tag: TagInfo }
+  | { kind: "stash"; x: number; y: number; stash: Stash }
+  | { kind: "remote"; x: number; y: number; name: string; url: string }
+  | { kind: "worktree"; x: number; y: number; tree: WorktreeInfo }
+  | { kind: "reflog"; x: number; y: number; entry: ReflogEntry }
+  | { kind: "submodule"; x: number; y: number; path: string; status: string };
 
 const TABS: { id: SidebarTab; label: string; icon: IconName }[] = [
   { id: "files", label: "Files", icon: "folder" },
@@ -32,12 +43,262 @@ const TABS: { id: SidebarTab; label: string; icon: IconName }[] = [
 ];
 
 export function Sidebar() {
+  const [menu, setMenu] = createSignal<SideMenu | null>(null);
+
   onMount(() => {
     if (state.sidebar === "reflog") void loadReflog();
     if (state.sidebar === "worktrees") void loadWorktrees();
     if (state.sidebar === "lfs") void loadLfs();
     if (state.sidebar === "submodules") void loadSubmodules();
   });
+
+  function menuItems(item: SideMenu): ContextMenuItem[] {
+    if (item.kind === "branch") {
+      const branch = item.branch;
+      return [
+        {
+          id: "switch",
+          label: "Switch to branch",
+          disabled: branch.current,
+          run: () => void runOp("Switching", () => rpc("switchBranch", { repo: state.repo, name: branch.name })),
+        },
+        {
+          id: "copy",
+          label: "Copy name",
+          run: () => {
+            void navigator.clipboard.writeText(branch.name).then(
+              () => toast("Branch name copied"),
+              () => toast("Could not copy", "error"),
+            );
+          },
+        },
+        {
+          id: "rebase",
+          label: "Rebase onto…",
+          run: () => setDialog({ type: "rebase", onto: branch.name }),
+        },
+        { id: "sep", label: "", separator: true },
+        {
+          id: "delete",
+          label: "Delete…",
+          danger: true,
+          disabled: branch.current,
+          run: () =>
+            ask({
+              title: `Delete ${branch.name}?`,
+              body: "The branch pointer is removed. Commits stay reachable from the reflog until Git prunes them.",
+              label: "Delete branch",
+              danger: true,
+              run: () =>
+                runOp("Deleting branch", () =>
+                  rpc("deleteBranch", { repo: state.repo, name: branch.name, force: false }),
+                ),
+            }),
+        },
+      ];
+    }
+    if (item.kind === "tag") {
+      const tag = item.tag;
+      return [
+        {
+          id: "view",
+          label: "View commit",
+          run: () => void selectCommit(tag.hash),
+        },
+        {
+          id: "checkout",
+          label: "Check out…",
+          run: () =>
+            ask({
+              title: `Check out tag ${tag.name}?`,
+              body: "HEAD becomes detached at this tag.",
+              label: "Check out",
+              run: () => runOp("Checking out", () => rpc("detach", { repo: state.repo, rev: tag.hash })),
+            }),
+        },
+        {
+          id: "copy",
+          label: "Copy name",
+          run: () => {
+            void navigator.clipboard.writeText(tag.name).then(
+              () => toast("Tag name copied"),
+              () => toast("Could not copy", "error"),
+            );
+          },
+        },
+        { id: "sep", label: "", separator: true },
+        {
+          id: "delete",
+          label: "Delete…",
+          danger: true,
+          run: () =>
+            ask({
+              title: `Delete tag ${tag.name}?`,
+              body: "This removes the local tag only.",
+              label: "Delete tag",
+              danger: true,
+              run: () => runOp("Deleting tag", () => rpc("deleteTag", { repo: state.repo, name: tag.name })),
+            }),
+        },
+      ];
+    }
+    if (item.kind === "stash") {
+      const stash = item.stash;
+      return [
+        {
+          id: "apply",
+          label: "Apply",
+          run: () => void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index })),
+        },
+        {
+          id: "pop",
+          label: "Pop…",
+          run: () =>
+            ask({
+              title: "Pop this stash?",
+              body: "The stash is applied and then removed.",
+              label: "Pop stash",
+              run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: stash.index })),
+            }),
+        },
+        { id: "sep", label: "", separator: true },
+        {
+          id: "drop",
+          label: "Drop…",
+          danger: true,
+          run: () =>
+            ask({
+              title: "Drop this stash?",
+              body: "The stashed changes are discarded.",
+              label: "Drop stash",
+              danger: true,
+              run: () => runOp("Dropping stash", () => rpc("stashDrop", { repo: state.repo, index: stash.index })),
+            }),
+        },
+      ];
+    }
+    if (item.kind === "remote") {
+      return [
+        {
+          id: "fetch",
+          label: "Fetch",
+          run: () => void runOp("Fetching", () => rpc("fetch", { repo: state.repo, remote: item.name })),
+        },
+        {
+          id: "copy",
+          label: "Copy URL",
+          run: () => {
+            void navigator.clipboard.writeText(item.url).then(
+              () => toast("Remote URL copied"),
+              () => toast("Could not copy", "error"),
+            );
+          },
+        },
+      ];
+    }
+    if (item.kind === "worktree") {
+      const tree = item.tree;
+      return [
+        {
+          id: "open",
+          label: "Open worktree",
+          disabled: tree.current,
+          run: () => void openRepo(tree.path),
+        },
+        {
+          id: "copy",
+          label: "Copy path",
+          run: () => {
+            void navigator.clipboard.writeText(tree.path).then(
+              () => toast("Path copied"),
+              () => toast("Could not copy", "error"),
+            );
+          },
+        },
+        { id: "sep", label: "", separator: true },
+        {
+          id: "remove",
+          label: "Remove…",
+          danger: true,
+          disabled: tree.current || tree.bare,
+          run: () =>
+            ask({
+              title: "Remove this worktree?",
+              body: `Deletes the worktree registration for ${tree.path}. Use force only if the folder still has uncommitted work.`,
+              label: "Remove",
+              danger: true,
+              run: () =>
+                runOp("Removing worktree", () =>
+                  rpc("removeWorktree", { repo: state.repo, path: tree.path, force: true }),
+                ).then(() => loadWorktrees()),
+            }),
+        },
+      ];
+    }
+    if (item.kind === "reflog") {
+      const entry = item.entry;
+      return [
+        {
+          id: "view",
+          label: "View commit",
+          run: () => void selectCommit(entry.hash),
+        },
+        {
+          id: "copy",
+          label: "Copy hash",
+          run: () => {
+            void navigator.clipboard.writeText(entry.hash).then(
+              () => toast("Hash copied"),
+              () => toast("Could not copy", "error"),
+            );
+          },
+        },
+        {
+          id: "checkout",
+          label: "Check out…",
+          run: () =>
+            ask({
+              title: "Check out this reflog entry?",
+              body: `${entry.hash.slice(0, 7)} — ${entry.message}\n\nHEAD becomes detached.`,
+              label: "Check out",
+              run: () => runOp("Checking out", () => rpc("detach", { repo: state.repo, rev: entry.hash })),
+            }),
+        },
+        {
+          id: "cherry",
+          label: "Cherry-pick…",
+          run: () =>
+            ask({
+              title: "Cherry-pick this commit?",
+              body: `${entry.hash.slice(0, 7)} — ${entry.message}`,
+              label: "Cherry-pick",
+              run: () =>
+                runOp("Cherry-picking", () => rpc("cherryPick", { repo: state.repo, rev: entry.hash })),
+            }),
+        },
+      ];
+    }
+    const path = item.path;
+    return [
+      {
+        id: "open",
+        label: "Open submodule",
+        run: () => {
+          if (!state.repo) return;
+          const sep = state.repo.includes("\\") ? "\\" : "/";
+          void openRepo(`${state.repo}${sep}${path}`);
+        },
+      },
+      {
+        id: "update",
+        label: "Update",
+        run: () =>
+          void runOp("Updating submodule", () =>
+            rpc("submoduleUpdate", { repo: state.repo, path }),
+          ).then(() => loadSubmodules()),
+      },
+    ];
+  }
 
   const count = (id: SidebarTab) => {
     if (id === "branches") return state.branches.length || undefined;
@@ -100,6 +361,10 @@ export function Sidebar() {
                     type="button"
                     disabled={branch.current}
                     onClick={() => void runOp("Switching", () => rpc("switchBranch", { repo: state.repo, name: branch.name }))}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenu({ kind: "branch", x: event.clientX, y: event.clientY, branch });
+                    }}
                   >
                     <strong>{branch.name}</strong>
                     <span>{branch.upstream ?? branch.short}</span>
@@ -136,7 +401,14 @@ export function Sidebar() {
             <For each={state.tags}>
               {(tag) => (
                 <li>
-                  <button type="button" onClick={() => void selectCommit(tag.hash)}>
+                  <button
+                    type="button"
+                    onClick={() => void selectCommit(tag.hash)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenu({ kind: "tag", x: event.clientX, y: event.clientY, tag });
+                    }}
+                  >
                     <strong>{tag.name}</strong>
                     <span>{tag.short}</span>
                   </button>
@@ -208,7 +480,12 @@ export function Sidebar() {
           <ul class="side-list">
             <For each={state.stashes}>
               {(stash) => (
-                <li>
+                <li
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenu({ kind: "stash", x: event.clientX, y: event.clientY, stash });
+                  }}
+                >
                   <div class="stack">
                     <strong>{stash.message}</strong>
                     <span>
@@ -268,7 +545,18 @@ export function Sidebar() {
           <ul class="side-list">
             <For each={state.remotes}>
               {(remote) => (
-                <li>
+                <li
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenu({
+                      kind: "remote",
+                      x: event.clientX,
+                      y: event.clientY,
+                      name: remote.name,
+                      url: remote.fetchUrl,
+                    });
+                  }}
+                >
                   <div class="stack">
                     <strong>{remote.name}</strong>
                     <span>{remote.fetchUrl}</span>
@@ -294,7 +582,15 @@ export function Sidebar() {
             <For each={state.worktrees}>
               {(tree) => (
                 <li classList={{ current: tree.current }}>
-                  <button type="button" disabled={tree.current} onClick={() => void openRepo(tree.path)}>
+                  <button
+                    type="button"
+                    disabled={tree.current}
+                    onClick={() => void openRepo(tree.path)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenu({ kind: "worktree", x: event.clientX, y: event.clientY, tree });
+                    }}
+                  >
                     <strong>{tree.branch ?? "(detached)"}</strong>
                     <span>
                       {tree.short} · {tree.path}
@@ -362,6 +658,16 @@ export function Sidebar() {
                             if (!state.repo) return;
                             const sep = state.repo.includes("\\") ? "\\" : "/";
                             void openRepo(`${state.repo}${sep}${mod.path}`);
+                          }}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            setMenu({
+                              kind: "submodule",
+                              x: event.clientX,
+                              y: event.clientY,
+                              path: mod.path,
+                              status: mod.status,
+                            });
                           }}
                         >
                           <strong>{mod.path}</strong>
@@ -544,7 +850,14 @@ export function Sidebar() {
             <For each={state.reflog}>
               {(entry) => (
                 <li>
-                  <button type="button" onClick={() => void selectCommit(entry.hash)}>
+                  <button
+                    type="button"
+                    onClick={() => void selectCommit(entry.hash)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenu({ kind: "reflog", x: event.clientX, y: event.clientY, entry });
+                    }}
+                  >
                     <strong>{entry.message}</strong>
                     <span>
                       {entry.hash.slice(0, 7)} · {relativeTime(entry.at)}
@@ -556,6 +869,16 @@ export function Sidebar() {
           </ul>
         </Show>
       </div>
+      <Show when={menu()}>
+        {(item) => (
+          <ContextMenu
+            x={item().x}
+            y={item().y}
+            items={menuItems(item())}
+            onClose={() => setMenu(null)}
+          />
+        )}
+      </Show>
     </aside>
   );
 }

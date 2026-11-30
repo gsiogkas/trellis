@@ -411,6 +411,23 @@ pub fn undo_last_commit(repo: &str) -> Result<String> {
     Ok(combined(&out))
 }
 
+pub fn reset_to(repo: &str, rev: &str, mode: &str) -> Result<String> {
+    let flag = match mode {
+        "soft" => "--soft",
+        "mixed" => "--mixed",
+        "hard" => "--hard",
+        other => {
+            return Err(Error::msg(format!(
+                "reset mode must be soft, mixed, or hard (got {other})"
+            )));
+        }
+    };
+    let git = Git::open(repo)?;
+    let hash = git.verify_commit(rev)?;
+    let out = git.run(&["reset", flag, &hash])?;
+    Ok(combined(&out))
+}
+
 pub fn add_worktree(
     repo: &str,
     path: &str,
@@ -542,6 +559,24 @@ mod tests {
         assert_eq!(summary.branch.as_deref(), Some("feature"));
         switch_branch(&root, "main").unwrap();
         delete_branch(&root, "feature", false).unwrap();
+    }
+
+    #[test]
+    fn resets_soft_to_prior_commit() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        stage(&root, &["a.txt".into()]).unwrap();
+        commit(&root, "first", false).unwrap();
+        let first = read::summary(&root).unwrap().head.expect("head after first");
+        std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
+        stage(&root, &["a.txt".into()]).unwrap();
+        commit(&root, "second", false).unwrap();
+        reset_to(&root, &first, "soft").unwrap();
+        let summary = read::summary(&root).unwrap();
+        assert_eq!(summary.head.as_deref(), Some(first.as_str()));
+        let status = status(&root).unwrap();
+        assert!(status.files.iter().any(|file| file.path == "a.txt" && file.staged));
     }
 
     #[test]

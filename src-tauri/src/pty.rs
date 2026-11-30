@@ -55,6 +55,13 @@ pub fn pty_start(
         CommandBuilder::new(shell)
     };
     cmd.cwd(&cwd);
+    // Interactive shells (fish/zsh prompts, tput, truecolor) need a real TERM.
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("COLORTERM", "truecolor");
+    cmd.env("TERM_PROGRAM", "Trellis");
+    if std::env::var_os("LANG").is_none() {
+        cmd.env("LANG", "C.UTF-8");
+    }
 
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     let killer = child.clone_killer();

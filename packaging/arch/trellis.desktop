@@ -7,5 +7,5 @@ Exec=trellis
 Icon=trellis
 Terminal=false
 Categories=Development;RevisionControl;
-StartupWMClass=trellis
+StartupWMClass=dev.cvrlab.trellis
 Keywords=git;vcs;
