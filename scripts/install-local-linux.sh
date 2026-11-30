@@ -29,9 +29,24 @@ for arg in "$@"; do
   esac
 done
 
-BIN_SRC="${ROOT}/src-tauri/target/release/trellis"
 ICON_SRC="${ROOT}/src-tauri/icons/128x128.png"
 DESKTOP_NAME="dev.cvrlab.trellis.desktop"
+
+find_binary() {
+  # Workspace Cargo target (common) or crate-local target.
+  local candidates=(
+    "${ROOT}/target/release/trellis"
+    "${ROOT}/src-tauri/target/release/trellis"
+  )
+  local path
+  for path in "${candidates[@]}"; do
+    if [[ -x "$path" ]]; then
+      echo "$path"
+      return 0
+    fi
+  done
+  return 1
+}
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
   echo "==> Building release binary (no installer bundles)…"
@@ -42,8 +57,11 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
   npm run tauri build -- --no-bundle
 fi
 
-if [[ ! -x "$BIN_SRC" ]]; then
-  echo "Missing binary: $BIN_SRC" >&2
+BIN_SRC="$(find_binary || true)"
+if [[ -z "${BIN_SRC}" ]]; then
+  echo "Missing release binary. Expected one of:" >&2
+  echo "  ${ROOT}/target/release/trellis" >&2
+  echo "  ${ROOT}/src-tauri/target/release/trellis" >&2
   echo "Run without --skip-build first." >&2
   exit 1
 fi
@@ -54,6 +72,7 @@ ICON_DIR="${PREFIX}/share/icons/hicolor/128x128/apps"
 mkdir -p "$BIN_DIR" "$APP_DIR" "$ICON_DIR"
 
 echo "==> Installing to ${PREFIX}…"
+echo "    binary: ${BIN_SRC}"
 install -Dm755 "$BIN_SRC" "${BIN_DIR}/trellis"
 
 if [[ -f "$ICON_SRC" ]]; then
@@ -61,16 +80,21 @@ if [[ -f "$ICON_SRC" ]]; then
 fi
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+# Absolute Exec so desktop menus find the app even when ~/.local/bin is not in the
+# session PATH used by the launcher.
 cat > "${APP_DIR}/${DESKTOP_NAME}" <<EOF
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=Trellis
 GenericName=Git client
 Comment=Fast cross-platform Git client
-Exec=trellis
+Exec=${BIN_DIR}/trellis
+TryExec=${BIN_DIR}/trellis
 Icon=trellis
 Terminal=false
 Categories=Development;RevisionControl;
+StartupNotify=true
 StartupWMClass=trellis
 Keywords=git;vcs;
 X-Trellis-Version=${VERSION}
@@ -85,8 +109,10 @@ fi
 
 echo
 echo "Installed Trellis ${VERSION} → ${BIN_DIR}/trellis"
+echo "Desktop entry → ${APP_DIR}/${DESKTOP_NAME}"
 if [[ ":$PATH:" != *":${BIN_DIR}:"* ]]; then
   echo "Add ${BIN_DIR} to PATH (e.g. export PATH=\"\$HOME/.local/bin:\$PATH\")."
 fi
-echo "Launch with: trellis"
+echo "Launch from the app menu (search “Trellis”) or run: trellis"
+echo "If the menu entry is missing, log out/in once or run: update-desktop-database ~/.local/share/applications"
 echo "After code changes, re-run: npm run install:local"

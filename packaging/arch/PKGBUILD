@@ -42,7 +42,16 @@ build() {
 
 package() {
   cd "${_repo}"
-  install -Dm755 src-tauri/target/release/trellis "${pkgdir}/usr/bin/trellis"
+  local bin=""
+  if [[ -x target/release/trellis ]]; then
+    bin=target/release/trellis
+  elif [[ -x src-tauri/target/release/trellis ]]; then
+    bin=src-tauri/target/release/trellis
+  else
+    echo "trellis binary not found under target/release/" >&2
+    return 1
+  fi
+  install -Dm755 "${bin}" "${pkgdir}/usr/bin/trellis"
   if [[ -f src-tauri/icons/128x128.png ]]; then
     install -Dm644 src-tauri/icons/128x128.png \
       "${pkgdir}/usr/share/icons/hicolor/128x128/apps/trellis.png"

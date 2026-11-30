@@ -74,7 +74,7 @@ npm install
 npm run install:local
 ```
 
-That builds a release binary and installs into `~/.local` (`bin/trellis`, a `.desktop` entry, and an icon). Ensure `~/.local/bin` is on your `PATH`, then start **Trellis** from the app menu or run `trellis`.
+That builds a release binary and installs into `~/.local` (`bin/trellis`, a `.desktop` entry, and an icon). Ensure `~/.local/bin` is on your `PATH`, then start **Trellis** from the app menu (search “Trellis”) or run `trellis`.
 
 After you pull or edit code, update the installed app with the same command:
 
@@ -83,6 +83,8 @@ npm run install:local
 ```
 
 Use `npm run install:local -- --skip-build` to re-copy the last release binary without compiling.
+
+If the menu entry does not appear immediately, run `update-desktop-database ~/.local/share/applications` or log out and back in once.
 
 **System package** (pacman, installs under `/usr`):
 
