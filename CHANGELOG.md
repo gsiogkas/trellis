@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1
+
+- Opening another repository clears the previous workspace and ignores stale refresh results so the UI switches to the new folder.
+- Window / favicon use the Trellis mark instead of the old default Tauri logo.
+
 ## 0.20.0
 
 - Ready-state accent on ribbon and key actions so available operations are obvious; unavailable ones stay muted and disabled.

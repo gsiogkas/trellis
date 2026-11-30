@@ -219,12 +219,22 @@ export async function openRepo(path: string) {
     return;
   }
   const previous = state.repo;
+  const previousSummary = state.summary;
   setState({ loading: true, busy: "Opening repository" });
   try {
     const top = await rpc<string>("discover", { path: trimmed });
     await rpc("remember", { path: top });
+    // Clear the previous workspace immediately so a late refresh for the old
+    // repo cannot leave stale history/files on screen.
     setState({
       repo: top,
+      summary: null,
+      status: null,
+      commits: [],
+      branches: [],
+      tags: [],
+      remotes: [],
+      stashes: [],
       selectedCommit: null,
       selectedPath: null,
       commitFiles: [],
@@ -239,14 +249,18 @@ export async function openRepo(path: string) {
       lfs: null,
       bisect: null,
       submodules: null,
+      worktrees: [],
+      reflog: [],
       watchToken: "",
       changePicks: {},
       commitMessage: "",
       messageEdited: false,
       messageSuggested: false,
       centerMode: "diff",
+      assistText: "",
     });
     await refresh();
+    if (state.repo !== top) return;
     await autoDraftMessage();
     await loadRecent();
     if (state.sidebar === "lfs") await loadLfs();
@@ -255,7 +269,10 @@ export async function openRepo(path: string) {
     if (state.sidebar === "reflog") await loadReflog();
     setDialog(null);
   } catch (error) {
-    setState("repo", previous);
+    setState({
+      repo: previous,
+      summary: previousSummary,
+    });
     const message = errorText(error);
     if (isNotGitRepoMessage(message)) {
       ask({
@@ -289,15 +306,17 @@ function isNotGitRepoMessage(message: string) {
 }
 
 export async function refresh(options: { silent?: boolean } = {}) {
-  if (!state.repo) return;
+  const repo = state.repo;
+  if (!repo) return;
   const inherited = state.busy;
   if (!options.silent && !inherited) setState("busy", "Refreshing");
   try {
     const snap = await rpc<Snapshot>("workspace", {
-      repo: state.repo,
+      repo,
       limit: state.logLimit,
       all: state.logAll,
     });
+    if (state.repo !== repo) return;
     const selectedStillThere =
       state.selectedPath &&
       (state.selectedCommit
@@ -305,10 +324,11 @@ export async function refresh(options: { silent?: boolean } = {}) {
         : snap.status.files.some((file) => file.path === state.selectedPath));
     let watchToken = state.watchToken;
     try {
-      watchToken = (await rpc<WatchStamp>("watchStamp", { repo: state.repo })).token;
+      watchToken = (await rpc<WatchStamp>("watchStamp", { repo })).token;
     } catch {
       /* stamp is best-effort for auto-refresh */
     }
+    if (state.repo !== repo) return;
     setState({
       summary: snap.summary,
       status: snap.status,
@@ -323,22 +343,26 @@ export async function refresh(options: { silent?: boolean } = {}) {
     if (state.selectedCommit) {
       await loadCommitFiles(state.selectedCommit);
     }
+    if (state.repo !== repo) return;
     if (state.sidebar === "reflog") await loadReflog();
     if (state.sidebar === "worktrees") await loadWorktrees();
     if (state.sidebar === "submodules") await loadSubmodules();
     if (snap.summary.bisectInProgress) await loadBisect();
     else setState("bisect", null);
   } catch (error) {
+    if (state.repo !== repo) return;
     if (!options.silent) toast(errorText(error), "error");
   } finally {
-    if (!options.silent && !inherited) setState("busy", null);
+    if (!options.silent && !inherited && state.repo === repo) setState("busy", null);
   }
 }
 
 export async function pollWatch() {
-  if (!state.repo || state.busy || state.loading || document.hidden) return;
+  const repo = state.repo;
+  if (!repo || state.busy || state.loading || document.hidden) return;
   try {
-    const stamp = await rpc<WatchStamp>("watchStamp", { repo: state.repo });
+    const stamp = await rpc<WatchStamp>("watchStamp", { repo });
+    if (state.repo !== repo) return;
     if (!state.watchToken) {
       setState("watchToken", stamp.token);
       return;

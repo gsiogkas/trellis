@@ -33,18 +33,28 @@ ICON_SRC="${ROOT}/src-tauri/icons/128x128.png"
 DESKTOP_NAME="dev.cvrlab.trellis.desktop"
 
 find_binary() {
-  # Workspace Cargo target (common) or crate-local target.
+  # Prefer the newest executable among known Cargo output dirs.
   local candidates=(
     "${ROOT}/target/release/trellis"
     "${ROOT}/src-tauri/target/release/trellis"
   )
-  local path
+  if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
+    candidates+=("${CARGO_TARGET_DIR}/release/trellis")
+  fi
+  local path best="" best_mtime=0 mtime
   for path in "${candidates[@]}"; do
     if [[ -x "$path" ]]; then
-      echo "$path"
-      return 0
+      mtime=$(stat -c %Y "$path" 2>/dev/null || stat -f %m "$path" 2>/dev/null || echo 0)
+      if [[ "$mtime" -ge "$best_mtime" ]]; then
+        best=$path
+        best_mtime=$mtime
+      fi
     fi
   done
+  if [[ -n "$best" ]]; then
+    echo "$best"
+    return 0
+  fi
   return 1
 }
 

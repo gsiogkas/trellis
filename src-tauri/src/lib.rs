@@ -14,8 +14,19 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            {
+                use tauri::Manager;
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                // Ensure the window chrome uses the Trellis mark (not the old HTML favicon).
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Ok(icon) =
+                        tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))
+                    {
+                        let _ = window.set_icon(icon);
+                    }
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![rpc])

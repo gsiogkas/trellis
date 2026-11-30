@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Trellis">
+  <rect width="128" height="128" rx="28" fill="#16181c"/>
+  <g stroke="#4a5160" stroke-width="4.5" stroke-linecap="round" fill="none">
+    <line x1="40" y1="30" x2="40" y2="98"/>
+    <line x1="64" y1="30" x2="64" y2="98"/>
+    <line x1="88" y1="30" x2="88" y2="98"/>
+    <line x1="30" y1="48" x2="98" y2="48"/>
+    <line x1="30" y1="72" x2="98" y2="72"/>
+  </g>
+  <path
+    d="M42 94 C 54 72 70 56 90 34"
+    stroke="#3fbf7f"
+    stroke-width="7"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <path
+    d="M60 68 C 50 60 42 54 34 48"
+    stroke="#3fbf7f"
+    stroke-width="7"
+    stroke-linecap="round"
+    fill="none"
+  />
+</svg>

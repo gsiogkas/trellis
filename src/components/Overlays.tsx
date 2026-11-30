@@ -350,7 +350,9 @@ function PathForm(props: {
             type="button"
             onClick={() =>
               void pickDirectory().then((picked) => {
-                if (picked) void props.onSubmit(picked);
+                if (!picked) return;
+                setPath(picked);
+                void props.onSubmit(picked);
               })
             }
           >

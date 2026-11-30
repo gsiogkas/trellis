@@ -10,7 +10,7 @@
 # into /usr — use scripts/install-local-linux.sh for a user-local ~/.local install.
 
 pkgname=trellis
-pkgver=0.20.0
+pkgver=0.20.1
 pkgrel=1
 pkgdesc='Fast cross-platform Git client'
 arch=('x86_64' 'aarch64')
