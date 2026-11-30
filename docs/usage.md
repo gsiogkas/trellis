@@ -8,7 +8,7 @@ On the welcome screen, paste a repository folder and choose **Open**. **Browse**
 
 **Clone** needs a Git URL and an empty destination folder. **Init** creates a repository with `main` as the first branch.
 
-Recent folders are listed under the form. Opening a folder inside a work tree jumps to the repository root.
+Recent folders are listed under the form. Opening a folder inside a work tree jumps to the repository root. Open repos also appear as **tabs** at the top so you can switch without losing the list.
 
 ## Workspace modes
 
@@ -24,9 +24,9 @@ Stage & commit lives here: **Conflicts**, **Staged**, **Unstaged**, and **Untrac
 - **Stage hunk** / **Unstage hunk** applies just that hunk.
 - Click changed lines (`+` / `−`) to select them, then **Stage lines** / **Unstage lines**.
 - **Discard** throws away uncommitted work in that path (asks first).
-- Conflicted files offer **Current** (ours) and **Incoming** (theirs).
+- Conflicted files offer **Merge…** (ours / theirs / base / editable result), plus **Current** (ours) and **Incoming** (theirs).
 
-When you stage files, Trellis suggests a commit message. Keep it, edit it, or press **Suggest** again. **Ask model** uses the configured provider when a key is set. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits.
+When you stage files, Trellis suggests a commit message (summary + optional description). Keep it, edit it, or press **Suggest** again. **Ask model** uses the configured provider when a key is set. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits; Ctrl+Shift+Enter commits and pushes.
 
 ### History
 
@@ -46,11 +46,11 @@ The left **icon rail** picks **Files**, **Branches**, **Tags**, and the other vi
 
 ## Edit a file
 
-From the file explorer, the **Edit** tab in the main pane, or the command palette (**Edit file**), open a text file in the frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Working copy. Binary and oversized files stay outside the editor. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. Syntax highlighting is not included yet.
+From the file explorer, the **Edit** tab in the main pane, or the command palette (**Edit file**), open a text file in the frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Working copy. Binary and oversized files stay outside the editor. The editor and Diff use lightweight syntax coloring. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. On Diff, toggle **Whole file** for a full tinted view instead of hunk headers.
 
 ## Terminal
 
-**Terminal** in the main pane (or the toolbar) runs a non-interactive shell command in the repository folder and shows stdout/stderr. There is a 60s timeout; output is capped. Use your system terminal for interactive prompts and REPLs.
+**Terminal** in the main pane runs a non-interactive shell command in the repository folder and shows stdout/stderr (60s timeout; output capped). The toolbar **Folder** / **Editor** / **Terminal** buttons open the repo in the file manager, VS Code, or a system terminal. Use those for interactive prompts and REPLs.
 
 ## Branches, tags, stashes, remotes
 
@@ -70,21 +70,23 @@ Pick a view from the left rail.
 
 The top toolbar is the main action strip. Size is **Settings → Toolbar size** (compact icons, comfortable labels, or large ribbon — default large):
 
-- **Fetch** / **Pull** / **Push** (or **Publish**) / **Stash** / **Pop**
+- **Fetch** / **Pull** (strategy menu) / **Push** (or **Publish**, plus push-options ▾) / **Stash** / **Pop**
 - Repo name and branch pill (opens Branches); **New branch**
-- **Open**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**
+- **Open**, **Folder**, **Editor**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**, **Redo**
 
 Drag the vertical grips between the sidebar, Working copy/History column, and Diff to resize panes. In History, drag the grip above the commit detail to resize that block.
 
-**Insight** briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
+**Insight** briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md). Shortcuts and work profiles live under **Commands** / **Settings**.
 
 ## Fetch, pull, push, stash
 
 Toolbar actions light up in the accent color when they can run, and stay muted/disabled otherwise.
 
-**Fetch** prunes remote-tracking branches (needs a remote). **Pull** uses your Git `pull` settings, including rebase-if-configured (needs an upstream). **Push** updates the upstream when you are ahead; if the branch has no upstream, the button says **Publish** and runs `git push -u`.
+**Fetch** prunes remote-tracking branches (needs a remote). **Pull** remembers a strategy (default / ff / ff-only / rebase / fetch-all) from the toolbar menu or Settings. **Push** updates the upstream when you are ahead; if the branch has no upstream, the button says **Publish** and runs `git push -u`. The push ▾ menu adds force-with-lease / force / tags (force options ask first).
 
 **Stash** is enabled when the worktree is dirty. **Pop** applies and removes the latest stash when one exists. **Stashes** opens the sidebar list for Apply / Pop / Drop per entry, plus **Stash +untracked** and **Pop latest**.
+
+**Undo** / **Redo** walk the action stack (commits, branch switches). Soft-undo of the latest commit remains available when the stack is empty.
 
 Ahead and behind counts sit on the branch pill when an upstream exists.
 
