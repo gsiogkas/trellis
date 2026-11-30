@@ -244,6 +244,17 @@ export interface AssistSettings {
   apiKeyEnv: string;
 }
 
+export interface GitEngineStatus {
+  backend: string;
+  preferred: string;
+  systemGitAvailable: boolean;
+  systemGitVersion: string | null;
+  libgitAvailable: boolean;
+  needsChoice: boolean;
+  installUrl: string;
+  detail: string;
+}
+
 export interface ProviderInfo {
   id: string;
   name: string;
@@ -343,6 +354,7 @@ export type DialogRequest =
   | { type: "init"; path?: string }
   | { type: "explain" }
   | { type: "settings" }
+  | { type: "gitEngine" }
   | { type: "worktree" }
   | { type: "editor"; path?: string }
   | { type: "insight" }

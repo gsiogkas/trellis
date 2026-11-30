@@ -368,7 +368,7 @@ fn truncate(text: &str, max_chars: usize) -> String {
     cut
 }
 
-pub(crate) fn config_dir() -> std::path::PathBuf {
+pub fn config_dir() -> std::path::PathBuf {
     if let Some(dir) = std::env::var_os("TRELLIS_CONFIG_DIR") {
         return Path::new(&dir).to_path_buf();
     }

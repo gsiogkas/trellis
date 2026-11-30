@@ -10,6 +10,7 @@ import {
   bindEffects,
   commitNow,
   loadAssistMeta,
+  loadGitEngine,
   loadRecent,
   pollWatch,
   probeServer,
@@ -25,6 +26,7 @@ export default function App() {
     void probeServer();
     void loadRecent();
     void loadAssistMeta();
+    void loadGitEngine();
     let lastFocus = 0;
     const watchTimer = window.setInterval(() => void pollWatch(), 1500);
     const onKey = (event: KeyboardEvent) => {

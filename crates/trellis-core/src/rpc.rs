@@ -3,7 +3,9 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
-use crate::{VERSION, assist, bisect, files, lfs, read, rebase, recent, shell, submodules, write};
+use crate::{
+    VERSION, assist, bisect, engine, files, lfs, read, rebase, recent, shell, submodules, write,
+};
 use crate::model::RebaseStep;
 
 #[derive(Deserialize)]
@@ -338,6 +340,19 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "version" => {
             let _: Empty = decode(args)?;
             json!({ "name": "Trellis", "version": VERSION })
+        }
+        "gitEngine" => {
+            let _: Empty = decode(args)?;
+            json!(engine::status())
+        }
+        "chooseGitEngine" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct ChooseArgs {
+                backend: String,
+            }
+            let args = decode::<ChooseArgs>(args)?;
+            json!(engine::choose(&args.backend)?)
         }
         "discover" => json!(read::discover(&decode::<PathArgs>(args)?.path)?),
         "remember" => json!(recent::remember(&decode::<PathArgs>(args)?.path)?),

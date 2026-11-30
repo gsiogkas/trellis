@@ -1,15 +1,15 @@
 # Architecture
 
-Trellis is a desktop Git client. The interface is a SolidJS view. All Git work happens in Rust, through the `git` binary that is already installed.
+Trellis is a desktop Git client. The interface is a SolidJS view. Git work happens in Rust. The **default** engine is the system `git` binary. An optional **libgit2** engine covers local workflows when Git is missing or the user chooses it in Settings.
 
 ```
 SolidJS UI
    |  Tauri invoke("rpc")  or  POST /api/rpc
    v
 trellis-core::rpc
-   |  git --no-pager -C <repo> …
-   v
-system git
+   |  engine: system (default) | libgit
+   +-- git --no-pager -C <repo> …
+   +-- libgit2 (in-process; subset of operations)
 ```
 
 ## Crates
@@ -22,9 +22,11 @@ system git
 
 The UI never shells out. Both adapters send `{ cmd, args }` and get JSON back. Command names are the same in the desktop app and in the browser.
 
-## Why system Git
+## Why system Git (default)
 
-Reads and writes both use `git`. That keeps hooks, commit signing, SSH agents, credential helpers, and merge behavior aligned with the terminal. A library reimplementation would drift on exactly the operations people trust a GUI to get right.
+Reads and writes use `git` when the system engine is active. That keeps hooks, commit signing, SSH agents, credential helpers, and merge behavior aligned with the terminal.
+
+**libgit** is optional and non-default: offered when `git` is not on PATH, or chosen in Settings. It handles local status/history/diff/blame/stage/commit/branch for machines without Git. Clone, fetch/pull/push, LFS, interactive rebase, bisect, and submodule network ops still need system Git.
 
 Commands run off the UI thread. Network commands (fetch, pull, push, clone) time out. Diff and status output is capped so a huge file cannot pin the process.
 

@@ -331,6 +331,12 @@ pub fn delete_tag(repo: &str, name: &str) -> Result<()> {
 pub fn clone_repo(url: &str, dest: &str) -> Result<String> {
     check_url(url)?;
     check_fs_path(dest)?;
+    crate::engine::require_ready()?;
+    if crate::engine::uses_libgit() {
+        return Err(Error::msg(
+            "Clone needs system Git (credentials/SSH). Install Git or switch the Git engine in Settings.",
+        ));
+    }
     let destination = Path::new(dest);
     if destination.exists() {
         let mut entries = std::fs::read_dir(destination)?;
@@ -351,11 +357,18 @@ pub fn clone_repo(url: &str, dest: &str) -> Result<String> {
 
 pub fn init_repo(path: &str) -> Result<String> {
     check_fs_path(path)?;
+    crate::engine::require_ready()?;
     std::fs::create_dir_all(path)?;
-    exec_global(
-        &["init", "-b", "main", "--", path],
-        std::time::Duration::from_secs(30),
-    )?;
+    if crate::engine::uses_libgit() {
+        let mut opts = git2::RepositoryInitOptions::new();
+        opts.initial_head("main");
+        git2::Repository::init_opts(path, &opts).map_err(|e| Error::msg(e.message()))?;
+    } else {
+        exec_global(
+            &["init", "-b", "main", "--", path],
+            std::time::Duration::from_secs(30),
+        )?;
+    }
     discover_after(path)
 }
 

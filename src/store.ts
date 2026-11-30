@@ -4,6 +4,7 @@ import { errorText, rpc } from "./api";
 import type {
   AssistResponse,
   AssistSettings,
+  GitEngineStatus,
   CommitFile,
   CommitRow,
   ConfirmRequest,
@@ -83,6 +84,7 @@ export const [state, setState] = createStore({
   assistKind: "explain" as "commit" | "explain",
   providers: [] as ProviderInfo[],
   assistSettings: null as AssistSettings | null,
+  gitEngine: null as GitEngineStatus | null,
   historyRatio: 0.48,
   loading: false,
   serverOk: null as boolean | null,
@@ -624,6 +626,27 @@ export async function saveAssist(settings: AssistSettings) {
   await loadAssistMeta();
   toast("Assist settings saved");
   setDialog(null);
+}
+
+export async function loadGitEngine() {
+  try {
+    const status = await rpc<GitEngineStatus>("gitEngine", {});
+    setState("gitEngine", status);
+    if (status.needsChoice) {
+      setDialog({ type: "gitEngine" });
+    }
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+export async function chooseGitEngine(backend: "system" | "libgit") {
+  const status = await rpc<GitEngineStatus>("chooseGitEngine", { backend });
+  setState("gitEngine", status);
+  toast(status.detail);
+  setDialog(null);
+  return status;
 }
 
 export function toggleTheme() {

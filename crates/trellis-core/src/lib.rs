@@ -7,11 +7,13 @@
 mod assist;
 mod bisect;
 mod diffparse;
+mod engine;
 mod error;
 mod files;
 mod gitcmd;
 mod graph;
 mod lfs;
+mod libgit_exec;
 mod model;
 mod read;
 mod rebase;
@@ -25,6 +27,9 @@ mod write;
 mod testutil;
 
 pub use assist::{assist, providers, read_settings, write_settings};
+pub use engine::{
+    choose as choose_git_engine, status as git_engine_status, system_git_available,
+};
 pub use error::{Error, Result};
 pub use files::{image_diff, read_text_file, write_text_file};
 pub use lfs::{

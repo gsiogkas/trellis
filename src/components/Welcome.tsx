@@ -14,8 +14,8 @@ export function Welcome() {
         <p class="mark">Trellis</p>
         <h1>A graph for the work in front of you.</h1>
         <p class="lede">
-          Open a repository to review history, stage hunks, and commit. Fetch, pull, and push use the Git already
-          installed on this machine.
+          Open a repository to review history, stage hunks, and commit. Trellis uses system Git by default; if Git
+          is missing you can install it or switch to the built-in libgit engine.
         </p>
         <Show when={state.serverOk === false && !isTauri()}>
           <p class="banner">

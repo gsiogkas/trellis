@@ -2,12 +2,14 @@ import { createEffect, createMemo, createSignal, For, onMount, Show } from "soli
 import { errorText, isTauri, pickDirectory, rpc } from "../api";
 import {
   ask,
+  chooseGitEngine,
   clearQuery,
   commitNow,
   confirm,
   dialog,
   draftMessage,
   loadAssistMeta,
+  loadGitEngine,
   loadLfs,
   loadWorktrees,
   openEditor,
@@ -188,7 +190,8 @@ function commands(): Action[] {
     { id: "explain", label: "Explain changes", needsRepo: true, run: () => void draftMessage("heuristic", "explain") },
     { id: "insight", label: "Repository insight", needsRepo: true, run: () => void draftMessage("heuristic", "insight") },
     { id: "model", label: "Ask the configured model", needsRepo: true, run: () => void draftMessage("openai", "commit") },
-    { id: "settings", label: "AI provider settings", run: () => setDialog({ type: "settings" }) },
+    { id: "settings", label: "Settings", run: () => setDialog({ type: "settings" }) },
+    { id: "git-engine", label: "Git engine (system / libgit)", run: () => setDialog({ type: "gitEngine" }) },
     {
       id: "undo",
       label: "Undo last commit",
@@ -286,6 +289,9 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "settings"}>
               <SettingsForm />
+            </Show>
+            <Show when={current().type === "gitEngine"}>
+              <GitEngineForm />
             </Show>
             <Show when={current().type === "worktree"}>
               <WorktreeForm />
@@ -563,13 +569,51 @@ async function promptUpdate() {
   }
 }
 
+function GitEngineForm() {
+  const status = () => state.gitEngine;
+  return (
+    <div>
+      <h2>Git is not installed</h2>
+      <p class="hint">
+        {status()?.detail ||
+          "Trellis prefers the system Git binary. Install Git, or use the built-in libgit engine for local work."}
+      </p>
+      <div class="modal-actions" style={{ "flex-wrap": "wrap", gap: "8px" }}>
+        <button
+          class="btn primary"
+          type="button"
+          onClick={() => {
+            const url = status()?.installUrl || "https://git-scm.com/downloads";
+            window.open(url, "_blank", "noopener,noreferrer");
+          }}
+        >
+          Install Git
+        </button>
+        <button
+          class="btn"
+          type="button"
+          onClick={() => void chooseGitEngine("libgit").catch((error) => toast(errorText(error), "error"))}
+        >
+          Use libgit
+        </button>
+        <button class="btn ghost" type="button" onClick={() => setDialog(null)}>
+          Later
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SettingsForm() {
   const current = state.assistSettings;
   const [provider, setProvider] = createSignal(current?.provider ?? "heuristic");
   const [baseUrl, setBaseUrl] = createSignal(current?.baseUrl ?? "https://api.openai.com/v1");
   const [model, setModel] = createSignal(current?.model ?? "gpt-4o-mini");
   const [apiKeyEnv, setApiKeyEnv] = createSignal(current?.apiKeyEnv ?? "TRELLIS_AI_KEY");
-  onMount(() => void loadAssistMeta());
+  onMount(() => {
+    void loadAssistMeta();
+    void loadGitEngine();
+  });
   return (
     <form
       onSubmit={(event) => {
@@ -580,7 +624,7 @@ function SettingsForm() {
       }}
     >
       <h2>Settings</h2>
-      <p class="hint">Editor placement and AI assistance. The local draft never leaves the machine.</p>
+      <p class="hint">Editor placement, Git engine, and AI assistance. The local draft never leaves the machine.</p>
       <label>
         Open files in
         <select
@@ -591,6 +635,34 @@ function SettingsForm() {
           <option value="modal">Modal dialog</option>
         </select>
       </label>
+      <h3>Git engine</h3>
+      <p class="hint">{state.gitEngine?.detail || "Checking Git…"}</p>
+      <label>
+        Preferred engine
+        <select
+          value={state.gitEngine?.preferred ?? "system"}
+          onChange={(event) => {
+            const value = event.currentTarget.value === "libgit" ? "libgit" : "system";
+            void chooseGitEngine(value).catch((error) => toast(errorText(error), "error"));
+          }}
+        >
+          <option value="system" disabled={state.gitEngine?.systemGitAvailable === false}>
+            System Git (default)
+          </option>
+          <option value="libgit">libgit2 (built-in)</option>
+        </select>
+      </label>
+      <Show when={state.gitEngine && !state.gitEngine.systemGitAvailable}>
+        <div class="row-actions" style={{ "margin-bottom": "12px" }}>
+          <button
+            class="btn"
+            type="button"
+            onClick={() => window.open(state.gitEngine?.installUrl || "https://git-scm.com/downloads", "_blank", "noopener,noreferrer")}
+          >
+            Install Git
+          </button>
+        </div>
+      </Show>
       <Show when={isTauri()}>
         <h3>Desktop updates</h3>
         <p class="hint">Checks the published release feed and installs a signed build when one is newer.</p>

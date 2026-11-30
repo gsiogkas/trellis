@@ -19,11 +19,18 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 | Ops | Open / clone / init, fetch / pull / push / publish, cherry-pick / revert / undo soft, conflict ours/theirs, interactive rebase, bisect |
 | Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |
 | Desktop | Signed auto-update check/install from the release feed |
+| Engine | System `git` (default); optional in-process **libgit2** when Git is missing or chosen in Settings |
 
 ## Roadmap
 
 Near-term candidates (order may change):
 
 1. Richer **terminal** (optional PTY) if framed minimal mode is not enough
+2. Merge / PR surface (GitHub)
+3. Sparse-checkout / partial clone UI
+4. Signed commits (GPG / SSH) status
+5. Custom keybindings + command palette polish
+6. Windows / macOS install packs
+7. Read-path performance
 
-Out of scope for now unless requested: reinventing Git in-process (we keep system `git`), and redesigning the locked shell chrome.
+Out of scope unless requested: redesigning the locked shell chrome.

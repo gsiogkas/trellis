@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- Optional **libgit2** engine (non-default): when system Git is missing, Trellis offers Install Git vs Use libgit; Settings can switch engines. Local status/history/diff/blame/stage/commit/branch work under libgit; clone/network/LFS/rebase/bisect still need system Git.
+
 ## 0.20.4
 
 - Windows turn-key bench pack: `scripts/windows/Bench-All.ps1` (fixtures + Trellis/git + optional public clones + GUI trial stopwatch), docs in `docs/benchmarks-windows.md`.

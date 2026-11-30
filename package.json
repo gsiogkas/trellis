@@ -1,6 +1,6 @@
 {
   "name": "trellis",
-  "version": "0.20.4",
+  "version": "0.21.0",
   "description": "Fast cross-platform Git client",
   "type": "module",
   "scripts": {

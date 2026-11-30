@@ -40,6 +40,11 @@ impl Git {
         if !start.is_dir() {
             return Err(Error::msg(format!("That path is not a folder:\n{path}")));
         }
+        crate::engine::require_ready()?;
+        if crate::engine::uses_libgit() {
+            let top = crate::libgit_exec::discover_toplevel(&start)?;
+            return Ok(Self { repo: top });
+        }
         let out = exec_at(
             Some(&start),
             &["rev-parse", "--show-toplevel"],
@@ -263,6 +268,9 @@ fn exec_bytes_at(
     allow: &[i32],
     max_output: usize,
 ) -> Result<GitBytes> {
+    if crate::engine::uses_libgit() {
+        return crate::libgit_exec::exec(repo, args, input, allow, max_output);
+    }
     let mut cmd = Command::new("git");
     cmd.arg("--no-pager");
     if let Some(repo) = repo {
@@ -280,7 +288,9 @@ fn exec_bytes_at(
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Err(Error::msg("Git is not installed or not on PATH"));
+            return Err(Error::msg(
+                "Git is not installed or not on PATH. Choose Install Git or Use libgit in Trellis.",
+            ));
         }
         Err(err) => return Err(err.into()),
     };

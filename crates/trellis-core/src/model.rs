@@ -380,6 +380,22 @@ pub struct Blame {
     pub truncated: bool,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GitEngineStatus {
+    /// Active engine: `system`, `libgit`, or `none`.
+    pub backend: String,
+    /// User preference: `system` (default) or `libgit`.
+    pub preferred: String,
+    pub system_git_available: bool,
+    pub system_git_version: Option<String>,
+    pub libgit_available: bool,
+    /// True when Git is missing and the user has not chosen libgit yet.
+    pub needs_choice: bool,
+    pub install_url: String,
+    pub detail: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistSettings {
