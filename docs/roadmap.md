@@ -10,7 +10,7 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 | History | Virtualized commit graph, all/this branch, filter + full-history search, working-copy row |
 | Diff | Text + visual image diffs, hunk/line stage, Diff / Blame / Edit / Terminal frame |
 | Edit | Framed editor by default; modal optional in Settings |
-| Terminal | Command runner + interactive PTY shell (desktop) in the center frame |
+| Terminal | Non-interactive command runner in the center frame (captured output, timeout) |
 | Changes | Conflicts / Staged / Unstaged / Untracked, multi-select, auto-suggested commit messages |
 | Refs | Branches, tags, stashes, remotes, worktrees, reflog, submodules |
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |

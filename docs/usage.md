@@ -49,7 +49,7 @@ From the file explorer, the center **Edit** tab, or the command palette (**Edit 
 
 ## Terminal
 
-**Terminal** in the center pane (or the ribbon) runs a non-interactive shell command in the repository folder and shows stdout/stderr. There is a 60s timeout; output is capped. This is not a full PTY — use your system terminal for interactive tools.
+**Terminal** in the center pane (or the ribbon) runs a non-interactive shell command in the repository folder and shows stdout/stderr. There is a 60s timeout; output is capped. Use your system terminal for interactive prompts and REPLs.
 
 ## Branches, tags, stashes, remotes
 

@@ -1,5 +1,3 @@
-mod pty;
-
 use tauri::Manager;
 
 #[tauri::command]
@@ -37,7 +35,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
-        .manage(pty::PtyState::default())
         .setup(|app| {
             #[cfg(desktop)]
             {
@@ -49,13 +46,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            rpc,
-            pty::pty_start,
-            pty::pty_write,
-            pty::pty_resize,
-            pty::pty_kill
-        ])
+        .invoke_handler(tauri::generate_handler![rpc])
         .run(tauri::generate_context!())
         .expect("error while running Trellis");
 }

@@ -24,7 +24,7 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 
 - Prefer the **center frame** for Edit (same chrome as Diff/Blame). Modal remains available via Settings → “Open files in”.
 - Framed editor: chrome header, path row, bordered code pane — not an unframed floating textarea.
-- **Terminal** lives in the same frame: non-interactive command runner (repo cwd, captured output, timeout) plus optional interactive PTY shell on desktop.
+- **Terminal** lives in the same frame: non-interactive command runner (repo cwd, captured output, timeout). Use a system terminal for interactive prompts.
 
 ## Themes
 
