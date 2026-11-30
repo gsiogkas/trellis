@@ -111,31 +111,17 @@ fn main() {
             "=== {} ({} commits / {} files / {} dirty) ===",
             spec.name, spec.commits, spec.files, spec.dirty
         );
-        let rows = run_workflows(&path, *spec, &players);
+        let rows = run_workflows(&path, spec.name, &players);
         print_table(&rows, &players);
         all_rows.push((spec.name.to_string(), rows));
         println!();
     }
 
-    // Optional real-world anchors if present on this machine.
-    for (label, path) in [
-        ("depthai", PathBuf::from("/devel/dev/oss/depthai")),
-        ("detectron2", PathBuf::from("/devel/dev/oss/detectron2_repo")),
-    ] {
+    // Optional real-world anchors (Linux demo paths, TRELLIS_BENCH_REAL, or real-* under fixtures).
+    for (label, path) in discover_real_repos(&root) {
         if path.join(".git").exists() {
             println!("=== real:{} ({}) ===", label, path.display());
-            let rows = run_workflows(
-                &path,
-                SizeSpec {
-                    name: label,
-                    commits: 0,
-                    files: 0,
-                    branches: 0,
-                    tags: 0,
-                    dirty: 0,
-                },
-                &players,
-            );
+            let rows = run_workflows(&path, &label, &players);
             print_table(&rows, &players);
             all_rows.push((format!("real:{label}"), rows));
             println!();
@@ -243,11 +229,67 @@ fn players_dir() -> PathBuf {
 }
 
 fn which(bin: &str) -> bool {
-    Command::new("sh")
-        .args(["-c", &format!("command -v {bin} >/dev/null 2>&1")])
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
+    // Windows-friendly: look along PATH for bin or bin.exe
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&path) {
+        if dir.join(bin).is_file() || dir.join(format!("{bin}.exe")).is_file() {
+            return true;
+        }
+    }
+    false
+}
+
+fn discover_real_repos(fixture_root: &Path) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut push = |label: String, path: PathBuf| {
+        if path.join(".git").exists() && !out.iter().any(|(l, p)| l == &label || p == &path) {
+            out.push((label, path));
+        }
+    };
+
+    push(
+        "depthai".into(),
+        PathBuf::from("/devel/dev/oss/depthai"),
+    );
+    push(
+        "detectron2".into(),
+        PathBuf::from("/devel/dev/oss/detectron2_repo"),
+    );
+
+    if let Ok(raw) = std::env::var("TRELLIS_BENCH_REAL") {
+        for entry in raw.split([';', '\n']) {
+            let entry = entry.trim();
+            if entry.is_empty() {
+                continue;
+            }
+            // Optional label=path
+            let (label, path) = if let Some((l, p)) = entry.split_once('=') {
+                (l.trim().to_string(), PathBuf::from(p.trim()))
+            } else {
+                let p = PathBuf::from(entry);
+                let label = p
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("real")
+                    .to_string();
+                (label, p)
+            };
+            push(label, path);
+        }
+    }
+
+    if let Ok(entries) = fs::read_dir(fixture_root) {
+        for ent in entries.flatten() {
+            let path = ent.path();
+            let name = ent.file_name().to_string_lossy().into_owned();
+            if name.starts_with("real-") && path.is_dir() {
+                let label = name.trim_start_matches("real-").to_string();
+                push(label, path);
+            }
+        }
+    }
+
+    out
 }
 
 fn bench_root() -> PathBuf {
@@ -481,11 +523,10 @@ fn git(dir: &Path, args: &[&str]) {
 
 const RUNS: u32 = 5;
 
-fn run_workflows(repo: &Path, spec: SizeSpec, players: &[String]) -> Vec<Timing> {
+fn run_workflows(repo: &Path, fixture: &str, players: &[String]) -> Vec<Timing> {
     let root = repo.display().to_string();
     let blame_path = first_tracked_file(repo);
     let dirty_path = first_dirty_file(&root).or_else(|| blame_path.clone());
-    let fixture = spec.name;
 
     // Warm git + Trellis once.
     let _ = trellis_core::watch_stamp(&root);

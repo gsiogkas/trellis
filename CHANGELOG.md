@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.4
+
+- Windows turn-key bench pack: `scripts/windows/Bench-All.ps1` (fixtures + Trellis/git + optional public clones + GUI trial stopwatch), docs in `docs/benchmarks-windows.md`.
+- `bench_suite` picks up `real-*` fixture folders and `TRELLIS_BENCH_REAL` paths on any OS.
+
 ## 0.20.3
 
 - Benchmark competitors: pluggable players (`--players`, `scripts/bench-players/` adapters for lazygit/gitui, `TRELLIS_BENCH_MANUAL` JSON for Fork/GitKraken/…).

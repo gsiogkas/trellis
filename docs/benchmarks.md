@@ -33,11 +33,20 @@ Each cell is the **median of 5 runs** after one warmup, **release** profile.
 
 ## Run
 
+**Windows (turn-key, including trial GUIs):** see [benchmarks-windows.md](benchmarks-windows.md)
+
+```powershell
+pwsh -File .\scripts\windows\Bench-All.ps1 -PullAnchors -GuiCompetitors
+```
+
+**Linux / macOS / any Cargo host:**
+
 ```bash
 npm run bench:workflows
 # or
 cargo run -p trellis-core --release --example bench_suite -- --all --markdown
 ```
+
 
 Flags:
 
