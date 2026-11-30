@@ -907,6 +907,18 @@ textarea { resize: vertical; min-height: 88px; }
   flex-direction: column;
   background: var(--bg);
 }
+.terminal-pty {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  outline: none;
+  cursor: text;
+  color: var(--text);
+  background: var(--bg-sunken);
+}
+.terminal-pty:focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 .terminal-log {
   flex: 1;
   min-height: 0;

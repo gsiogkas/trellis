@@ -2,7 +2,7 @@
 
 A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
 
-**Version 0.21.0** is a working client for everyday Git. See [docs/roadmap.md](docs/roadmap.md) for the full feature list and what is still ahead.
+**Version 0.22.0** is a working client for everyday Git. See [docs/roadmap.md](docs/roadmap.md) for the full feature list and what is still ahead.
 
 ## Install
 
@@ -52,7 +52,7 @@ Day-to-day use: [docs/usage.md](docs/usage.md). Features and roadmap: [docs/road
 
 ## Versioning
 
-Semantic versions, annotated tags (`v0.21.0`). See [CHANGELOG.md](CHANGELOG.md).
+Semantic versions, annotated tags (`v0.22.0`). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

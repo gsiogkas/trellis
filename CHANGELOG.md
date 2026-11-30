@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0
+
+- Interactive PTY shell in the Terminal center frame (desktop): Start shell / Stop beside the existing non-interactive command runner.
+
 ## 0.21.0
 
 - Optional **libgit2** engine (non-default): when system Git is missing, Trellis offers Install Git vs Use libgit; Settings can switch engines. Local status/history/diff/blame/stage/commit/branch work under libgit; clone/network/LFS/rebase/bisect still need system Git.

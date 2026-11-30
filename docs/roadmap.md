@@ -10,7 +10,7 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 | History | Virtualized commit graph, all/this branch, filter + full-history search, working-copy row |
 | Diff | Text + visual image diffs, hunk/line stage, Diff / Blame / Edit / Terminal frame |
 | Edit | Framed editor by default; modal optional in Settings |
-| Terminal | Minimal non-interactive command runner in the repo folder |
+| Terminal | Command runner + interactive PTY shell (desktop) in the center frame |
 | Changes | Conflicts / Staged / Unstaged / Untracked, multi-select, auto-suggested commit messages |
 | Refs | Branches, tags, stashes, remotes, worktrees, reflog, submodules |
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
@@ -25,12 +25,11 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 
 Near-term candidates (order may change):
 
-1. Richer **terminal** (optional PTY) if framed minimal mode is not enough
-2. Merge / PR surface (GitHub)
-3. Sparse-checkout / partial clone UI
-4. Signed commits (GPG / SSH) status
-5. Custom keybindings + command palette polish
-6. Windows / macOS install packs
-7. Read-path performance
+1. Merge / PR surface (GitHub)
+2. Sparse-checkout / partial clone UI
+3. Signed commits (GPG / SSH) status
+4. Custom keybindings + command palette polish
+5. Windows / macOS install packs
+6. Read-path performance
 
 Out of scope unless requested: redesigning the locked shell chrome.

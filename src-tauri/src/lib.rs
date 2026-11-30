@@ -1,3 +1,5 @@
+mod pty;
+
 #[tauri::command]
 async fn rpc(cmd: String, args: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
     let args = args.unwrap_or_else(|| serde_json::json!({}));
@@ -12,13 +14,13 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
+        .manage(pty::PtyState::default())
         .setup(|app| {
             #[cfg(desktop)]
             {
                 use tauri::Manager;
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
-                // Ensure the window chrome uses the Trellis mark (not the old HTML favicon).
                 if let Some(window) = app.get_webview_window("main") {
                     if let Ok(icon) =
                         tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))
@@ -29,7 +31,13 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc])
+        .invoke_handler(tauri::generate_handler![
+            rpc,
+            pty::pty_start,
+            pty::pty_write,
+            pty::pty_resize,
+            pty::pty_kill
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Trellis");
 }
