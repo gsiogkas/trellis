@@ -97,6 +97,107 @@ pub fn run_in_repo(repo: &str, command: &str) -> Result<ShellResult> {
     })
 }
 
+/// Open a folder/file with the OS default handler (`xdg-open` / `open` / `explorer`).
+pub fn open_path(path: &str) -> Result<String> {
+    let path = path.trim();
+    if path.is_empty() {
+        return Err(Error::msg("path is required"));
+    }
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut c = Command::new("open");
+        c.arg(path);
+        c
+    } else if cfg!(windows) {
+        let mut c = Command::new("explorer");
+        c.arg(path);
+        c
+    } else {
+        let mut c = Command::new("xdg-open");
+        c.arg(path);
+        c
+    };
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    match cmd.spawn() {
+        Ok(_) => Ok("opened".into()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            Err(Error::msg("no system opener found (xdg-open / open / explorer)"))
+        }
+        Err(err) => Err(err.into()),
+    }
+}
+
+/// Run an external tool against a path (`code`, `code-insiders`, terminal, etc.).
+pub fn open_with(tool: &str, path: &str) -> Result<String> {
+    let tool = tool.trim();
+    let path = path.trim();
+    if tool.is_empty() || path.is_empty() {
+        return Err(Error::msg("tool and path are required"));
+    }
+    let mut cmd = match tool {
+        "folder" => return open_path(path),
+        "code" | "vscode" => {
+            let mut c = Command::new("code");
+            c.arg(path);
+            c
+        }
+        "code-insiders" => {
+            let mut c = Command::new("code-insiders");
+            c.arg(path);
+            c
+        }
+        "terminal" => {
+            if cfg!(target_os = "macos") {
+                let mut c = Command::new("open");
+                c.args(["-a", "Terminal", path]);
+                c
+            } else if cfg!(windows) {
+                let mut c = Command::new("cmd");
+                c.args(["/C", "start", "cmd", "/K", "cd", "/D", path]);
+                c
+            } else {
+                // Prefer common Linux terminals; fall back to xdg-open on the folder.
+                for candidate in ["kitty", "alacritty", "wezterm", "gnome-terminal", "konsole", "xfce4-terminal", "xterm"] {
+                    let mut c = Command::new(candidate);
+                    match candidate {
+                        "gnome-terminal" | "xfce4-terminal" => {
+                            c.args(["--working-directory", path]);
+                        }
+                        "konsole" => {
+                            c.args(["--workdir", path]);
+                        }
+                        "kitty" | "alacritty" | "wezterm" | "xterm" => {
+                            c.arg("--working-directory").arg(path);
+                        }
+                        _ => {}
+                    }
+                    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+                    if c.spawn().is_ok() {
+                        return Ok(format!("opened with {candidate}"));
+                    }
+                }
+                return open_path(path);
+            }
+        }
+        other => {
+            let mut c = Command::new(other);
+            c.arg(path);
+            c
+        }
+    };
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    match cmd.spawn() {
+        Ok(_) => Ok(format!("opened with {tool}")),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            Err(Error::msg(format!("{tool} is not installed or not on PATH")))
+        }
+        Err(err) => Err(err.into()),
+    }
+}
+
 fn read_capped<R: Read>(mut reader: R, cap: usize, flag: &AtomicBool) -> Vec<u8> {
     let mut buf = Vec::new();
     let mut tmp = [0u8; 16 * 1024];

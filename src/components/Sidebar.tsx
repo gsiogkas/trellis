@@ -379,7 +379,21 @@ export function Sidebar() {
                   <button
                     type="button"
                     disabled={branch.current}
-                    onClick={() => void runOp("Switching", () => rpc("switchBranch", { repo: state.repo, name: branch.name }))}
+                    onClick={() => {
+                      const previous = state.summary?.branch;
+                      const target = branch.name;
+                      void runOp(
+                        "Switching",
+                        () => rpc("switchBranch", { repo: state.repo, name: target }),
+                        previous
+                          ? {
+                              label: `Switch to ${target}`,
+                              undo: () => rpc("switchBranch", { repo: state.repo, name: previous }),
+                              redo: () => rpc("switchBranch", { repo: state.repo, name: target }),
+                            }
+                          : undefined,
+                      );
+                    }}
                     onMouseEnter={() => setState("highlightRef", branch.name)}
                     onMouseLeave={() => setState("highlightRef", null)}
                     onContextMenu={(event) => {

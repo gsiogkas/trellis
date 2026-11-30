@@ -3,18 +3,24 @@ import { Changes } from "./components/Changes";
 import { DiffPane } from "./components/DiffPane";
 import { History } from "./components/History";
 import { Overlays } from "./components/Overlays";
+import { RepoTabs } from "./components/RepoTabs";
 import { Sidebar } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { Welcome } from "./components/Welcome";
+import { openExternal } from "./openExternal";
 import {
   bindEffects,
+  commitAndPush,
   commitNow,
   loadAssistMeta,
   loadGitEngine,
   loadRecent,
+  performRedo,
+  performUndo,
   pollWatch,
   probeServer,
   refresh,
+  runOp,
   setContextWidth,
   setDialog,
   setSidebarWidth,
@@ -23,6 +29,7 @@ import {
   state,
 } from "./store";
 import { loadKeybindings, matchBinding } from "./keybindings";
+import { rpc } from "./api";
 
 export default function App() {
   bindEffects();
@@ -35,6 +42,10 @@ export default function App() {
     let lastFocus = 0;
     const watchTimer = window.setInterval(() => void pollWatch(), 1500);
     const bindings = loadKeybindings();
+    const typing = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    };
     const onKey = (event: KeyboardEvent) => {
       const meta = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
@@ -48,9 +59,14 @@ export default function App() {
         setDialog({ type: "open" });
         return;
       }
+      if (matchBinding(event, bindings.commitPush)) {
+        if (typing(event)) return;
+        event.preventDefault();
+        void commitAndPush();
+        return;
+      }
       if (matchBinding(event, bindings.commit) || (meta && event.key === "Enter" && !bindings.commit)) {
-        const tag = (event.target as HTMLElement | null)?.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (typing(event)) return;
         event.preventDefault();
         void commitNow();
         return;
@@ -60,9 +76,62 @@ export default function App() {
         void refresh();
         return;
       }
+      if (matchBinding(event, bindings.branch)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        setDialog({ type: "branch" });
+        return;
+      }
+      if (matchBinding(event, bindings.stash)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }));
+        return;
+      }
+      if (matchBinding(event, bindings.push)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        setDialog({ type: "push" });
+        return;
+      }
+      if (matchBinding(event, bindings.fetch)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        void runOp("Fetching", () => rpc("fetch", { repo: state.repo }));
+        return;
+      }
+      if (matchBinding(event, bindings.undo)) {
+        if (typing(event)) return;
+        event.preventDefault();
+        void performUndo();
+        return;
+      }
+      if (matchBinding(event, bindings.redo)) {
+        if (typing(event)) return;
+        event.preventDefault();
+        void performRedo();
+        return;
+      }
+      if (matchBinding(event, bindings.openFolder)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        void openExternal("folder", state.repo);
+        return;
+      }
+      if (matchBinding(event, bindings.openTerminal)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        void openExternal("terminal", state.repo);
+        return;
+      }
+      if (matchBinding(event, bindings.openEditor)) {
+        if (typing(event) || !state.repo) return;
+        event.preventDefault();
+        void openExternal("code", state.repo);
+        return;
+      }
       if (event.key === "Escape") {
-        const tag = (event.target as HTMLElement | null)?.tagName;
-        if (tag === "TEXTAREA") return;
+        if (typing(event) && (event.target as HTMLElement).tagName === "TEXTAREA") return;
         setState("palette", false);
         setDialog(null);
       }
@@ -90,10 +159,14 @@ export default function App() {
         "toolbar-compact": state.toolbarSize === "compact",
         "toolbar-comfortable": state.toolbarSize === "comfortable",
         "toolbar-large": state.toolbarSize === "large",
+        "has-tabs": state.repoTabs.length > 0,
       }}
       data-toolbar={state.toolbarSize}
       aria-busy={state.busy ? "true" : "false"}
     >
+      <Show when={state.repoTabs.length > 0}>
+        <RepoTabs />
+      </Show>
       <Show
         when={state.repo && state.summary}
         fallback={
@@ -207,7 +280,6 @@ function dragContext(event: PointerEvent) {
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   const move = (ev: PointerEvent) => {
     const rect = body.getBoundingClientRect();
-    // Context column starts after sidebar + first splitter.
     setContextWidth(ev.clientX - rect.left - state.sidebarWidth - 6);
   };
   const up = () => {

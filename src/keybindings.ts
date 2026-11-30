@@ -2,14 +2,36 @@ export interface Keybindings {
   palette: string;
   open: string;
   commit: string;
+  commitPush: string;
   refresh: string;
+  branch: string;
+  stash: string;
+  stageHunk: string;
+  push: string;
+  fetch: string;
+  undo: string;
+  redo: string;
+  openFolder: string;
+  openTerminal: string;
+  openEditor: string;
 }
 
 const DEFAULTS: Keybindings = {
   palette: "mod+k",
   open: "mod+o",
   commit: "mod+enter",
+  commitPush: "mod+shift+enter",
   refresh: "mod+r",
+  branch: "mod+b",
+  stash: "mod+shift+s",
+  stageHunk: "mod+shift+a",
+  push: "mod+shift+p",
+  fetch: "mod+shift+f",
+  undo: "mod+z",
+  redo: "mod+shift+z",
+  openFolder: "mod+shift+o",
+  openTerminal: "mod+`",
+  openEditor: "mod+e",
 };
 
 const STORAGE = "trellis-keybindings";
@@ -33,7 +55,7 @@ export function saveKeybindings(bindings: Keybindings) {
   localStorage.setItem(STORAGE, JSON.stringify(bindings));
 }
 
-/** Spec like `mod+k`, `ctrl+shift+p`, `f5`. */
+/** Spec like `mod+k`, `ctrl+shift+p`, `f5`, `mod+\``. */
 export function matchBinding(event: KeyboardEvent, spec: string | undefined): boolean {
   if (!spec) return false;
   const parts = spec.toLowerCase().split("+").map((p) => p.trim()).filter(Boolean);
@@ -49,5 +71,6 @@ export function matchBinding(event: KeyboardEvent, spec: string | undefined): bo
   const eventKey = event.key.toLowerCase();
   if (key === "enter") return event.key === "Enter";
   if (key === "escape") return event.key === "Escape";
+  if (key === "`" || key === "backquote") return event.key === "`" || event.code === "Backquote";
   return eventKey === key;
 }

@@ -10,6 +10,7 @@ import {
   selectWorkingCopy,
   setCenterMode,
   setDialog,
+  setState,
   setWorkspaceMode,
   state,
   toast,
@@ -164,6 +165,35 @@ export function TimelineBoard() {
           }
         }}
       >
+        <aside class="timeline-columns" aria-label="Branch columns">
+          <For
+            each={[
+              ...new Map(
+                commits()
+                  .flatMap((commit) =>
+                    commit.refs.filter((chip) => chip.kind === "branch" || chip.kind === "head" || chip.kind === "remote"),
+                  )
+                  .map((chip) => [chip.name, chip] as const),
+              ).values(),
+            ].slice(0, 12)}
+          >
+            {(chip) => (
+              <button
+                type="button"
+                class="timeline-column-chip"
+                classList={{ focus: highlight() === chip.name }}
+                onMouseEnter={() => setState("highlightRef", chip.name)}
+                onMouseLeave={() => setState("highlightRef", null)}
+                onClick={() => {
+                  const hit = commits().find((commit) => refMatches(commit, chip.name));
+                  if (hit) void selectCommit(hit.hash);
+                }}
+              >
+                {chip.name}
+              </button>
+            )}
+          </For>
+        </aside>
         <Show when={hasWip()}>
           <article
             class="timeline-card timeline-wip"
@@ -257,6 +287,16 @@ export function TimelineBoard() {
                       <div class="timeline-refs">
                         <For each={commit.refs.slice(0, 4)}>
                           {(chip) => <em class={chip.kind}>{chip.name}</em>}
+                        </For>
+                        <For
+                          each={state.pullRequests.filter((pr) =>
+                            commit.refs.some((chip) => {
+                              const name = chip.name.replace(/^head -> /i, "");
+                              return name === pr.headRefName || name.endsWith(`/${pr.headRefName}`);
+                            }),
+                          )}
+                        >
+                          {(pr) => <em class="pr">PR #{pr.number}</em>}
                         </For>
                         <Show when={showGhost()}>
                           <em class="ghost">{state.ghostBranch}</em>

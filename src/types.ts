@@ -237,6 +237,50 @@ export interface TextFile {
   writable: boolean;
 }
 
+export interface ConflictSides {
+  path: string;
+  base: string | null;
+  ours: string | null;
+  theirs: string | null;
+  working: string;
+  binary: boolean;
+  truncated: boolean;
+}
+
+export interface Identity {
+  name: string;
+  email: string;
+  localName: boolean;
+  localEmail: boolean;
+}
+
+export interface RepoTab {
+  path: string;
+  name: string;
+}
+
+export interface UndoEntry {
+  id: string;
+  label: string;
+  undo: () => Promise<unknown>;
+  redo?: () => Promise<unknown>;
+}
+
+export interface WorkProfile {
+  id: string;
+  name: string;
+  userName: string;
+  email: string;
+  local: boolean;
+}
+
+export interface PrCheck {
+  name: string;
+  state: string;
+  bucket: string;
+  link: string;
+}
+
 export interface ImageBlob {
   label: string;
   mime: string;
@@ -393,4 +437,7 @@ export type DialogRequest =
   | { type: "insight" }
   | { type: "rebase"; onto?: string }
   | { type: "bisect" }
-  | { type: "lfsTrack" };
+  | { type: "lfsTrack" }
+  | { type: "push" }
+  | { type: "conflict"; path: string }
+  | { type: "profiles" };

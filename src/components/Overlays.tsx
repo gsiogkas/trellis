@@ -2,11 +2,13 @@ import { createEffect, createMemo, createSignal, For, onMount, Show } from "soli
 import { errorText, isTauri, pickDirectory, rpc } from "../api";
 import { defaultKeybindings, loadKeybindings, saveKeybindings, type Keybindings } from "../keybindings";
 import {
+  applyProfile,
   ask,
   chooseGitEngine,
   clearQuery,
   commitNow,
   confirm,
+  deleteProfile,
   dialog,
   draftMessage,
   loadAssistMeta,
@@ -23,6 +25,7 @@ import {
   refresh,
   runOp,
   saveAssist,
+  saveProfile,
   setConfirm,
   setDialog,
   setState,
@@ -30,8 +33,9 @@ import {
   toast,
   toggleTheme,
 } from "../store";
-import type { PullMode } from "../types";
+import type { PullMode, WorkProfile } from "../types";
 import { checkForUpdate, installAvailableUpdate } from "../update";
+import { ConflictMergeForm } from "./ConflictMerge";
 import { EditorForm } from "./Editor";
 
 interface Action {
@@ -197,6 +201,8 @@ function commands(): Action[] {
     { id: "insight", label: "Repository insight", needsRepo: true, run: () => void draftMessage("heuristic", "insight") },
     { id: "model", label: "Ask the configured model", needsRepo: true, run: () => void draftMessage("openai", "commit") },
     { id: "settings", label: "Settings", run: () => setDialog({ type: "settings" }) },
+    { id: "profiles", label: "Work profiles", needsRepo: true, run: () => setDialog({ type: "profiles" }) },
+    { id: "push-opts", label: "Push options…", needsRepo: true, run: () => setDialog({ type: "push" }) },
     { id: "git-engine", label: "Git engine (system / libgit)", run: () => setDialog({ type: "gitEngine" }) },
     { id: "prs", label: "Pull requests", needsRepo: true, run: () => setDialog({ type: "pullRequests" }) },
     { id: "sparse", label: "Sparse checkout", needsRepo: true, run: () => setDialog({ type: "sparse" }) },
@@ -259,6 +265,7 @@ function Dialogs() {
             classList={{
               "editor-modal": current().type === "editor",
               "rebase-modal": current().type === "rebase",
+              "conflict-modal": current().type === "conflict",
             }}
             role="dialog"
             aria-modal="true"
@@ -321,6 +328,15 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "lfsTrack"}>
               <LfsTrackForm />
+            </Show>
+            <Show when={current().type === "push"}>
+              <PushForm />
+            </Show>
+            <Show when={current().type === "conflict"}>
+              <ConflictMergeForm path={conflictPath(current())} />
+            </Show>
+            <Show when={current().type === "profiles"}>
+              <ProfilesForm />
             </Show>
             <Show when={current().type === "insight"}>
               <h2>Repository insight</h2>
@@ -600,6 +616,8 @@ function PullRequestsForm() {
   const [body, setBody] = createSignal("");
   const [base, setBase] = createSignal("main");
   const [draft, setDraft] = createSignal(false);
+  const [checks, setChecks] = createSignal<import("../types").PrCheck[]>([]);
+  const [selectedPr, setSelectedPr] = createSignal<number | null>(null);
   async function reload() {
     if (!state.repo) return;
     try {
@@ -611,9 +629,19 @@ function PullRequestsForm() {
       }
       const list = await rpc<import("../types").PullRequest[]>("listPrs", { repo: state.repo, limit: 20 });
       setPrs(list);
+      setState("pullRequests", list);
     } catch (error) {
       setDetail(errorText(error));
       setPrs([]);
+    }
+  }
+  async function loadChecks(number: number) {
+    if (!state.repo) return;
+    setSelectedPr(number);
+    try {
+      setChecks(await rpc<import("../types").PrCheck[]>("prChecks", { repo: state.repo, number }));
+    } catch {
+      setChecks([]);
     }
   }
   onMount(() => void reload());
@@ -625,7 +653,13 @@ function PullRequestsForm() {
         <For each={prs()}>
           {(pr) => (
             <li>
-              <button type="button" onClick={() => window.open(pr.url, "_blank", "noopener,noreferrer")}>
+              <button
+                type="button"
+                onClick={() => {
+                  void loadChecks(pr.number);
+                  window.open(pr.url, "_blank", "noopener,noreferrer");
+                }}
+              >
                 <strong>
                   #{pr.number} {pr.title}
                 </strong>
@@ -634,11 +668,33 @@ function PullRequestsForm() {
                   {pr.isDraft ? " · draft" : ""} · {pr.author}
                 </span>
               </button>
+              <button class="mini" type="button" onClick={() => void loadChecks(pr.number)}>
+                CI
+              </button>
             </li>
           )}
         </For>
       </ul>
+      <Show when={selectedPr() != null}>
+        <h3>Checks · #{selectedPr()}</h3>
+        <Show when={checks().length > 0} fallback={<p class="hint">No checks reported (or none yet).</p>}>
+          <ul class="recent">
+            <For each={checks()}>
+              {(check) => (
+                <li>
+                  <strong>{check.name}</strong>
+                  <span>
+                    {check.bucket || check.state}
+                    {check.link ? ` · ${check.link}` : ""}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </Show>
       <h3>Create</h3>
+      <p class="hint">Paste a PR template into the body if the repo uses one (`.github/pull_request_template.md`).</p>
       <label>
         Title
         <input value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
@@ -976,33 +1032,31 @@ function SettingsForm() {
 
 function KeybindingsFields() {
   const [bindings, setBindings] = createSignal<Keybindings>(loadKeybindings());
+  const field = (key: keyof Keybindings, label: string) => (
+    <label>
+      {label}
+      <input
+        value={bindings()[key]}
+        onInput={(e) => setBindings({ ...bindings(), [key]: e.currentTarget.value })}
+      />
+    </label>
+  );
   return (
     <div>
-      <label>
-        Command palette
-        <input
-          value={bindings().palette}
-          onInput={(e) => setBindings({ ...bindings(), palette: e.currentTarget.value })}
-        />
-      </label>
-      <label>
-        Open repository
-        <input value={bindings().open} onInput={(e) => setBindings({ ...bindings(), open: e.currentTarget.value })} />
-      </label>
-      <label>
-        Commit
-        <input
-          value={bindings().commit}
-          onInput={(e) => setBindings({ ...bindings(), commit: e.currentTarget.value })}
-        />
-      </label>
-      <label>
-        Refresh
-        <input
-          value={bindings().refresh}
-          onInput={(e) => setBindings({ ...bindings(), refresh: e.currentTarget.value })}
-        />
-      </label>
+      {field("palette", "Command palette")}
+      {field("open", "Open repository")}
+      {field("commit", "Commit")}
+      {field("commitPush", "Commit and push")}
+      {field("refresh", "Refresh")}
+      {field("branch", "New branch")}
+      {field("stash", "Stash")}
+      {field("push", "Push options")}
+      {field("fetch", "Fetch")}
+      {field("undo", "Undo")}
+      {field("redo", "Redo")}
+      {field("openFolder", "Reveal folder")}
+      {field("openTerminal", "System terminal")}
+      {field("openEditor", "Open in VS Code")}
       <div class="row-actions" style={{ "margin-bottom": "12px" }}>
         <button
           class="btn"
@@ -1025,6 +1079,175 @@ function KeybindingsFields() {
           }}
         >
           Reset
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function conflictPath(request: { type: string; path?: string }) {
+  return request.type === "conflict" ? request.path ?? "" : "";
+}
+
+function PushForm() {
+  const publish = () => !state.summary?.upstream && !state.summary?.detached;
+  const [setUpstream, setSetUpstream] = createSignal(publish());
+  const [forceWithLease, setForceWithLease] = createSignal(false);
+  const [force, setForce] = createSignal(false);
+  const [tags, setTags] = createSignal(false);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!state.repo) return;
+        if (force() || forceWithLease()) {
+          ask({
+            title: force() ? "Force push?" : "Force push with lease?",
+            body: force()
+              ? "Overwrites the remote branch even if others pushed. Prefer force-with-lease when possible."
+              : "Updates the remote only if it still matches your last fetch. Safer than a bare force push.",
+            label: force() ? "Force push" : "Force with lease",
+            danger: true,
+            run: async () => {
+              await runOp("Pushing", () =>
+                rpc("push", {
+                  repo: state.repo,
+                  setUpstream: setUpstream(),
+                  force: force(),
+                  forceWithLease: forceWithLease(),
+                  tags: tags(),
+                }),
+              );
+              setDialog(null);
+            },
+          });
+          return;
+        }
+        setDialog(null);
+        void runOp("Pushing", () =>
+          rpc("push", {
+            repo: state.repo,
+            setUpstream: setUpstream(),
+            force: false,
+            forceWithLease: false,
+            tags: tags(),
+          }),
+        );
+      }}
+    >
+      <h2>Push options</h2>
+      <p class="hint">Choose how this branch is published. Force options require confirmation.</p>
+      <label class="check">
+        <input type="checkbox" checked={setUpstream()} onChange={(e) => setSetUpstream(e.currentTarget.checked)} />
+        Set upstream (-u)
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={forceWithLease()}
+          onChange={(e) => {
+            setForceWithLease(e.currentTarget.checked);
+            if (e.currentTarget.checked) setForce(false);
+          }}
+        />
+        Force with lease
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={force()}
+          onChange={(e) => {
+            setForce(e.currentTarget.checked);
+            if (e.currentTarget.checked) setForceWithLease(false);
+          }}
+        />
+        Force (dangerous)
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={tags()} onChange={(e) => setTags(e.currentTarget.checked)} />
+        Include tags
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit" disabled={!state.repo}>
+          Push
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ProfilesForm() {
+  const [name, setName] = createSignal("");
+  const [userName, setUserName] = createSignal("");
+  const [email, setEmail] = createSignal("");
+  const [local, setLocal] = createSignal(true);
+  return (
+    <div>
+      <h2>Work profiles</h2>
+      <p class="hint">Saved identities you can apply as local or global Git user.name / user.email.</p>
+      <ul class="recent">
+        <For each={state.profiles}>
+          {(profile) => (
+            <li>
+              <button type="button" onClick={() => void applyProfile(profile.id)}>
+                <strong>
+                  {profile.name}
+                  {state.activeProfileId === profile.id ? " · active" : ""}
+                </strong>
+                <span>
+                  {profile.userName} &lt;{profile.email}&gt; · {profile.local ? "local" : "global"}
+                </span>
+              </button>
+              <button class="mini" type="button" onClick={() => deleteProfile(profile.id)}>
+                Delete
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <label>
+        Profile name
+        <input value={name()} onInput={(e) => setName(e.currentTarget.value)} placeholder="Work" />
+      </label>
+      <label>
+        user.name
+        <input value={userName()} onInput={(e) => setUserName(e.currentTarget.value)} />
+      </label>
+      <label>
+        user.email
+        <input value={email()} onInput={(e) => setEmail(e.currentTarget.value)} />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={local()} onChange={(e) => setLocal(e.currentTarget.checked)} />
+        Apply as local repo config
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Close
+        </button>
+        <button
+          class="btn primary"
+          type="button"
+          disabled={!name().trim() || !userName().trim() || !email().trim()}
+          onClick={() => {
+            const profile: WorkProfile = {
+              id: `${Date.now()}`,
+              name: name().trim(),
+              userName: userName().trim(),
+              email: email().trim(),
+              local: local(),
+            };
+            saveProfile(profile);
+            void applyProfile(profile.id);
+            setName("");
+            setUserName("");
+            setEmail("");
+          }}
+        >
+          Save & apply
         </button>
       </div>
     </div>

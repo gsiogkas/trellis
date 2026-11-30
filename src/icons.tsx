@@ -26,6 +26,7 @@ const paths = {
   appearance: "M4 5h16v12H4zm4 15h8M12 17v3",
   commands: "M4 6h16M4 12h10M4 18h16",
   undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-1",
+  redo: "M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h1",
   staged: "M20 6 9 17l-5-5",
   unstaged: "M12 5v14M5 12h14",
   untracked: "M12 5v14M5 12h14M12 5a7 7 0 0 1 0 14",

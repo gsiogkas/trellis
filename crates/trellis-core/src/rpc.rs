@@ -287,6 +287,30 @@ struct PushArgs {
     repo: String,
     #[serde(default)]
     set_upstream: bool,
+    #[serde(default)]
+    force: bool,
+    #[serde(default)]
+    force_with_lease: bool,
+    #[serde(default)]
+    tags: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConflictResolveArgs {
+    repo: String,
+    path: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IdentityArgs {
+    repo: String,
+    name: String,
+    email: String,
+    #[serde(default)]
+    local: bool,
 }
 
 #[derive(Deserialize)]
@@ -330,7 +354,15 @@ struct CloneArgs {
 struct ConflictArgs {
     repo: String,
     path: String,
+    #[serde(default)]
     side: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepoPathArgs {
+    repo: String,
+    path: String,
 }
 
 #[derive(Deserialize)]
@@ -411,6 +443,16 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
                 &args.base,
                 args.draft
             )?)
+        }
+        "prChecks" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct PrChecksArgs {
+                repo: String,
+                number: u64,
+            }
+            let args = decode::<PrChecksArgs>(args)?;
+            json!(forge::pr_checks(&args.repo, args.number)?)
         }
         "sparseStatus" => json!(sparse::status(&decode::<RepoArgs>(args)?.repo)?),
         "sparseInit" => {
@@ -538,6 +580,24 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "runShell" => {
             let args = decode::<ShellArgs>(args)?;
             json!(shell::run_in_repo(&args.repo, &args.command)?)
+        }
+        "openPath" => {
+            #[derive(Deserialize)]
+            struct OpenPathArgs {
+                path: String,
+            }
+            let args = decode::<OpenPathArgs>(args)?;
+            json!(shell::open_path(&args.path)?)
+        }
+        "openWith" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct OpenWithArgs {
+                tool: String,
+                path: String,
+            }
+            let args = decode::<OpenWithArgs>(args)?;
+            json!(shell::open_with(&args.tool, &args.path)?)
         }
         "rebaseCommits" => {
             let args = decode::<RevArgs>(args)?;
@@ -676,7 +736,13 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         }
         "push" => {
             let args = decode::<PushArgs>(args)?;
-            json!(write::push(&args.repo, args.set_upstream)?)
+            json!(write::push(
+                &args.repo,
+                args.set_upstream,
+                args.force,
+                args.force_with_lease,
+                args.tags
+            )?)
         }
         "stashPush" => {
             let args = decode::<StashArgs>(args)?;
@@ -735,6 +801,23 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             let args = decode::<ConflictArgs>(args)?;
             write::conflict_take(&args.repo, &args.path, &args.side)?;
             json!(null)
+        }
+        "conflictSides" => {
+            let args = decode::<RepoPathArgs>(args)?;
+            json!(write::conflict_sides(&args.repo, &args.path)?)
+        }
+        "conflictResolve" => {
+            let args = decode::<ConflictResolveArgs>(args)?;
+            write::conflict_resolve(&args.repo, &args.path, &args.text)?;
+            json!(null)
+        }
+        "identity" => {
+            let args = decode::<RepoArgs>(args)?;
+            json!(write::identity(&args.repo)?)
+        }
+        "setIdentity" => {
+            let args = decode::<IdentityArgs>(args)?;
+            json!(write::set_identity(&args.repo, &args.name, &args.email, args.local)?)
         }
         "providers" => {
             let _: Empty = decode(args)?;

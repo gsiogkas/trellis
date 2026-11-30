@@ -22,11 +22,15 @@ import type {
   LfsStatus,
   ProviderInfo,
   SubmoduleStatus,
+  PullRequest,
   RecentRepo,
   ReflogEntry,
+  RepoTab,
   SidebarTab,
   Snapshot,
+  UndoEntry,
   WatchStamp,
+  WorkProfile,
   WorktreeInfo,
 } from "./types";
 
@@ -53,6 +57,34 @@ function loadToolbarSize(): ToolbarSize {
 function loadPullMode(): PullMode {
   const saved = localStorage.getItem("trellis-pull-mode");
   return (PULL_MODES as readonly string[]).includes(saved ?? "") ? (saved as PullMode) : "default";
+}
+
+function loadRepoTabs(): RepoTab[] {
+  try {
+    const raw = localStorage.getItem("trellis-repo-tabs");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as RepoTab[];
+    return Array.isArray(parsed)
+      ? parsed.filter((tab) => tab && typeof tab.path === "string" && tab.path.trim())
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadProfiles(): WorkProfile[] {
+  try {
+    const raw = localStorage.getItem("trellis-profiles");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as WorkProfile[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadActiveProfile(): string | null {
+  return localStorage.getItem("trellis-active-profile");
 }
 
 function loadPx(key: string, fallback: number, min: number, max: number): number {
@@ -100,6 +132,13 @@ export const [state, setState] = createStore({
   sidebarFilter: "",
   commitSubject: "",
   commitBody: "",
+  repoTabs: loadRepoTabs() as RepoTab[],
+  undoStack: [] as UndoEntry[],
+  redoStack: [] as UndoEntry[],
+  pullRequests: [] as PullRequest[],
+  diffWholeFile: false,
+  profiles: loadProfiles() as WorkProfile[],
+  activeProfileId: loadActiveProfile() as string | null,
   blame: null as Blame | null,
   blameLoading: false,
   logLimit: 300,
@@ -157,6 +196,19 @@ export function bindEffects() {
 
   createEffect(() => {
     localStorage.setItem("trellis-pull-mode", state.pullMode);
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-repo-tabs", JSON.stringify(state.repoTabs));
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-profiles", JSON.stringify(state.profiles));
+  });
+
+  createEffect(() => {
+    if (state.activeProfileId) localStorage.setItem("trellis-active-profile", state.activeProfileId);
+    else localStorage.removeItem("trellis-active-profile");
   });
 
   createEffect(() => {
@@ -278,10 +330,15 @@ export async function openRepo(path: string) {
   try {
     const top = await rpc<string>("discover", { path: trimmed });
     await rpc("remember", { path: top });
+    const name = top.split(/[/\\]/).filter(Boolean).pop() || top;
+    const tabs = state.repoTabs.some((tab) => tab.path === top)
+      ? state.repoTabs
+      : [...state.repoTabs.filter((tab) => tab.path !== top), { path: top, name }];
     // Clear the previous workspace immediately so a late refresh for the old
     // repo cannot leave stale history/files on screen.
     setState({
       repo: top,
+      repoTabs: tabs,
       summary: null,
       status: null,
       commits: [],
@@ -318,11 +375,15 @@ export async function openRepo(path: string) {
       ghostBranch: null,
       sidebarFilter: "",
       assistText: "",
+      pullRequests: [],
+      undoStack: previous === top ? state.undoStack : [],
+      redoStack: previous === top ? state.redoStack : [],
     });
     await refresh();
     if (state.repo !== top) return;
     await autoDraftMessage();
     await loadRecent();
+    void loadPullRequests();
     if (state.sidebar === "lfs") await loadLfs();
     if (state.sidebar === "submodules") await loadSubmodules();
     if (state.sidebar === "worktrees") await loadWorktrees();
@@ -441,12 +502,20 @@ export async function loadMore() {
   await refresh();
 }
 
-export async function runOp(label: string, action: () => Promise<unknown>) {
+export async function runOp(label: string, action: () => Promise<unknown>, undoable?: Omit<UndoEntry, "id" | "label"> & { label?: string }) {
   setState("busy", label);
   try {
     const result = await action();
     if (typeof result === "string" && result.trim() && result.trim() !== "done") {
       toast(result.trim().slice(0, 280), "info");
+    }
+    if (undoable?.undo) {
+      pushUndo({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        label: undoable.label ?? label,
+        undo: undoable.undo,
+        redo: undoable.redo,
+      });
     }
     await refresh();
     setState("diffNonce", state.diffNonce + 1);
@@ -456,6 +525,130 @@ export async function runOp(label: string, action: () => Promise<unknown>) {
   } finally {
     setState("busy", null);
   }
+}
+
+export function pushUndo(entry: UndoEntry) {
+  setState({
+    undoStack: [...state.undoStack.slice(-39), entry],
+    redoStack: [],
+  });
+}
+
+export async function performUndo() {
+  const stack = state.undoStack;
+  const entry = stack[stack.length - 1];
+  if (!entry || !state.repo) return;
+  setState("undoStack", stack.slice(0, -1));
+  setState("busy", `Undo · ${entry.label}`);
+  try {
+    await entry.undo();
+    if (entry.redo) {
+      setState("redoStack", [...state.redoStack, entry]);
+    }
+    await refresh();
+    toast(`Undid ${entry.label}`);
+  } catch (error) {
+    setState("undoStack", [...state.undoStack, entry]);
+    toast(errorText(error), "error");
+  } finally {
+    setState("busy", null);
+  }
+}
+
+export async function performRedo() {
+  const stack = state.redoStack;
+  const entry = stack[stack.length - 1];
+  if (!entry?.redo || !state.repo) return;
+  setState("redoStack", stack.slice(0, -1));
+  setState("busy", `Redo · ${entry.label}`);
+  try {
+    await entry.redo();
+    setState("undoStack", [...state.undoStack, entry]);
+    await refresh();
+    toast(`Redid ${entry.label}`);
+  } catch (error) {
+    setState("redoStack", [...state.redoStack, entry]);
+    toast(errorText(error), "error");
+  } finally {
+    setState("busy", null);
+  }
+}
+
+export function closeRepoTab(path: string) {
+  const next = state.repoTabs.filter((tab) => tab.path !== path);
+  setState("repoTabs", next);
+  if (state.repo !== path) return;
+  if (next.length === 0) {
+    setState({
+      repo: null,
+      summary: null,
+      status: null,
+      commits: [],
+      undoStack: [],
+      redoStack: [],
+      pullRequests: [],
+    });
+    return;
+  }
+  const fallback = next[next.length - 1];
+  void openRepo(fallback.path);
+}
+
+export async function loadPullRequests() {
+  if (!state.repo) {
+    setState("pullRequests", []);
+    return;
+  }
+  try {
+    const rows = await rpc<PullRequest[]>("listPrs", { repo: state.repo, limit: 30 });
+    if (state.repo) setState("pullRequests", rows);
+  } catch {
+    if (state.repo) setState("pullRequests", []);
+  }
+}
+
+export function saveProfile(profile: WorkProfile) {
+  const exists = state.profiles.some((item) => item.id === profile.id);
+  setState(
+    "profiles",
+    exists
+      ? state.profiles.map((item) => (item.id === profile.id ? profile : item))
+      : [...state.profiles, profile],
+  );
+}
+
+export function deleteProfile(id: string) {
+  setState(
+    "profiles",
+    state.profiles.filter((item) => item.id !== id),
+  );
+  if (state.activeProfileId === id) setState("activeProfileId", null);
+}
+
+export async function applyProfile(id: string) {
+  const profile = state.profiles.find((item) => item.id === id);
+  if (!profile || !state.repo) return;
+  await runOp("Applying profile", () =>
+    rpc("setIdentity", {
+      repo: state.repo,
+      name: profile.userName,
+      email: profile.email,
+      local: profile.local,
+    }),
+  );
+  setState("activeProfileId", id);
+}
+
+export async function commitAndPush() {
+  if (!state.repo) return;
+  await commitNow();
+  if (!state.repo || !state.summary?.upstream) {
+    setDialog({ type: "push" });
+    return;
+  }
+  await runOp("Pushing", () =>
+    rpc("push", { repo: state.repo, setUpstream: false, force: false, forceWithLease: false, tags: false }),
+  );
 }
 
 export function setWorkspaceMode(mode: WorkspaceMode) {
@@ -827,17 +1020,27 @@ export async function commitNow() {
   if (!state.repo) return;
   const message = composeCommitMessage(state.commitSubject || state.commitMessage, state.commitBody);
   const amend = state.amend;
-  await runOp("Committing", async () => {
-    const text = await rpc<string>("commit", { repo: state.repo, message, amend });
-    setState({
-      commitMessage: "",
-      commitSubject: "",
-      commitBody: "",
-      amend: false,
-      messageEdited: false,
-      messageSuggested: false,
-      changePicks: {},
-    });
-    return text;
-  });
+  const repo = state.repo;
+  await runOp(
+    "Committing",
+    async () => {
+      const text = await rpc<string>("commit", { repo, message, amend });
+      setState({
+        commitMessage: "",
+        commitSubject: "",
+        commitBody: "",
+        amend: false,
+        messageEdited: false,
+        messageSuggested: false,
+        changePicks: {},
+      });
+      return text;
+    },
+    amend
+      ? undefined
+      : {
+          label: "Commit",
+          undo: () => rpc("undoLastCommit", { repo }),
+        },
+  );
 }

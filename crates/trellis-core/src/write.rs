@@ -279,9 +279,27 @@ pub fn containing_branch(repo: &str, rev: &str) -> Result<Option<String>> {
     }
 }
 
-pub fn push(repo: &str, set_upstream: bool) -> Result<String> {
+pub fn push(
+    repo: &str,
+    set_upstream: bool,
+    force: bool,
+    force_with_lease: bool,
+    tags: bool,
+) -> Result<String> {
     let git = Git::open(repo)?;
-    let out = if set_upstream {
+    if force && force_with_lease {
+        return Err(Error::msg("choose either force or force-with-lease, not both"));
+    }
+    let mut args: Vec<String> = vec!["push".into()];
+    if force_with_lease {
+        args.push("--force-with-lease".into());
+    } else if force {
+        args.push("--force".into());
+    }
+    if tags {
+        args.push("--tags".into());
+    }
+    if set_upstream {
         let remotes = git.remotes_list()?;
         let remote = if remotes.iter().any(|name| name == "origin") {
             "origin".to_string()
@@ -294,10 +312,12 @@ pub fn push(repo: &str, set_upstream: bool) -> Result<String> {
                 "choose a remote named origin, or push the branch that already has an upstream",
             ));
         };
-        git.run_net(&["push", "-u", &remote, "HEAD"])?
-    } else {
-        git.run_net(&["push"])?
-    };
+        args.push("-u".into());
+        args.push(remote);
+        args.push("HEAD".into());
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let out = git.run_net(&refs)?;
     Ok(combined(&out))
 }
 
@@ -518,6 +538,146 @@ pub fn conflict_take(repo: &str, path: &str, side: &str) -> Result<()> {
     git.run(&["checkout", flag, "--", path])?;
     git.run(&["add", "--", path])?;
     Ok(())
+}
+
+const CONFLICT_MAX: usize = 400_000;
+
+pub fn conflict_sides(repo: &str, path: &str) -> Result<crate::model::ConflictSides> {
+    check_rel_path(path)?;
+    let git = Git::open(repo)?;
+    let base = stage_blob(&git, 1, path)?;
+    let ours = stage_blob(&git, 2, path)?;
+    let theirs = stage_blob(&git, 3, path)?;
+    let full = git.path().join(path);
+    let working_bytes = std::fs::read(&full).unwrap_or_default();
+    let binary = looks_binary_bytes(&working_bytes)
+        || base.as_ref().is_some_and(|b| looks_binary_bytes(b.as_bytes()))
+        || ours.as_ref().is_some_and(|b| looks_binary_bytes(b.as_bytes()))
+        || theirs.as_ref().is_some_and(|b| looks_binary_bytes(b.as_bytes()));
+    if binary {
+        return Ok(crate::model::ConflictSides {
+            path: path.to_string(),
+            base: None,
+            ours: None,
+            theirs: None,
+            working: String::new(),
+            binary: true,
+            truncated: false,
+        });
+    }
+    fn clip(text: String) -> (String, bool) {
+        if text.len() > CONFLICT_MAX {
+            (text.chars().take(CONFLICT_MAX).collect(), true)
+        } else {
+            (text, false)
+        }
+    }
+    let (working, t0) = clip(String::from_utf8_lossy(&working_bytes).into_owned());
+    let (base, t1) = match base {
+        Some(text) => {
+            let (text, truncated) = clip(text);
+            (Some(text), truncated)
+        }
+        None => (None, false),
+    };
+    let (ours, t2) = match ours {
+        Some(text) => {
+            let (text, truncated) = clip(text);
+            (Some(text), truncated)
+        }
+        None => (None, false),
+    };
+    let (theirs, t3) = match theirs {
+        Some(text) => {
+            let (text, truncated) = clip(text);
+            (Some(text), truncated)
+        }
+        None => (None, false),
+    };
+    Ok(crate::model::ConflictSides {
+        path: path.to_string(),
+        base,
+        ours,
+        theirs,
+        working,
+        binary: false,
+        truncated: t0 || t1 || t2 || t3,
+    })
+}
+
+pub fn conflict_resolve(repo: &str, path: &str, text: &str) -> Result<()> {
+    check_rel_path(path)?;
+    if text.len() > CONFLICT_MAX * 2 {
+        return Err(Error::msg("resolved file is too large to write from Trellis"));
+    }
+    if text.contains('\0') {
+        return Err(Error::msg("refusing to write a binary buffer"));
+    }
+    let git = Git::open(repo)?;
+    let full = git.path().join(path);
+    if let Some(parent) = full.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&full, text)?;
+    git.run(&["add", "--", path])?;
+    Ok(())
+}
+
+fn stage_blob(git: &Git, stage: u8, path: &str) -> Result<Option<String>> {
+    let spec = format!(":{stage}:{path}");
+    let out = git.run_allow(&["show", &spec], &[0, 128], 12_000)?;
+    if out.code != 0 {
+        return Ok(None);
+    }
+    if looks_binary_bytes(out.stdout.as_bytes()) {
+        return Ok(None);
+    }
+    Ok(Some(out.stdout))
+}
+
+fn looks_binary_bytes(bytes: &[u8]) -> bool {
+    bytes.contains(&0) || bytes.iter().filter(|b| **b < 9 || (**b > 13 && **b < 32)).count() > bytes.len() / 8
+}
+
+pub fn identity(repo: &str) -> Result<crate::model::Identity> {
+    let git = Git::open(repo)?;
+    let name = config_get(&git, "user.name")?;
+    let email = config_get(&git, "user.email")?;
+    let local_name = config_local(&git, "user.name")?;
+    let local_email = config_local(&git, "user.email")?;
+    Ok(crate::model::Identity {
+        name,
+        email,
+        local_name,
+        local_email,
+    })
+}
+
+pub fn set_identity(repo: &str, name: &str, email: &str, local: bool) -> Result<crate::model::Identity> {
+    let git = Git::open(repo)?;
+    let name = name.trim();
+    let email = email.trim();
+    if name.is_empty() || email.is_empty() {
+        return Err(Error::msg("name and email are required"));
+    }
+    if local {
+        git.run(&["config", "--local", "user.name", name])?;
+        git.run(&["config", "--local", "user.email", email])?;
+    } else {
+        git.run(&["config", "--global", "user.name", name])?;
+        git.run(&["config", "--global", "user.email", email])?;
+    }
+    identity(repo)
+}
+
+fn config_get(git: &Git, key: &str) -> Result<String> {
+    let out = git.run_allow(&["config", "--get", key], &[0, 1], 8_000)?;
+    Ok(out.stdout.trim().to_string())
+}
+
+fn config_local(git: &Git, key: &str) -> Result<bool> {
+    let out = git.run_allow(&["config", "--local", "--get", key], &[0, 1], 8_000)?;
+    Ok(out.code == 0 && !out.stdout.trim().is_empty())
 }
 
 fn require_paths(paths: &[String]) -> Result<Vec<String>> {
@@ -749,6 +909,33 @@ mod tests {
         assert!(!status(&root).unwrap().has_conflicts());
         let text = std::fs::read_to_string(repo.path.join("a.txt")).unwrap();
         assert!(text.contains("main"));
+    }
+
+    #[test]
+    fn conflict_sides_exposes_ours_and_theirs() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "base\n").unwrap();
+        repo.commit_all("base");
+        repo.git(&["switch", "-c", "feature"]);
+        std::fs::write(repo.path.join("a.txt"), "feature\n").unwrap();
+        repo.commit_all("feature");
+        repo.git(&["switch", "main"]);
+        std::fs::write(repo.path.join("a.txt"), "main\n").unwrap();
+        repo.commit_all("main");
+        let merge = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo.path)
+            .args(["merge", "feature"])
+            .status()
+            .unwrap();
+        assert!(!merge.success());
+        let sides = conflict_sides(&root, "a.txt").unwrap();
+        assert!(!sides.binary);
+        assert_eq!(sides.ours.as_deref(), Some("main\n"));
+        assert_eq!(sides.theirs.as_deref(), Some("feature\n"));
+        conflict_resolve(&root, "a.txt", "merged\n").unwrap();
+        assert!(!status(&root).unwrap().has_conflicts());
     }
 
     #[test]

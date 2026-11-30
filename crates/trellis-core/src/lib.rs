@@ -51,7 +51,7 @@ pub use rebase::{
     abort as rebase_abort, commits as rebase_commits, cont as rebase_continue, skip as rebase_skip,
     start as rebase_start, state as rebase_state,
 };
-pub use shell::run_in_repo;
+pub use shell::{open_path, open_with, run_in_repo};
 pub use submodules::{status as submodule_status, update as submodule_update};
 pub use model::*;
 pub use read::{
@@ -61,10 +61,11 @@ pub use read::{
 pub use recent::{recent_repos, remember};
 pub use rpc::rpc;
 pub use write::{
-    add_worktree, cherry_pick, clone_repo, commit, conflict_take, containing_branch, create_branch,
-    create_tag, delete_branch, delete_tag, detach, discard, fetch, init_repo, pull, push,
-    remove_worktree, reset_to, revert_commit, stage, stage_all, stage_hunk, stage_lines, stash_apply,
-    stash_drop, stash_pop, stash_push, switch_branch, undo_last_commit, unstage, unstage_all,
+    add_worktree, cherry_pick, clone_repo, commit, conflict_resolve, conflict_sides, conflict_take,
+    containing_branch, create_branch, create_tag, delete_branch, delete_tag, detach, discard, fetch,
+    identity, init_repo, pull, push, remove_worktree, reset_to, revert_commit, set_identity, stage,
+    stage_all, stage_hunk, stage_lines, stash_apply, stash_drop, stash_pop, stash_push, switch_branch,
+    undo_last_commit, unstage, unstage_all,
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

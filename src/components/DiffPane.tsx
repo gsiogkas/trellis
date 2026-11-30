@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
+import { highlightCode, languageFromPath } from "../highlight";
 import { isImagePath, openEditor, openTerminal, openTimeline, runOp, selectCommit, setCenterMode, setState, state } from "../store";
 import type { BlameLine, DiffFile, DiffHunk, DiffLine, ImageBlob } from "../types";
 import { EditorForm } from "./Editor";
@@ -128,6 +129,17 @@ export function DiffPane() {
               Staged
             </button>
           </div>
+        </Show>
+        <Show when={mode() === "diff" && state.selectedPath && !isImagePath(state.selectedPath)}>
+          <button
+            class="mini"
+            type="button"
+            aria-pressed={state.diffWholeFile}
+            title="Show whole-file tinted view instead of hunks"
+            onClick={() => setState("diffWholeFile", !state.diffWholeFile)}
+          >
+            {state.diffWholeFile ? "Hunks" : "Whole file"}
+          </button>
         </Show>
         <Show when={mode() === "diff" && state.selectedCommit === null && selectedCount() > 0}>
           <button
@@ -344,10 +356,12 @@ function DiffRow(props: {
     const selectable = state.selectedCommit === null && (row.line.kind === "add" || row.line.kind === "del");
     const key = `${row.hunkIndex}:${row.lineIndex}`;
     const isSelected = !!props.selected[key];
+    const lang = languageFromPath(state.selectedPath ?? "");
+    const colored = highlightCode(row.line.text, lang);
     return (
       <button
         class={"diff-line " + row.line.kind}
-        classList={{ selected: isSelected, pickable: selectable }}
+        classList={{ selected: isSelected, pickable: selectable, whole: state.diffWholeFile && row.line.kind === "ctx" }}
         type="button"
         disabled={!selectable}
         onClick={() => {
@@ -357,11 +371,14 @@ function DiffRow(props: {
         <span>{row.line.oldNo ?? ""}</span>
         <span>{row.line.newNo ?? ""}</span>
         <code>
-          {prefix}
-          {row.line.text}
+          <span class="diff-prefix">{prefix}</span>
+          <span innerHTML={colored} />
         </code>
       </button>
     );
+  }
+  if (row.kind === "hunk" && state.diffWholeFile) {
+    return <div class="diff-hunk muted" aria-hidden="true" />;
   }
   if (row.kind === "hunk") {
     return (
@@ -403,8 +420,13 @@ function DiffRow(props: {
   return (
     <div class="diff-file">
       <span>{row.file.path}</span>
-      <Show when={row.file.binary} fallback={<em>+{row.file.additions} −{row.file.deletions}</em>}>
-        <em>Binary file</em>
+      <Show
+        when={row.file.binary}
+        fallback={<em>+{row.file.additions} −{row.file.deletions}</em>}
+      >
+        <em>
+          Binary / LFS — open Edit or the system folder for a full preview
+        </em>
       </Show>
     </div>
   );

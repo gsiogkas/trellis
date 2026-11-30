@@ -600,6 +600,9 @@ function ChangeSection(props: {
               </button>
               <div class="row-actions">
                 <Show when={file.conflicted}>
+                  <button class="mini ready" type="button" onClick={() => setDialog({ type: "conflict", path: file.path })}>
+                    Merge…
+                  </button>
                   <button class="mini" type="button" onClick={() => void runOp("Keeping current", () => rpc("conflictTake", { repo: state.repo, path: file.path, side: "ours" }))}>
                     Current
                   </button>

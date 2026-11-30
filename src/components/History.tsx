@@ -340,6 +340,9 @@ export function History() {
                         <For each={commit.refs.slice(0, 3)}>
                           {(chip) => <em class={chip.kind}>{chip.name}</em>}
                         </For>
+                        <For each={prsForCommit(commit)}>
+                          {(pr) => <em class="pr">PR #{pr.number}</em>}
+                        </For>
                         <Show when={showGhost()}>
                           <em class="ghost">{state.ghostBranch}</em>
                         </Show>
@@ -431,6 +434,15 @@ export function History() {
         )}
       </Show>
     </section>
+  );
+}
+
+function prsForCommit(commit: CommitRow) {
+  return state.pullRequests.filter((pr) =>
+    commit.refs.some((chip) => {
+      const name = chip.name.replace(/^head -> /i, "");
+      return name === pr.headRefName || name.endsWith(`/${pr.headRefName}`);
+    }),
   );
 }
 

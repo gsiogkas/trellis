@@ -2,10 +2,13 @@ import { Show } from "solid-js";
 import { rpc } from "../api";
 import { branchLabel } from "../format";
 import { Icon, type IconName } from "../icons";
+import { openExternal } from "../openExternal";
 import {
   ask,
   draftMessage,
   openTerminal,
+  performRedo,
+  performUndo,
   refresh,
   runOp,
   setDialog,
@@ -34,7 +37,8 @@ export function Toolbar() {
   const canFetch = () => (state.remotes?.length ?? 0) > 0;
   const canStash = () => dirty();
   const hasStashes = () => state.stashes.length > 0;
-  const canUndo = () => (state.commits?.length ?? 0) > 0;
+  const canUndo = () => state.undoStack.length > 0 || (state.commits?.length ?? 0) > 0;
+  const canRedo = () => state.redoStack.length > 0;
   const showLabels = () => state.toolbarSize !== "compact";
   const iconSize = () => (state.toolbarSize === "large" ? 22 : state.toolbarSize === "comfortable" ? 18 : 18);
 
@@ -87,26 +91,43 @@ export function Toolbar() {
             </select>
           </label>
         </div>
-        <ToolBtn
-          icon={publish() ? "publish" : "push"}
-          label={publish() ? "Publish" : "Push"}
-          showLabel={showLabels()}
-          iconSize={iconSize()}
-          title={
-            publish()
-              ? "Push and set upstream"
-              : canPush()
-                ? "Push to upstream"
-                : "Nothing to push (branch is up to date)"
-          }
-          ready={canPush()}
-          disabled={!canPush()}
-          onClick={() =>
-            void runOp(publish() ? "Publishing" : "Pushing", () =>
-              rpc("push", { repo: state.repo, setUpstream: publish() }),
-            )
-          }
-        />
+        <div class="tool-split" classList={{ ready: canPush() || publish() }}>
+          <ToolBtn
+            icon={publish() ? "publish" : "push"}
+            label={publish() ? "Publish" : "Push"}
+            showLabel={showLabels()}
+            iconSize={iconSize()}
+            title={
+              publish()
+                ? "Push and set upstream"
+                : canPush()
+                  ? "Push to upstream"
+                  : "Nothing to push (branch is up to date)"
+            }
+            ready={canPush() || publish()}
+            disabled={!canPush() && !publish()}
+            onClick={() =>
+              void runOp(publish() ? "Publishing" : "Pushing", () =>
+                rpc("push", {
+                  repo: state.repo,
+                  setUpstream: publish(),
+                  force: false,
+                  forceWithLease: false,
+                  tags: false,
+                }),
+              )
+            }
+          />
+          <button
+            class="tool-split-menu btn ghost"
+            type="button"
+            title="Push options"
+            disabled={!state.repo}
+            onClick={() => setDialog({ type: "push" })}
+          >
+            ▾
+          </button>
+        </div>
         <span class="toolbar-sep" aria-hidden="true" />
         <ToolBtn
           icon="stash"
@@ -165,7 +186,35 @@ export function Toolbar() {
 
       <div class="toolbar-group toolbar-end">
         <ToolBtn icon="open" label="Open" showLabel={showLabels()} iconSize={iconSize()} title="Open another repository" ready onClick={() => setDialog({ type: "open" })} />
-        <ToolBtn icon="console" label="Terminal" showLabel={showLabels()} iconSize={iconSize()} title="Open the command runner" ready onClick={() => openTerminal()} />
+        <ToolBtn
+          icon="folder"
+          label="Folder"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title="Reveal repository in the file manager"
+          ready={!!state.repo}
+          disabled={!state.repo}
+          onClick={() => state.repo && void openExternal("folder", state.repo)}
+        />
+        <ToolBtn
+          icon="code"
+          label="Editor"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title="Open repository in VS Code"
+          ready={!!state.repo}
+          disabled={!state.repo}
+          onClick={() => state.repo && void openExternal("code", state.repo)}
+        />
+        <ToolBtn
+          icon="console"
+          label="Terminal"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title="Open system terminal here (or Trellis command runner via Commands)"
+          ready
+          onClick={() => (state.repo ? void openExternal("terminal", state.repo) : openTerminal())}
+        />
         <ToolBtn icon="commands" label="Commands" showLabel={showLabels()} iconSize={iconSize()} title="Command palette (Ctrl+K)" ready onClick={() => setState("palette", true)} />
         <ToolBtn
           icon="spark"
@@ -191,18 +240,44 @@ export function Toolbar() {
           label="Undo"
           showLabel={showLabels()}
           iconSize={iconSize()}
-          title={canUndo() ? "Soft-reset the latest commit" : "No commit to undo"}
+          title={
+            state.undoStack.length
+              ? `Undo · ${state.undoStack[state.undoStack.length - 1]?.label}`
+              : canUndo()
+                ? "Soft-reset the latest commit"
+                : "Nothing to undo"
+          }
           ready={canUndo()}
           disabled={!canUndo()}
-          onClick={() =>
+          onClick={() => {
+            if (state.undoStack.length) {
+              void performUndo();
+              return;
+            }
             ask({
               title: "Undo the last commit?",
               body: "The latest commit is removed and its changes stay staged. This does not change the remote.",
               label: "Undo commit",
               danger: true,
-              run: () => runOp("Undoing commit", () => rpc("undoLastCommit", { repo: state.repo })),
-            })
-          }
+              run: () =>
+                runOp("Undoing commit", () => rpc("undoLastCommit", { repo: state.repo }), {
+                  label: "Undo commit",
+                  undo: async () => {
+                    /* soft undo already happened; redo not available without message */
+                  },
+                }),
+            });
+          }}
+        />
+        <ToolBtn
+          icon="redo"
+          label="Redo"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title={canRedo() ? `Redo · ${state.redoStack[state.redoStack.length - 1]?.label}` : "Nothing to redo"}
+          ready={canRedo()}
+          disabled={!canRedo()}
+          onClick={() => void performRedo()}
         />
       </div>
     </header>

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.28.0
+
+- Repo tabs for multi-repo switching (persisted).
+- Undo/redo stack (commits, branch switches) plus toolbar Undo/Redo.
+- Conflict merge UI with ours/theirs/base/result editor.
+- Push options dialog (upstream, force-with-lease, force, tags) with safety confirm.
+- Denser keybindings: branch, stash, fetch, push, commit+push, undo/redo, open folder/terminal/VS Code.
+- Open external: folder, system terminal, VS Code from the toolbar.
+- Diff syntax coloring, whole-file toggle, clearer binary/LFS hint.
+- PR chips on History/Timeline, CI checks in the PR dialog, template hint.
+- Timeline branch-column chips for spotlight navigation.
+- Work profiles for user.name / user.email (local or global).
+
 ## 0.27.0
 
 - Pull strategy menu (default / ff / ff-only / rebase / fetch-all) on the toolbar and in Settings; choice persists.

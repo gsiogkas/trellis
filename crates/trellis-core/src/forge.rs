@@ -85,6 +85,41 @@ pub fn list_prs(repo: &str, limit: u64) -> Result<Vec<PullRequest>> {
         .collect())
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PrCheck {
+    pub name: String,
+    pub state: String,
+    pub bucket: String,
+    pub link: String,
+}
+
+pub fn pr_checks(repo: &str, number: u64) -> Result<Vec<PrCheck>> {
+    let _ = Git::open(repo)?;
+    let raw = run_gh(
+        &[
+            "pr",
+            "checks",
+            &number.to_string(),
+            "--json",
+            "name,state,bucket,link",
+        ],
+        Some(repo),
+    )?;
+    let values: Vec<Value> = serde_json::from_str(&raw).unwrap_or_default();
+    Ok(values
+        .into_iter()
+        .filter_map(|v| {
+            Some(PrCheck {
+                name: v.get("name")?.as_str()?.to_string(),
+                state: v.get("state")?.as_str().unwrap_or("").to_string(),
+                bucket: v.get("bucket")?.as_str().unwrap_or("").to_string(),
+                link: v.get("link")?.as_str().unwrap_or("").to_string(),
+            })
+        })
+        .collect())
+}
+
 pub fn create_pr(
     repo: &str,
     title: &str,
