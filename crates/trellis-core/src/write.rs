@@ -235,9 +235,48 @@ pub fn fetch(repo: &str, remote: Option<&str>) -> Result<String> {
     Ok(combined(&out))
 }
 
-pub fn pull(repo: &str) -> Result<String> {
-    let out = Git::open(repo)?.run_net(&["pull"])?;
+pub fn pull(repo: &str, mode: Option<&str>) -> Result<String> {
+    let git = Git::open(repo)?;
+    let mode = mode.unwrap_or("default").trim();
+    let out = match mode {
+        "fetch" | "fetch-all" => git.run_net(&["fetch", "--all", "--prune"])?,
+        "ff-only" => git.run_net(&["pull", "--ff-only"])?,
+        "rebase" => git.run_net(&["pull", "--rebase"])?,
+        "ff" => git.run_net(&["pull", "--ff"])?,
+        _ => git.run_net(&["pull"])?,
+    };
     Ok(combined(&out))
+}
+
+/// Nearest local branch tip that contains `rev` (GitKraken-style "ghost branch").
+pub fn containing_branch(repo: &str, rev: &str) -> Result<Option<String>> {
+    let git = Git::open(repo)?;
+    let hash = git.verify_commit(rev)?;
+    let out = git.run_allow(
+        &[
+            "name-rev",
+            "--name-only",
+            "--refs=refs/heads/*",
+            "--no-undefined",
+            &hash,
+        ],
+        &[0, 128],
+        8_000,
+    )?;
+    if out.code != 0 {
+        return Ok(None);
+    }
+    let name = out.stdout.trim();
+    if name.is_empty() || name == "undefined" {
+        return Ok(None);
+    }
+    // name-rev may return `main` or `main~3`.
+    let tip = name.split('~').next().unwrap_or(name).trim();
+    if tip.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(tip.to_string()))
+    }
 }
 
 pub fn push(repo: &str, set_upstream: bool) -> Result<String> {
@@ -710,5 +749,24 @@ mod tests {
         assert!(!status(&root).unwrap().has_conflicts());
         let text = std::fs::read_to_string(repo.path.join("a.txt")).unwrap();
         assert!(text.contains("main"));
+    }
+
+    #[test]
+    fn containing_branch_names_the_tip() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        let head = read::summary(&root).unwrap().head.expect("head");
+        assert_eq!(containing_branch(&root, &head).unwrap().as_deref(), Some("main"));
+        create_branch(&root, "feature", None, true).unwrap();
+        std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
+        repo.commit_all("second");
+        let feature_head = read::summary(&root).unwrap().head.expect("feature head");
+        assert_eq!(
+            containing_branch(&root, &feature_head).unwrap().as_deref(),
+            Some("feature")
+        );
+        assert_eq!(containing_branch(&root, &head).unwrap().as_deref(), Some("main"));
     }
 }

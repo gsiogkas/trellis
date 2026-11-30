@@ -275,6 +275,14 @@ struct FetchArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct PullArgs {
+    repo: String,
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct PushArgs {
     repo: String,
     #[serde(default)]
@@ -658,7 +666,14 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             let args = decode::<FetchArgs>(args)?;
             json!(write::fetch(&args.repo, args.remote.as_deref())?)
         }
-        "pull" => json!(write::pull(&decode::<RepoArgs>(args)?.repo)?),
+        "pull" => {
+            let args = decode::<PullArgs>(args)?;
+            json!(write::pull(&args.repo, args.mode.as_deref())?)
+        }
+        "containingBranch" => {
+            let args = decode::<RevArgs>(args)?;
+            json!(write::containing_branch(&args.repo, &args.rev)?)
+        }
         "push" => {
             let args = decode::<PushArgs>(args)?;
             json!(write::push(&args.repo, args.set_upstream)?)

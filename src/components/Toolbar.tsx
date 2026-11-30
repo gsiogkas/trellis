@@ -2,7 +2,27 @@ import { Show } from "solid-js";
 import { rpc } from "../api";
 import { branchLabel } from "../format";
 import { Icon, type IconName } from "../icons";
-import { ask, draftMessage, openTerminal, refresh, runOp, setDialog, setState, state, toggleTheme } from "../store";
+import {
+  ask,
+  draftMessage,
+  openTerminal,
+  refresh,
+  runOp,
+  setDialog,
+  setPullMode,
+  setState,
+  state,
+  toggleTheme,
+} from "../store";
+import type { PullMode } from "../types";
+
+const PULL_LABELS: Record<PullMode, string> = {
+  default: "Pull",
+  ff: "Pull (ff)",
+  "ff-only": "Pull (ff-only)",
+  rebase: "Pull (rebase)",
+  fetch: "Fetch all",
+};
 
 export function Toolbar() {
   const label = () => branchLabel(state.summary?.branch ?? null, !!state.summary?.detached, state.summary?.headShort ?? null);
@@ -31,16 +51,42 @@ export function Toolbar() {
           disabled={!canFetch()}
           onClick={() => void runOp("Fetching", () => rpc("fetch", { repo: state.repo }))}
         />
-        <ToolBtn
-          icon="pull"
-          label="Pull"
-          showLabel={showLabels()}
-          iconSize={iconSize()}
-          title={canPull() ? "Pull into the current branch" : "Set an upstream to enable Pull"}
-          ready={canPull()}
-          disabled={!canPull()}
-          onClick={() => void runOp("Pulling", () => rpc("pull", { repo: state.repo }))}
-        />
+        <div class="tool-split" classList={{ ready: canPull() || state.pullMode === "fetch" }}>
+          <ToolBtn
+            icon="pull"
+            label={PULL_LABELS[state.pullMode]}
+            showLabel={showLabels()}
+            iconSize={iconSize()}
+            title={
+              state.pullMode === "fetch"
+                ? "Fetch all remotes and prune"
+                : canPull()
+                  ? `${PULL_LABELS[state.pullMode]} into the current branch`
+                  : "Set an upstream to enable Pull"
+            }
+            ready={state.pullMode === "fetch" ? canFetch() : canPull()}
+            disabled={state.pullMode === "fetch" ? !canFetch() : !canPull()}
+            onClick={() =>
+              void runOp(state.pullMode === "fetch" ? "Fetching" : "Pulling", () =>
+                rpc("pull", { repo: state.repo, mode: state.pullMode }),
+              )
+            }
+          />
+          <label class="tool-split-menu" title="Pull strategy">
+            <span class="sr">Pull strategy</span>
+            <select
+              value={state.pullMode}
+              disabled={!state.repo}
+              onChange={(event) => setPullMode(event.currentTarget.value as PullMode)}
+            >
+              <option value="default">Pull (default)</option>
+              <option value="ff">Pull (fast-forward if possible)</option>
+              <option value="ff-only">Pull (fast-forward only)</option>
+              <option value="rebase">Pull (rebase)</option>
+              <option value="fetch">Fetch all</option>
+            </select>
+          </label>
+        </div>
         <ToolBtn
           icon={publish() ? "publish" : "push"}
           label={publish() ? "Publish" : "Push"}

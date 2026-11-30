@@ -13,6 +13,7 @@ import type {
   CenterMode,
   Diff,
   EditorPlacement,
+  PullMode,
   ToolbarSize,
   WorkspaceMode,
   FileList,
@@ -32,6 +33,7 @@ import type {
 export const THEMES = ["dark", "light", "slate", "forest"] as const;
 export type ThemeId = (typeof THEMES)[number];
 export const TOOLBAR_SIZES = ["compact", "comfortable", "large"] as const;
+export const PULL_MODES = ["default", "ff", "ff-only", "rebase", "fetch"] as const;
 
 function loadTheme(): ThemeId {
   const saved = localStorage.getItem("trellis-theme");
@@ -46,6 +48,11 @@ function loadEditorPlacement(): EditorPlacement {
 function loadToolbarSize(): ToolbarSize {
   const saved = localStorage.getItem("trellis-toolbar-size");
   return (TOOLBAR_SIZES as readonly string[]).includes(saved ?? "") ? (saved as ToolbarSize) : "large";
+}
+
+function loadPullMode(): PullMode {
+  const saved = localStorage.getItem("trellis-pull-mode");
+  return (PULL_MODES as readonly string[]).includes(saved ?? "") ? (saved as PullMode) : "default";
 }
 
 function loadPx(key: string, fallback: number, min: number, max: number): number {
@@ -84,9 +91,15 @@ export const [state, setState] = createStore({
   workspaceMode: "work" as WorkspaceMode,
   editorPlacement: loadEditorPlacement() as EditorPlacement,
   toolbarSize: loadToolbarSize() as ToolbarSize,
+  pullMode: loadPullMode() as PullMode,
   sidebarWidth: loadPx("trellis-sidebar-width", 260, 160, 480),
   contextWidth: loadPx("trellis-context-width", 340, 220, 560),
   historyDetailRatio: loadPx("trellis-history-detail", 38, 20, 60) / 100,
+  highlightRef: null as string | null,
+  ghostBranch: null as string | null,
+  sidebarFilter: "",
+  commitSubject: "",
+  commitBody: "",
   blame: null as Blame | null,
   blameLoading: false,
   logLimit: 300,
@@ -107,7 +120,7 @@ export const [state, setState] = createStore({
   loading: false,
   serverOk: null as boolean | null,
   version: "",
-  commitMessage: "",
+  commitMessage: "", // kept in sync with subject + body for assist/draft
   amend: false,
   watchToken: "",
   changePicks: {} as Record<string, true>,
@@ -140,6 +153,10 @@ export function bindEffects() {
   createEffect(() => {
     localStorage.setItem("trellis-toolbar-size", state.toolbarSize);
     document.documentElement.dataset.toolbar = state.toolbarSize;
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-pull-mode", state.pullMode);
   });
 
   createEffect(() => {
@@ -291,10 +308,15 @@ export async function openRepo(path: string) {
       watchToken: "",
       changePicks: {},
       commitMessage: "",
+      commitSubject: "",
+      commitBody: "",
       messageEdited: false,
       messageSuggested: false,
       workspaceMode: "work",
       centerMode: "diff",
+      highlightRef: null,
+      ghostBranch: null,
+      sidebarFilter: "",
       assistText: "",
     });
     await refresh();
@@ -479,8 +501,9 @@ export async function selectCommit(hash: string) {
     commitFiles: [],
     filesLoading: true,
     centerMode: nextMode,
+    ghostBranch: null,
   });
-  await loadCommitFiles(hash);
+  await Promise.all([loadCommitFiles(hash), loadGhostBranch(hash)]);
 }
 
 export function openTimeline() {
@@ -604,11 +627,7 @@ export async function draftMessage(
     });
     setState("assistText", result.text);
     if (kind === "commit") {
-      setState({
-        commitMessage: result.text,
-        messageEdited: true,
-        messageSuggested: false,
-      });
+      applyCommitDraft(result.text, true);
       toast(result.usedNetwork ? "Model draft inserted" : "Local draft inserted");
     } else if (kind === "insight") {
       setDialog({ type: "insight" });
@@ -638,14 +657,54 @@ export async function autoDraftMessage(force = false) {
       stagedOnly: true,
       provider: "heuristic",
     });
-    setState({
-      commitMessage: result.text,
-      messageSuggested: true,
-      messageEdited: false,
-    });
+    applyCommitDraft(result.text, false);
   } catch (error) {
     if (force) toast(errorText(error), "error");
   }
+}
+
+export function applyCommitDraft(text: string, edited: boolean) {
+  const parts = splitCommitMessage(text);
+  setState({
+    commitMessage: composeCommitMessage(parts.subject, parts.body),
+    commitSubject: parts.subject,
+    commitBody: parts.body,
+    messageEdited: edited,
+    messageSuggested: !edited,
+  });
+}
+
+export function setCommitSubject(subject: string) {
+  setState({
+    commitSubject: subject,
+    commitMessage: composeCommitMessage(subject, state.commitBody),
+    messageEdited: true,
+    messageSuggested: false,
+  });
+}
+
+export function setCommitBody(body: string) {
+  setState({
+    commitBody: body,
+    commitMessage: composeCommitMessage(state.commitSubject, body),
+    messageEdited: true,
+    messageSuggested: false,
+  });
+}
+
+export function composeCommitMessage(subject: string, body: string): string {
+  const head = subject.trimEnd();
+  const rest = body.replace(/^\n+/, "").trimEnd();
+  return rest ? `${head}\n\n${rest}` : head;
+}
+
+export function splitCommitMessage(text: string): { subject: string; body: string } {
+  const normalized = text.replace(/\r\n/g, "\n");
+  const idx = normalized.indexOf("\n");
+  if (idx < 0) return { subject: normalized, body: "" };
+  const subject = normalized.slice(0, idx);
+  const body = normalized.slice(idx + 1).replace(/^\n/, "");
+  return { subject, body };
 }
 
 export function toggleChangePick(path: string) {
@@ -743,13 +802,42 @@ export function ask(request: ConfirmRequest) {
   setConfirm(request);
 }
 
+export function setPullMode(mode: PullMode) {
+  setState("pullMode", mode);
+}
+
+export function setHighlightRef(name: string | null) {
+  setState("highlightRef", name);
+}
+
+export async function loadGhostBranch(rev: string | null) {
+  if (!state.repo || !rev) {
+    setState("ghostBranch", null);
+    return;
+  }
+  try {
+    const name = await rpc<string | null>("containingBranch", { repo: state.repo, rev });
+    if (state.selectedCommit === rev) setState("ghostBranch", name);
+  } catch {
+    if (state.selectedCommit === rev) setState("ghostBranch", null);
+  }
+}
+
 export async function commitNow() {
   if (!state.repo) return;
-  const message = state.commitMessage;
+  const message = composeCommitMessage(state.commitSubject || state.commitMessage, state.commitBody);
   const amend = state.amend;
   await runOp("Committing", async () => {
     const text = await rpc<string>("commit", { repo: state.repo, message, amend });
-    setState({ commitMessage: "", amend: false, messageEdited: false, messageSuggested: false, changePicks: {} });
+    setState({
+      commitMessage: "",
+      commitSubject: "",
+      commitBody: "",
+      amend: false,
+      messageEdited: false,
+      messageSuggested: false,
+      changePicks: {},
+    });
     return text;
   });
 }

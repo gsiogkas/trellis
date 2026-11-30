@@ -9,6 +9,8 @@ import {
   openEditor,
   runOp,
   selectPath,
+  setCommitBody,
+  setCommitSubject,
   setDialog,
   setState,
   state,
@@ -33,7 +35,7 @@ export function Changes() {
     work().filter((file) => file.unstaged && !file.untracked && !file.conflicted),
   );
   const untracked = createMemo(() => work().filter((file) => file.untracked && !file.conflicted));
-  const subject = () => state.commitMessage.split("\n")[0] ?? "";
+  const subject = () => state.commitSubject || state.commitMessage.split("\n")[0] || "";
   const modelReady = () => state.providers.some((provider) => provider.id === "openai" && provider.available);
   const picks = () => state.changePicks;
   const pickedList = () => Object.keys(picks()).filter((path) => picks()[path]);
@@ -444,28 +446,36 @@ export function Changes() {
           class="commit-box"
           onSubmit={(event) => {
             event.preventDefault();
-            const area = event.currentTarget.querySelector("textarea");
-            if (area) setState("commitMessage", area.value);
             void commitNow();
           }}
         >
           <div class="commit-label">
-            <span>Commit message</span>
+            <span>Summary</span>
             <Show when={state.messageSuggested && !state.messageEdited}>
               <em class="suggested">Suggested — edit anytime</em>
             </Show>
           </div>
-          <textarea
-            rows="5"
-            placeholder="A message will be suggested when you stage files"
-            value={state.commitMessage}
-            onInput={(event) => {
-              setState({
-                commitMessage: event.currentTarget.value,
-                messageEdited: true,
-                messageSuggested: false,
-              });
+          <input
+            class="commit-subject"
+            placeholder="Short summary (50–72 chars ideal)"
+            value={state.commitSubject}
+            onInput={(event) => setCommitSubject(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                event.preventDefault();
+                void commitNow();
+              }
             }}
+          />
+          <label class="commit-label" for="commit-body">
+            <span>Description</span>
+          </label>
+          <textarea
+            id="commit-body"
+            rows="4"
+            placeholder="Optional longer description"
+            value={state.commitBody}
+            onInput={(event) => setCommitBody(event.currentTarget.value)}
             onKeyDown={(event) => {
               if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                 event.preventDefault();
@@ -507,14 +517,14 @@ export function Changes() {
           </div>
           <button
             class="btn primary"
-            classList={{ ready: staged().length > 0 && !!state.commitMessage.trim() }}
+            classList={{ ready: staged().length > 0 && !!subject().trim() }}
             type="submit"
-            disabled={!state.commitMessage.trim() || !!state.busy || staged().length === 0}
+            disabled={!subject().trim() || !!state.busy || staged().length === 0}
             title={
               staged().length === 0
                 ? "Stage changes before committing"
-                : !state.commitMessage.trim()
-                  ? "Enter a commit message"
+                : !subject().trim()
+                  ? "Enter a commit summary"
                   : "Create a commit"
             }
           >

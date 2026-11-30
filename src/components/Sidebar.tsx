@@ -331,7 +331,7 @@ export function Sidebar() {
               title={count(tab.id) ? `${tab.label} (${count(tab.id)})` : tab.label}
               aria-label={tab.label}
               onClick={() => {
-                setState("sidebar", tab.id);
+                setState({ sidebar: tab.id, sidebarFilter: "" });
                 if (tab.id === "reflog") void loadReflog();
                 if (tab.id === "worktrees") void loadWorktrees();
                 if (tab.id === "lfs") void loadLfs();
@@ -353,6 +353,19 @@ export function Sidebar() {
             {(value) => <em>{value()}</em>}
           </Show>
         </header>
+        <Show when={state.sidebar !== "files"}>
+          <div class="side-tools dense">
+            <label class="search-field">
+              <Icon name="search" size={12} />
+              <span class="sr">Filter this list</span>
+              <input
+                placeholder="Filter this list"
+                value={state.sidebarFilter}
+                onInput={(event) => setState("sidebarFilter", event.currentTarget.value)}
+              />
+            </label>
+          </div>
+        </Show>
         <Show when={state.sidebar === "branches"}>
           <div class="side-tools">
             <button class="btn" type="button" onClick={() => setDialog({ type: "branch" })}>
@@ -360,13 +373,15 @@ export function Sidebar() {
             </button>
           </div>
           <ul class="side-list">
-            <For each={state.branches}>
+            <For each={state.branches.filter((branch) => matchesFilter(branch.name, state.sidebarFilter))}>
               {(branch) => (
                 <li classList={{ current: branch.current }}>
                   <button
                     type="button"
                     disabled={branch.current}
                     onClick={() => void runOp("Switching", () => rpc("switchBranch", { repo: state.repo, name: branch.name }))}
+                    onMouseEnter={() => setState("highlightRef", branch.name)}
+                    onMouseLeave={() => setState("highlightRef", null)}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       setMenu({ kind: "branch", x: event.clientX, y: event.clientY, branch });
@@ -404,12 +419,14 @@ export function Sidebar() {
             </button>
           </div>
           <ul class="side-list">
-            <For each={state.tags}>
+            <For each={state.tags.filter((tag) => matchesFilter(tag.name, state.sidebarFilter))}>
               {(tag) => (
                 <li>
                   <button
                     type="button"
                     onClick={() => void selectCommit(tag.hash)}
+                    onMouseEnter={() => setState("highlightRef", tag.name)}
+                    onMouseLeave={() => setState("highlightRef", null)}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       setMenu({ kind: "tag", x: event.clientX, y: event.clientY, tag });
@@ -484,7 +501,13 @@ export function Sidebar() {
             </button>
           </div>
           <ul class="side-list">
-            <For each={state.stashes}>
+            <For
+              each={state.stashes.filter(
+                (stash) =>
+                  matchesFilter(stash.message, state.sidebarFilter) ||
+                  matchesFilter(stash.name, state.sidebarFilter),
+              )}
+            >
               {(stash) => (
                 <li
                   onContextMenu={(event) => {
@@ -549,7 +572,13 @@ export function Sidebar() {
         </Show>
         <Show when={state.sidebar === "remotes"}>
           <ul class="side-list">
-            <For each={state.remotes}>
+            <For
+              each={state.remotes.filter(
+                (remote) =>
+                  matchesFilter(remote.name, state.sidebarFilter) ||
+                  matchesFilter(remote.fetchUrl, state.sidebarFilter),
+              )}
+            >
               {(remote) => (
                 <li
                   onContextMenu={(event) => {
@@ -853,7 +882,13 @@ export function Sidebar() {
         </Show>
         <Show when={state.sidebar === "reflog"}>
           <ul class="side-list">
-            <For each={state.reflog}>
+            <For
+              each={state.reflog.filter(
+                (entry) =>
+                  matchesFilter(entry.message, state.sidebarFilter) ||
+                  matchesFilter(entry.hash, state.sidebarFilter),
+              )}
+            >
               {(entry) => (
                 <li>
                   <button
@@ -887,4 +922,10 @@ export function Sidebar() {
       </Show>
     </aside>
   );
+}
+
+function matchesFilter(value: string, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return value.toLowerCase().includes(needle);
 }

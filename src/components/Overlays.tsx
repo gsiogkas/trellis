@@ -18,6 +18,7 @@ import {
   openTerminal,
   openTimeline,
   setEditorPlacement,
+  setPullMode,
   setToolbarSize,
   refresh,
   runOp,
@@ -29,6 +30,7 @@ import {
   toast,
   toggleTheme,
 } from "../store";
+import type { PullMode } from "../types";
 import { checkForUpdate, installAvailableUpdate } from "../update";
 import { EditorForm } from "./Editor";
 
@@ -823,6 +825,19 @@ function SettingsForm() {
         >
           <option value="frame">Center frame (Diff / Blame / Edit / Terminal)</option>
           <option value="modal">Modal dialog</option>
+        </select>
+      </label>
+      <label>
+        Default pull strategy
+        <select
+          value={state.pullMode}
+          onChange={(event) => setPullMode(event.currentTarget.value as PullMode)}
+        >
+          <option value="default">Pull (default)</option>
+          <option value="ff">Pull (fast-forward if possible)</option>
+          <option value="ff-only">Pull (fast-forward only)</option>
+          <option value="rebase">Pull (rebase)</option>
+          <option value="fetch">Fetch all</option>
         </select>
       </label>
       <h3>Git engine</h3>

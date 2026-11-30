@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.27.0
+
+- Pull strategy menu (default / ff / ff-only / rebase / fetch-all) on the toolbar and in Settings; choice persists.
+- Left-panel filter for Branches, Tags, Stashes, Remotes, Reflog; hover a branch/tag to spotlight matching commits in History and Timeline.
+- Ghost branch label on the selected commit (nearest containing local branch).
+- Commit box split into summary + description.
+- Timeline polish: WIP card when dirty, focus/dim on hover, denser ambient canvas.
+- Lightweight syntax coloring in the framed editor (no extra dependency).
+
 ## 0.26.0
 
 - Wide **Timeline** view in the main pane: full-width history canvas with author avatars, lane rails, hover actions, file chips, and motion (respects reduced-motion). History workspace opens Timeline by default; Diff stays one click away.

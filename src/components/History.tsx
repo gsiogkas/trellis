@@ -292,38 +292,61 @@ export function History() {
           <div style={{ height: `${rows().length * ROW}px`, position: "relative" }}>
             <div style={{ transform: `translateY(${start() * ROW}px)` }}>
               <For each={rows().slice(start(), end())}>
-                {(commit) => (
-                  <button
-                    class="commit"
-                    classList={{ selected: state.selectedCommit === commit.hash }}
-                    type="button"
-                    style={{ height: `${ROW}px` }}
-                    onClick={() => void selectCommit(commit.hash)}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      void selectCommit(commit.hash);
-                      setMenu({ x: event.clientX, y: event.clientY, commit });
-                    }}
-                  >
-                    <Show
-                      when={commit.graph && (commit.graph.columns > 0 || commit.graph.lane >= 0)}
-                      fallback={<span class="work-mark flat" />}
+                {(commit) => {
+                  const highlight = () => state.highlightRef;
+                  const lit = () => {
+                    const name = highlight();
+                    if (!name) return true;
+                    const needle = name.toLowerCase();
+                    return commit.refs.some((chip) => {
+                      const n = chip.name.toLowerCase();
+                      return n === needle || n.endsWith(`/${needle}`);
+                    });
+                  };
+                  const showGhost = () =>
+                    !!state.ghostBranch &&
+                    state.selectedCommit === commit.hash &&
+                    !commit.refs.some((chip) => chip.name === state.ghostBranch);
+                  return (
+                    <button
+                      class="commit"
+                      classList={{
+                        selected: state.selectedCommit === commit.hash,
+                        dim: !!highlight() && !lit(),
+                        lit: !!highlight() && lit(),
+                      }}
+                      type="button"
+                      style={{ height: `${ROW}px` }}
+                      onClick={() => void selectCommit(commit.hash)}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        void selectCommit(commit.hash);
+                        setMenu({ x: event.clientX, y: event.clientY, commit });
+                      }}
                     >
-                      <GraphMark row={commit.graph} muted={filtering()} />
-                    </Show>
-                    <span class="commit-copy">
-                      <strong>{commit.subject || "(no subject)"}</strong>
-                      <span>
-                        {commit.author} · {relativeTime(commit.at)} · {commit.short}
+                      <Show
+                        when={commit.graph && (commit.graph.columns > 0 || commit.graph.lane >= 0)}
+                        fallback={<span class="work-mark flat" />}
+                      >
+                        <GraphMark row={commit.graph} muted={filtering()} />
+                      </Show>
+                      <span class="commit-copy">
+                        <strong>{commit.subject || "(no subject)"}</strong>
+                        <span>
+                          {commit.author} · {relativeTime(commit.at)} · {commit.short}
+                        </span>
                       </span>
-                    </span>
-                    <span class="chips">
-                      <For each={commit.refs.slice(0, 3)}>
-                        {(chip) => <em class={chip.kind}>{chip.name}</em>}
-                      </For>
-                    </span>
-                  </button>
-                )}
+                      <span class="chips">
+                        <For each={commit.refs.slice(0, 3)}>
+                          {(chip) => <em class={chip.kind}>{chip.name}</em>}
+                        </For>
+                        <Show when={showGhost()}>
+                          <em class="ghost">{state.ghostBranch}</em>
+                        </Show>
+                      </span>
+                    </button>
+                  );
+                }}
               </For>
             </div>
           </div>

@@ -7,8 +7,10 @@ import {
   runOp,
   selectCommit,
   selectPath,
+  selectWorkingCopy,
   setCenterMode,
   setDialog,
+  setWorkspaceMode,
   state,
   toast,
 } from "../store";
@@ -17,6 +19,15 @@ import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 
 const LANE_COLORS = ["#3fbf7f", "#e0b15a", "#7eb6ff", "#d59bff", "#f07178", "#5ec8c5", "#d6c85a", "#9aa6b2"];
 const ROW = 108;
+
+function refMatches(commit: CommitRow, name: string | null): boolean {
+  if (!name) return false;
+  const needle = name.toLowerCase();
+  return commit.refs.some((chip) => {
+    const n = chip.name.toLowerCase();
+    return n === needle || n.endsWith(`/${needle}`) || n === `head -> ${needle}`;
+  });
+}
 
 export function TimelineBoard() {
   const [scrollTop, setScrollTop] = createSignal(0);
@@ -27,11 +38,15 @@ export function TimelineBoard() {
   let loadingMore = false;
 
   const commits = () => state.commits;
-  const start = () => Math.max(0, Math.floor(scrollTop() / ROW) - 4);
+  const wipCount = () => state.status?.files.length ?? 0;
+  const hasWip = () => wipCount() > 0;
+  const wipOffset = () => (hasWip() ? ROW : 0);
+  const start = () => Math.max(0, Math.floor(Math.max(0, scrollTop() - wipOffset()) / ROW) - 4);
   const end = () => Math.min(commits().length, start() + Math.ceil(viewHeight() / ROW) + 10);
   const maxLanes = createMemo(() =>
     Math.max(1, ...commits().slice(0, 400).map((c) => c.graph?.columns ?? 1)),
   );
+  const highlight = () => state.highlightRef;
 
   onMount(() => {
     const el = scroller;
@@ -113,9 +128,17 @@ export function TimelineBoard() {
             {state.logAll ? "All refs" : "This branch"}
             <span class="timeline-count">{commits().length} commits</span>
           </h2>
-          <p class="hint">Scroll the river · click a card · right-click for actions · open Diff for file detail</p>
+          <p class="hint">
+            Scroll the river · hover Branches to spotlight · WIP floats on top when the working tree is dirty
+          </p>
         </div>
         <div class="timeline-legend">
+          <Show when={state.ghostBranch}>
+            {(name) => <span class="timeline-ghost-chip">On {name()}</span>}
+          </Show>
+          <Show when={highlight()}>
+            {(name) => <span class="timeline-focus-chip">Focus · {name()}</span>}
+          </Show>
           <For each={Array.from({ length: Math.min(maxLanes(), 6) }, (_, i) => i)}>
             {(lane) => (
               <span class="timeline-lane-chip" style={{ "--lane": LANE_COLORS[lane % LANE_COLORS.length] }}>
@@ -141,6 +164,52 @@ export function TimelineBoard() {
           }
         }}
       >
+        <Show when={hasWip()}>
+          <article
+            class="timeline-card timeline-wip"
+            classList={{ selected: state.selectedCommit === null }}
+            style={{ "--accent": "var(--wood)", "--delay": "0ms", height: `${ROW - 12}px` }}
+            onClick={() => {
+              selectWorkingCopy();
+              setWorkspaceMode("work");
+              setCenterMode("diff");
+            }}
+          >
+            <div class="timeline-wip-mark" aria-hidden="true" />
+            <div class="timeline-avatar timeline-wip-avatar" style={{ "--accent": "var(--wood)" }}>
+              <span>WIP</span>
+            </div>
+            <div class="timeline-copy">
+              <strong>Uncommitted changes</strong>
+              <div class="timeline-meta">
+                <span class="timeline-author">Working copy</span>
+                <span>·</span>
+                <span>
+                  {wipCount()} file{wipCount() === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div class="timeline-refs">
+                <em class="wip">dirty</em>
+                <Show when={state.summary?.conflicted}>
+                  <em class="head">conflicts</em>
+                </Show>
+              </div>
+            </div>
+            <div class="timeline-actions" onClick={(event) => event.stopPropagation()}>
+              <button
+                class="mini ready"
+                type="button"
+                title="Open Working copy"
+                onClick={() => {
+                  selectWorkingCopy();
+                  setWorkspaceMode("work");
+                }}
+              >
+                Stage & commit
+              </button>
+            </div>
+          </article>
+        </Show>
         <div class="timeline-track" style={{ height: `${commits().length * ROW}px` }}>
           <div class="timeline-window" style={{ transform: `translateY(${start() * ROW}px)` }}>
             <For each={commits().slice(start(), end())}>
@@ -148,10 +217,18 @@ export function TimelineBoard() {
                 const absolute = () => start() + index();
                 const selected = () => state.selectedCommit === commit.hash;
                 const accent = () => LANE_COLORS[(commit.graph?.color ?? 0) % LANE_COLORS.length];
+                const lit = () => !highlight() || refMatches(commit, highlight());
+                const showGhost = () =>
+                  !!state.ghostBranch && selected() && !refMatches(commit, state.ghostBranch);
                 return (
                   <article
                     class="timeline-card"
-                    classList={{ selected: selected(), head: commit.refs.some((r) => r.kind === "head") }}
+                    classList={{
+                      selected: selected(),
+                      head: commit.refs.some((r) => r.kind === "head"),
+                      dim: !!highlight() && !lit(),
+                      lit: !!highlight() && lit(),
+                    }}
                     style={{
                       "--accent": accent(),
                       "--delay": `${(absolute() % 12) * 28}ms`,
@@ -181,6 +258,9 @@ export function TimelineBoard() {
                         <For each={commit.refs.slice(0, 4)}>
                           {(chip) => <em class={chip.kind}>{chip.name}</em>}
                         </For>
+                        <Show when={showGhost()}>
+                          <em class="ghost">{state.ghostBranch}</em>
+                        </Show>
                       </div>
                     </div>
                     <div class="timeline-actions" onClick={(event) => event.stopPropagation()}>

@@ -1,5 +1,6 @@
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { errorText, rpc } from "../api";
+import { highlightCode, languageFromPath } from "../highlight";
 import { refresh, setCenterMode, setDialog, setState, state, toast } from "../store";
 import type { TextFile } from "../types";
 
@@ -10,7 +11,12 @@ export function EditorForm(props: { path?: string; framed?: boolean }) {
   const [dirty, setDirty] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
   const [loadedFor, setLoadedFor] = createSignal("");
+  const [liveText, setLiveText] = createSignal("");
   let area: HTMLTextAreaElement | undefined;
+  let pre: HTMLPreElement | undefined;
+
+  const language = createMemo(() => languageFromPath(path() || meta()?.path || ""));
+  const highlighted = createMemo(() => highlightCode(liveText(), language()));
 
   async function load(target: string) {
     if (!state.repo || !target.trim()) return;
@@ -21,8 +27,10 @@ export function EditorForm(props: { path?: string; framed?: boolean }) {
       setPath(file.path);
       setDirty(false);
       setLoadedFor(file.path);
+      const text = file.binary ? "" : file.text;
+      setLiveText(text);
       // Uncontrolled after load so the browser keeps native undo/redo history.
-      if (area) area.value = file.binary ? "" : file.text;
+      if (area) area.value = text;
       if (file.binary) toast("Binary files open outside Trellis", "error");
       else if (file.truncated) toast("File truncated for the editor; save is disabled");
     } catch (error) {
@@ -36,6 +44,12 @@ export function EditorForm(props: { path?: string; framed?: boolean }) {
     const next = (props.path ?? (framed() ? state.selectedPath : undefined) ?? "").trim();
     if (next && next !== loadedFor()) void load(next);
   });
+
+  function syncScroll() {
+    if (!area || !pre) return;
+    pre.scrollTop = area.scrollTop;
+    pre.scrollLeft = area.scrollLeft;
+  }
 
   function close() {
     if (framed()) setCenterMode("diff");
@@ -94,6 +108,7 @@ export function EditorForm(props: { path?: string; framed?: boolean }) {
                 {file().binary ? " · binary" : ""}
                 {file().truncated ? " · truncated" : ""}
                 {dirty() ? " · unsaved" : ""}
+                {language() !== "plain" ? ` · ${language()}` : ""}
                 {" · "}
                 <kbd>Ctrl+S</kbd> save · <kbd>Ctrl+Z</kbd> undo
               </p>
@@ -124,6 +139,17 @@ export function EditorForm(props: { path?: string; framed?: boolean }) {
         </div>
       </label>
       <div class="editor-frame">
+        <pre
+          class="editor-highlight"
+          ref={(el) => {
+            pre = el;
+            onCleanup(() => {
+              if (pre === el) pre = undefined;
+            });
+          }}
+          aria-hidden="true"
+          innerHTML={highlighted() || " "}
+        />
         <textarea
           ref={(el) => {
             area = el;
@@ -135,7 +161,12 @@ export function EditorForm(props: { path?: string; framed?: boolean }) {
           disabled={!meta() || meta()?.binary || !meta()?.writable}
           spellcheck={false}
           onKeyDown={onEditorKey}
-          onInput={() => setDirty(true)}
+          onScroll={syncScroll}
+          onInput={(event) => {
+            setDirty(true);
+            setLiveText(event.currentTarget.value);
+            syncScroll();
+          }}
         />
       </div>
     </form>

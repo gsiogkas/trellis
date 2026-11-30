@@ -355,6 +355,8 @@ export type WorkspaceMode = "work" | "history";
 export type EditorPlacement = "frame" | "modal";
 /** Toolbar / ribbon density. Default is large (labeled icons). */
 export type ToolbarSize = "compact" | "comfortable" | "large";
+/** Pull behavior remembered in Settings / toolbar. */
+export type PullMode = "default" | "ff" | "ff-only" | "rebase" | "fetch";
 
 export type SidebarTab =
   | "branches"
