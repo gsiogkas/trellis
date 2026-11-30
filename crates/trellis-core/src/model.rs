@@ -18,6 +18,14 @@ pub struct Summary {
     pub rebase_in_progress: bool,
     #[serde(default)]
     pub bisect_in_progress: bool,
+    /// `commit.gpgsign` is enabled.
+    #[serde(default)]
+    pub gpg_sign: bool,
+    /// Configured signing format: `openpgp`, `ssh`, or empty.
+    #[serde(default)]
+    pub signing_format: String,
+    #[serde(default)]
+    pub signing_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

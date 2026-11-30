@@ -19,6 +19,7 @@ import {
   setState,
   state,
 } from "./store";
+import { loadKeybindings, matchBinding } from "./keybindings";
 
 export default function App() {
   bindEffects();
@@ -29,23 +30,30 @@ export default function App() {
     void loadGitEngine();
     let lastFocus = 0;
     const watchTimer = window.setInterval(() => void pollWatch(), 1500);
+    const bindings = loadKeybindings();
     const onKey = (event: KeyboardEvent) => {
       const meta = event.metaKey || event.ctrlKey;
-      if (meta && event.key.toLowerCase() === "k") {
+      const key = event.key.toLowerCase();
+      if (matchBinding(event, bindings.palette) || (meta && key === "k" && !bindings.palette)) {
         event.preventDefault();
         setState("palette", !state.palette);
         return;
       }
-      if (meta && event.key.toLowerCase() === "o") {
+      if (matchBinding(event, bindings.open) || (meta && key === "o" && !bindings.open)) {
         event.preventDefault();
         setDialog({ type: "open" });
         return;
       }
-      if (meta && event.key === "Enter") {
+      if (matchBinding(event, bindings.commit) || (meta && event.key === "Enter" && !bindings.commit)) {
         const tag = (event.target as HTMLElement | null)?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         event.preventDefault();
         void commitNow();
+        return;
+      }
+      if (matchBinding(event, bindings.refresh)) {
+        event.preventDefault();
+        void refresh();
         return;
       }
       if (event.key === "Escape") {
@@ -99,6 +107,11 @@ export default function App() {
         </div>
         <footer class="statusbar">
           <span title={state.summary?.path ?? ""}>{state.summary?.path}</span>
+          <Show when={state.summary?.gpgSign}>
+            <span title={state.summary?.signingKey ?? ""}>
+              signing:{state.summary?.signingFormat || "gpg"}
+            </span>
+          </Show>
           <span>
             {state.busy ??
               (state.commits.length === 1 ? "1 commit loaded" : `${state.commits.length} commits loaded`)}

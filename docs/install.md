@@ -25,6 +25,25 @@ Checksum or signature sidecars (`.sig`) are for the updater and release verifica
 
 If the Releases page has no assets yet, builds are not published for that tag; use [from source](#from-source-all-platforms) or wait for a release that includes binaries.
 
+## Build installers locally
+
+```powershell
+# Windows NSIS / MSI-style bundle (VS Build Tools + WebView2)
+pwsh -File .\scripts\windows\Build-Msi.ps1
+```
+
+```bash
+# macOS .app / .dmg
+bash scripts/macos/build-dmg.sh
+```
+
+```bash
+# Linux AppImage / deb (from a Linux host)
+npm run tauri -- build
+```
+
+Artifacts land under `src-tauri/target/release/bundle/`.
+
 ## Linux
 
 1. Download the AppImage from the [releases page](https://github.com/cvrlab/trellis/releases).

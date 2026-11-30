@@ -20,16 +20,14 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 | Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |
 | Desktop | Signed auto-update check/install from the release feed |
 | Engine | System `git` (default); optional in-process **libgit2** when Git is missing or chosen in Settings |
+| Forge | Pull requests via `gh` (list / create) |
+| Sparse | Sparse-checkout init / patterns / disable |
+| Signing | `commit.gpgsign` + format (GPG/SSH) in Settings and status bar |
+| Keys | Custom keybindings (palette / open / commit / refresh) |
+| Packs | Windows / macOS local installer build scripts |
 
 ## Roadmap
 
-Near-term candidates (order may change):
-
-1. Merge / PR surface (GitHub)
-2. Sparse-checkout / partial clone UI
-3. Signed commits (GPG / SSH) status
-4. Custom keybindings + command palette polish
-5. Windows / macOS install packs
-6. Read-path performance
+Near-term candidates (order may change): deeper PR review UI, partial-clone helpers beyond sparse-checkout, more keybinding coverage.
 
 Out of scope unless requested: redesigning the locked shell chrome.

@@ -12,6 +12,32 @@ export interface Summary {
   conflicted: boolean;
   rebaseInProgress?: boolean;
   bisectInProgress?: boolean;
+  gpgSign?: boolean;
+  signingFormat?: string;
+  signingKey?: string | null;
+}
+
+export interface PullRequest {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  isDraft: boolean;
+  headRefName: string;
+  baseRefName: string;
+  author: string;
+}
+
+export interface SparseStatus {
+  enabled: boolean;
+  cone: boolean;
+  patterns: string[];
+}
+
+export interface ForgeStatus {
+  ghAvailable: boolean;
+  ghVersion: string | null;
+  detail: string;
 }
 
 export interface BisectState {
@@ -355,6 +381,8 @@ export type DialogRequest =
   | { type: "explain" }
   | { type: "settings" }
   | { type: "gitEngine" }
+  | { type: "pullRequests" }
+  | { type: "sparse" }
   | { type: "worktree" }
   | { type: "editor"; path?: string }
   | { type: "insight" }

@@ -201,6 +201,22 @@ impl Git {
             rebase_in_progress: self.path().join(".git").join("rebase-merge").is_dir()
                 || self.path().join(".git").join("rebase-apply").is_dir(),
             bisect_in_progress: crate::bisect::in_progress(self.path()),
+            gpg_sign: self
+                .run_allow(&["config", "--get", "--type=bool", "commit.gpgsign"], &[0, 1], 8_000)
+                .ok()
+                .map(|o| o.stdout.trim() == "true")
+                .unwrap_or(false),
+            signing_format: self
+                .run_allow(&["config", "--get", "gpg.format"], &[0, 1], 8_000)
+                .ok()
+                .map(|o| o.stdout.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_default(),
+            signing_key: self
+                .run_allow(&["config", "--get", "user.signingkey"], &[0, 1], 8_000)
+                .ok()
+                .map(|o| o.stdout.trim().to_string())
+                .filter(|s| !s.is_empty()),
         })
     }
 
@@ -211,8 +227,9 @@ impl Git {
 
     fn log_commits(&self, limit: u64, all_refs: bool, grep: &str) -> Result<Vec<CommitRow>> {
         let limit = clamp_limit(limit, 300, 5000);
-        let remotes = self.remotes().unwrap_or_default();
-        let remote_names: Vec<String> = remotes.into_iter().map(|remote| remote.name).collect();
+        // Avoid an extra `remote -v` round-trip on every history page; %D already
+        // carries ref names for chips.
+        let remote_names: Vec<String> = Vec::new();
         let mut args = vec![
             "log".to_string(),
             "--date-order".into(),

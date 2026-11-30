@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { errorText, isTauri, pickDirectory, rpc } from "../api";
+import { defaultKeybindings, loadKeybindings, saveKeybindings, type Keybindings } from "../keybindings";
 import {
   ask,
   chooseGitEngine,
@@ -192,6 +193,8 @@ function commands(): Action[] {
     { id: "model", label: "Ask the configured model", needsRepo: true, run: () => void draftMessage("openai", "commit") },
     { id: "settings", label: "Settings", run: () => setDialog({ type: "settings" }) },
     { id: "git-engine", label: "Git engine (system / libgit)", run: () => setDialog({ type: "gitEngine" }) },
+    { id: "prs", label: "Pull requests", needsRepo: true, run: () => setDialog({ type: "pullRequests" }) },
+    { id: "sparse", label: "Sparse checkout", needsRepo: true, run: () => setDialog({ type: "sparse" }) },
     {
       id: "undo",
       label: "Undo last commit",
@@ -292,6 +295,12 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "gitEngine"}>
               <GitEngineForm />
+            </Show>
+            <Show when={current().type === "pullRequests"}>
+              <PullRequestsForm />
+            </Show>
+            <Show when={current().type === "sparse"}>
+              <SparseForm />
             </Show>
             <Show when={current().type === "worktree"}>
               <WorktreeForm />
@@ -569,6 +578,160 @@ async function promptUpdate() {
   }
 }
 
+function PullRequestsForm() {
+  const [prs, setPrs] = createSignal<import("../types").PullRequest[]>([]);
+  const [detail, setDetail] = createSignal("Loading…");
+  const [title, setTitle] = createSignal("");
+  const [body, setBody] = createSignal("");
+  const [base, setBase] = createSignal("main");
+  const [draft, setDraft] = createSignal(false);
+  async function reload() {
+    if (!state.repo) return;
+    try {
+      const status = await rpc<import("../types").ForgeStatus>("forgeStatus", {});
+      setDetail(status.detail);
+      if (!status.ghAvailable) {
+        setPrs([]);
+        return;
+      }
+      const list = await rpc<import("../types").PullRequest[]>("listPrs", { repo: state.repo, limit: 20 });
+      setPrs(list);
+    } catch (error) {
+      setDetail(errorText(error));
+      setPrs([]);
+    }
+  }
+  onMount(() => void reload());
+  return (
+    <div>
+      <h2>Pull requests</h2>
+      <p class="hint">{detail()}</p>
+      <ul class="recent">
+        <For each={prs()}>
+          {(pr) => (
+            <li>
+              <button type="button" onClick={() => window.open(pr.url, "_blank", "noopener,noreferrer")}>
+                <strong>
+                  #{pr.number} {pr.title}
+                </strong>
+                <span>
+                  {pr.headRefName} → {pr.baseRefName}
+                  {pr.isDraft ? " · draft" : ""} · {pr.author}
+                </span>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <h3>Create</h3>
+      <label>
+        Title
+        <input value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
+      </label>
+      <label>
+        Base branch
+        <input value={base()} onInput={(e) => setBase(e.currentTarget.value)} />
+      </label>
+      <label>
+        Body
+        <textarea rows={3} value={body()} onInput={(e) => setBody(e.currentTarget.value)} />
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={draft()} onChange={(e) => setDraft(e.currentTarget.checked)} /> Draft
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Close
+        </button>
+        <button
+          class="btn primary"
+          type="button"
+          disabled={!state.repo || !title().trim()}
+          onClick={() =>
+            void runOp("Creating PR", async () => {
+              const pr = await rpc<import("../types").PullRequest>("createPr", {
+                repo: state.repo,
+                title: title(),
+                body: body(),
+                base: base(),
+                draft: draft(),
+              });
+              await reload();
+              return pr.url || `PR #${pr.number}`;
+            }).catch((error) => toast(errorText(error), "error"))
+          }
+        >
+          Create PR
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SparseForm() {
+  const [enabled, setEnabled] = createSignal(false);
+  const [cone, setCone] = createSignal(true);
+  const [patterns, setPatterns] = createSignal("src\n");
+  async function reload() {
+    if (!state.repo) return;
+    const st = await rpc<import("../types").SparseStatus>("sparseStatus", { repo: state.repo });
+    setEnabled(st.enabled);
+    setCone(st.cone);
+    setPatterns(st.patterns.join("\n") + (st.patterns.length ? "\n" : ""));
+  }
+  onMount(() => void reload().catch((e) => toast(errorText(e), "error")));
+  return (
+    <div>
+      <h2>Sparse checkout</h2>
+      <p class="hint">Limit the worktree to selected paths (system Git). Cone mode is recommended.</p>
+      <p class="hint">{enabled() ? "Sparse checkout is enabled." : "Sparse checkout is off."}</p>
+      <label class="check">
+        <input type="checkbox" checked={cone()} onChange={(e) => setCone(e.currentTarget.checked)} /> Cone mode
+      </label>
+      <label>
+        Patterns (one per line)
+        <textarea rows={5} value={patterns()} onInput={(e) => setPatterns(e.currentTarget.value)} />
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Close
+        </button>
+        <button
+          class="btn"
+          type="button"
+          onClick={() =>
+            void runOp("Disabling sparse", async () => {
+              await rpc("sparseDisable", { repo: state.repo });
+              await reload();
+              return "sparse checkout disabled";
+            })
+          }
+        >
+          Disable
+        </button>
+        <button
+          class="btn primary"
+          type="button"
+          onClick={() =>
+            void runOp("Updating sparse", async () => {
+              await rpc("sparseInit", { repo: state.repo, cone: cone() });
+              const list = patterns()
+                .split("\n")
+                .map((l) => l.trim())
+                .filter(Boolean);
+              await rpc("sparseSet", { repo: state.repo, patterns: list });
+              await reload();
+              return "sparse checkout updated";
+            }).catch((e) => toast(errorText(e), "error"))
+          }
+        >
+          Apply
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function GitEngineForm() {
   const status = () => state.gitEngine;
   return (
@@ -663,6 +826,71 @@ function SettingsForm() {
           </button>
         </div>
       </Show>
+      <h3>Commit signing</h3>
+      <p class="hint">
+        {state.summary?.gpgSign
+          ? `Signing on (${state.summary.signingFormat || "gpg"}${state.summary.signingKey ? ` · ${state.summary.signingKey}` : ""})`
+          : "Signing is off for new commits in this repo."}
+      </p>
+      <div class="row-actions" style={{ "margin-bottom": "12px" }}>
+        <button
+          class="btn"
+          type="button"
+          disabled={!state.repo}
+          onClick={() =>
+            void runOp("Updating signing", async () => {
+              const summary = await rpc<import("../types").Summary>("setSigning", {
+                repo: state.repo,
+                enabled: true,
+                format: "openpgp",
+              });
+              setState("summary", summary);
+              return "commit signing enabled (openpgp)";
+            })
+          }
+        >
+          Enable GPG
+        </button>
+        <button
+          class="btn"
+          type="button"
+          disabled={!state.repo}
+          onClick={() =>
+            void runOp("Updating signing", async () => {
+              const summary = await rpc<import("../types").Summary>("setSigning", {
+                repo: state.repo,
+                enabled: true,
+                format: "ssh",
+              });
+              setState("summary", summary);
+              return "commit signing enabled (ssh)";
+            })
+          }
+        >
+          Enable SSH
+        </button>
+        <button
+          class="btn"
+          type="button"
+          disabled={!state.repo}
+          onClick={() =>
+            void runOp("Updating signing", async () => {
+              const summary = await rpc<import("../types").Summary>("setSigning", {
+                repo: state.repo,
+                enabled: false,
+                format: "",
+              });
+              setState("summary", summary);
+              return "commit signing disabled";
+            })
+          }
+        >
+          Disable
+        </button>
+      </div>
+      <h3>Keybindings</h3>
+      <p class="hint">Use mod for Ctrl/Cmd. Examples: mod+k, mod+shift+p, f5.</p>
+      <KeybindingsFields />
       <Show when={isTauri()}>
         <h3>Desktop updates</h3>
         <p class="hint">Checks the published release feed and installs a signed build when one is newer.</p>
@@ -701,6 +929,63 @@ function SettingsForm() {
         </button>
       </div>
     </form>
+  );
+}
+
+function KeybindingsFields() {
+  const [bindings, setBindings] = createSignal<Keybindings>(loadKeybindings());
+  return (
+    <div>
+      <label>
+        Command palette
+        <input
+          value={bindings().palette}
+          onInput={(e) => setBindings({ ...bindings(), palette: e.currentTarget.value })}
+        />
+      </label>
+      <label>
+        Open repository
+        <input value={bindings().open} onInput={(e) => setBindings({ ...bindings(), open: e.currentTarget.value })} />
+      </label>
+      <label>
+        Commit
+        <input
+          value={bindings().commit}
+          onInput={(e) => setBindings({ ...bindings(), commit: e.currentTarget.value })}
+        />
+      </label>
+      <label>
+        Refresh
+        <input
+          value={bindings().refresh}
+          onInput={(e) => setBindings({ ...bindings(), refresh: e.currentTarget.value })}
+        />
+      </label>
+      <div class="row-actions" style={{ "margin-bottom": "12px" }}>
+        <button
+          class="btn"
+          type="button"
+          onClick={() => {
+            saveKeybindings(bindings());
+            toast("Keybindings saved — reload window to apply everywhere");
+          }}
+        >
+          Save keybindings
+        </button>
+        <button
+          class="btn"
+          type="button"
+          onClick={() => {
+            const next = defaultKeybindings();
+            setBindings(next);
+            saveKeybindings(next);
+            toast("Keybindings reset");
+          }}
+        >
+          Reset
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0
+
+- Pull requests via GitHub CLI (`gh`): list/create from the command palette.
+- Sparse-checkout dialog (init / set patterns / disable).
+- Commit signing controls in Settings (GPG / SSH / off) and status-bar indicator.
+- Custom keybindings in Settings (`mod+k`, `mod+o`, commit, refresh).
+- Windows/macOS local installer build scripts; install docs updated.
+- History pages skip an extra `remote -v` round-trip (ref chips still use log decorations).
+
 ## 0.22.0
 
 - Interactive PTY shell in the Terminal center frame (desktop): Start shell / Stop beside the existing non-interactive command runner.

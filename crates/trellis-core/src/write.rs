@@ -355,6 +355,22 @@ pub fn clone_repo(url: &str, dest: &str) -> Result<String> {
     discover_after(dest)
 }
 
+pub fn set_signing(repo: &str, enabled: bool, format: &str) -> Result<crate::model::Summary> {
+    let git = Git::open(repo)?;
+    git.run(&[
+        "config",
+        "commit.gpgsign",
+        if enabled { "true" } else { "false" },
+    ])?;
+    let format = format.trim();
+    if format == "ssh" || format == "openpgp" {
+        git.run(&["config", "gpg.format", format])?;
+    } else if format.is_empty() {
+        let _ = git.run_allow(&["config", "--unset", "gpg.format"], &[0, 1, 5], 8_000);
+    }
+    read::summary(repo)
+}
+
 pub fn init_repo(path: &str) -> Result<String> {
     check_fs_path(path)?;
     crate::engine::require_ready()?;

@@ -10,6 +10,7 @@ mod diffparse;
 mod engine;
 mod error;
 mod files;
+mod forge;
 mod gitcmd;
 mod graph;
 mod lfs;
@@ -20,6 +21,7 @@ mod rebase;
 mod recent;
 mod rpc;
 mod shell;
+mod sparse;
 mod submodules;
 mod write;
 
@@ -31,6 +33,11 @@ pub use engine::{
     choose as choose_git_engine, status as git_engine_status, system_git_available,
 };
 pub use error::{Error, Result};
+pub use forge::{create_pr, list_prs, status as forge_status};
+pub use sparse::{
+    disable as sparse_disable, init as sparse_init, set_patterns as sparse_set,
+    status as sparse_status,
+};
 pub use files::{image_diff, read_text_file, write_text_file};
 pub use lfs::{
     lock as lfs_lock, pull as lfs_pull, push as lfs_push, status as lfs_status,

@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
 use crate::{
-    VERSION, assist, bisect, engine, files, lfs, read, rebase, recent, shell, submodules, write,
+    VERSION, assist, bisect, engine, files, forge, lfs, read, rebase, recent, shell, sparse,
+    submodules, write,
 };
 use crate::model::RebaseStep;
 
@@ -331,6 +332,10 @@ fn yes() -> bool {
     true
 }
 
+fn default_pr_limit() -> u64 {
+    20
+}
+
 pub fn rpc(cmd: &str, args: Value) -> std::result::Result<Value, String> {
     dispatch(cmd, args).map_err(|err| err.message)
 }
@@ -353,6 +358,78 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             }
             let args = decode::<ChooseArgs>(args)?;
             json!(engine::choose(&args.backend)?)
+        }
+        "forgeStatus" => {
+            let _: Empty = decode(args)?;
+            json!(forge::status())
+        }
+        "listPrs" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct PrListArgs {
+                repo: String,
+                #[serde(default = "default_pr_limit")]
+                limit: u64,
+            }
+            let args = decode::<PrListArgs>(args)?;
+            json!(forge::list_prs(&args.repo, args.limit)?)
+        }
+        "createPr" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct CreatePrArgs {
+                repo: String,
+                title: String,
+                #[serde(default)]
+                body: String,
+                #[serde(default)]
+                base: String,
+                #[serde(default)]
+                draft: bool,
+            }
+            let args = decode::<CreatePrArgs>(args)?;
+            json!(forge::create_pr(
+                &args.repo,
+                &args.title,
+                &args.body,
+                &args.base,
+                args.draft
+            )?)
+        }
+        "sparseStatus" => json!(sparse::status(&decode::<RepoArgs>(args)?.repo)?),
+        "sparseInit" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct SparseInitArgs {
+                repo: String,
+                #[serde(default = "yes")]
+                cone: bool,
+            }
+            let args = decode::<SparseInitArgs>(args)?;
+            json!(sparse::init(&args.repo, args.cone)?)
+        }
+        "sparseSet" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct SparseSetArgs {
+                repo: String,
+                patterns: Vec<String>,
+            }
+            let args = decode::<SparseSetArgs>(args)?;
+            json!(sparse::set_patterns(&args.repo, &args.patterns)?)
+        }
+        "sparseDisable" => json!(sparse::disable(&decode::<RepoArgs>(args)?.repo)?),
+        "setSigning" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct SignArgs {
+                repo: String,
+                enabled: bool,
+                #[serde(default)]
+                format: String,
+            }
+            let args = decode::<SignArgs>(args)?;
+            json!(write::set_signing(&args.repo, args.enabled, &args.format)?)
         }
         "discover" => json!(read::discover(&decode::<PathArgs>(args)?.path)?),
         "remember" => json!(recent::remember(&decode::<PathArgs>(args)?.path)?),
