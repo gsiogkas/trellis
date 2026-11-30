@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Trellis
+GenericName=Git client
+Comment=Fast cross-platform Git client
+Exec=trellis
+Icon=trellis
+Terminal=false
+Categories=Development;RevisionControl;
+StartupWMClass=trellis
+Keywords=git;vcs;

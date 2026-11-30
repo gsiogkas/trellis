@@ -1,6 +1,6 @@
 # Using Trellis
 
-The shell layout (ribbon, sidebar menu, dense file tree and changes lists, framed editor) is described in [design.md](design.md) and should stay stable across versions. Shipped features and the roadmap are in [roadmap.md](roadmap.md).
+Install packaged builds with [install.md](install.md). The shell layout (ribbon, sidebar menu, dense file tree and changes lists, framed editor) is described in [design.md](design.md) and should stay stable across versions. Shipped features and the roadmap are in [roadmap.md](roadmap.md).
 
 ## Open, clone, or init
 
@@ -45,7 +45,7 @@ When you stage files, Trellis suggests a commit message. Keep it, edit it, or pr
 
 ## Edit a file
 
-From the file explorer, the center **Edit** tab, or the command palette (**Edit file**), open a text file in the center frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Changes. Binary and oversized files stay outside the editor.
+From the file explorer, the center **Edit** tab, or the command palette (**Edit file**), open a text file in the center frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Changes. Binary and oversized files stay outside the editor. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. Syntax highlighting is not included yet.
 
 ## Terminal
 
@@ -89,7 +89,7 @@ With a commit selected:
 - **Check out** detaches HEAD at that commit
 - **Rebase onto…** opens an interactive rebase plan for commits after that base
 
-**Interactive rebase** (command palette or commit detail) lists commits after the base oldest-first. Choose pick / reword / edit / squash / fixup / drop, reorder, then start. While a rebase is paused, the Changes panel shows Continue / Skip / Abort.
+**Interactive rebase** (command palette or commit detail) opens a picker over loaded history — click the base commit (filter by subject / author / hash / ref). Then adjust pick / reword / edit / squash / fixup / drop, reorder, and start. While a rebase is paused, the Changes panel shows Continue / Skip / Abort.
 
 **Bisect** (command palette) asks for a bad commit and a known-good ancestor, then checks out midpoints. Use Good / Bad / Skip in the Changes banner (or Mark good / Mark bad on a selected commit). When Git finds the first bad commit, Reset to leave bisect mode.
 
@@ -102,8 +102,10 @@ With a commit selected:
 | Ctrl/Cmd+K | Command palette |
 | Ctrl/Cmd+O | Open a repository |
 | Ctrl/Cmd+Enter | Commit |
+| Ctrl/Cmd+S | Save (editor) |
+| Ctrl/Cmd+Z / Shift+Z | Undo / redo (editor) |
 | Enter in the history search | Search all history |
-| Escape | Close the palette or dialog |
+| Escape | Close the palette or dialog (not while typing in the editor) |
 
 ## Themes
 

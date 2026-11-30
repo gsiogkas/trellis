@@ -1,5 +1,7 @@
 # Development
 
+End-user install notes for packaged builds are in [install.md](install.md). This page is for building and hacking on Trellis.
+
 ## Requirements
 
 - Rust stable (edition 2024) and Cargo
@@ -29,6 +31,24 @@ npm run tauri dev
 ```
 
 The window talks to Rust directly. It does not need `npm run server`.
+
+### Install a local desktop app (Linux / Arch)
+
+To run Trellis from the app menu or `trellis` on your `PATH` without `tauri dev` each time:
+
+```bash
+npm run install:local
+```
+
+That builds a release binary (`tauri build --no-bundle`) and installs it under `~/.local` (binary, `.desktop` file, icon). Re-run the same command after you change code.
+
+For a system package on Arch and derivatives (CachyOS, etc.):
+
+```bash
+npm run install:arch
+```
+
+That runs `makepkg -si` via `packaging/arch/PKGBUILD` and installs into `/usr`. See [install.md](install.md#arch--local-linux-package).
 
 ## Tests
 
@@ -60,4 +80,4 @@ docs/                Usage and architecture
 
 ## Versioning
 
-`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.18.0`). Shell UX conventions are locked in [design.md](design.md). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Desktop release signing and the update feed are documented in [releasing.md](releasing.md).
+`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.19.0`). Shell UX conventions are locked in [design.md](design.md). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Desktop release signing and the update feed are documented in [releasing.md](releasing.md).

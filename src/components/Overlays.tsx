@@ -216,7 +216,10 @@ function Dialogs() {
         <div class="scrim" onClick={() => setDialog(null)}>
           <div
             class="modal"
-            classList={{ "editor-modal": current().type === "editor" }}
+            classList={{
+              "editor-modal": current().type === "editor",
+              "rebase-modal": current().type === "rebase",
+            }}
             role="dialog"
             aria-modal="true"
             onClick={(event) => event.stopPropagation()}
@@ -692,11 +695,36 @@ function BisectForm() {
 }
 
 function RebaseForm(props: { onto?: string }) {
+  const initial = () => {
+    if (!props.onto) return null;
+    return state.commits.find((row) => row.hash === props.onto || row.short === props.onto) ?? null;
+  };
+  const seed = initial();
   const [onto, setOnto] = createSignal(props.onto ?? "");
+  const [ontoShort, setOntoShort] = createSignal(seed?.short ?? (props.onto ? props.onto.slice(0, 7) : ""));
+  const [ontoSubject, setOntoSubject] = createSignal(seed?.subject ?? "");
+  const [filter, setFilter] = createSignal("");
+  const [phase, setPhase] = createSignal<"pick" | "plan">(props.onto ? "plan" : "pick");
   const [steps, setSteps] = createSignal<
     Array<{ hash: string; short: string; subject: string; action: string }>
   >([]);
   const [loading, setLoading] = createSignal(false);
+
+  const candidates = createMemo(() => {
+    const q = filter().trim().toLowerCase();
+    const rows = state.commits;
+    const matched = !q
+      ? rows
+      : rows.filter(
+          (row) =>
+            row.short.toLowerCase().includes(q) ||
+            row.hash.toLowerCase().startsWith(q) ||
+            row.subject.toLowerCase().includes(q) ||
+            row.author.toLowerCase().includes(q) ||
+            row.refs.some((ref) => ref.name.toLowerCase().includes(q)),
+        );
+    return matched.slice(0, 100);
+  });
 
   async function loadPlan(base: string) {
     if (!state.repo || !base.trim()) return;
@@ -716,8 +744,16 @@ function RebaseForm(props: { onto?: string }) {
     }
   }
 
+  function pickBase(hash: string, short: string, subject: string) {
+    setOnto(hash);
+    setOntoShort(short);
+    setOntoSubject(subject);
+    setPhase("plan");
+    void loadPlan(hash);
+  }
+
   onMount(() => {
-    if (onto()) void loadPlan(onto());
+    if (onto() && phase() === "plan") void loadPlan(onto());
   });
 
   function move(index: number, delta: number) {
@@ -749,67 +785,122 @@ function RebaseForm(props: { onto?: string }) {
         );
       }}
     >
-      <h2>Interactive rebase</h2>
-      <p class="hint">Commits after the base are listed oldest first. Choose pick / squash / fixup / drop / edit / reword, reorder, then start.</p>
-      <label>
-        Onto (base commit)
-        <div class="row-actions">
+      <header class="rebase-chrome">
+        <div>
+          <h2>Interactive rebase</h2>
+          <p class="hint">
+            {phase() === "pick"
+              ? "Choose the base commit. Commits after it will be rewritten onto that base."
+              : "Oldest first. Set pick / squash / fixup / drop / edit / reword, reorder, then start."}
+          </p>
+        </div>
+      </header>
+
+      <Show when={phase() === "pick"}>
+        <label class="rebase-filter">
+          Filter commits
           <input
-            value={onto()}
-            placeholder="hash or HEAD~3"
-            onInput={(event) => setOnto(event.currentTarget.value)}
+            value={filter()}
+            placeholder="subject, author, hash, or branch"
+            autofocus
+            onInput={(event) => setFilter(event.currentTarget.value)}
           />
-          <button class="btn" type="button" disabled={loading()} onClick={() => void loadPlan(onto())}>
-            Load
+        </label>
+        <ul class="rebase-picker" role="listbox" aria-label="Base commit">
+          <For each={candidates()} fallback={<li class="hint">No commits match.</li>}>
+            {(row) => (
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  classList={{ selected: row.hash === onto() }}
+                  onClick={() => pickBase(row.hash, row.short, row.subject)}
+                >
+                  <span class="mono">{row.short}</span>
+                  <span class="rebase-subject" title={row.subject}>
+                    {row.subject}
+                  </span>
+                  <span class="rebase-meta">
+                    {row.author}
+                    <Show when={row.refs.length > 0}> · {row.refs.map((ref) => ref.name).join(", ")}</Show>
+                  </span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+        <p class="hint quiet">Showing loaded history ({candidates().length} of {state.commits.length}). Select a row — no typing required.</p>
+        <div class="modal-actions">
+          <button class="btn" type="button" onClick={() => setDialog(null)}>
+            Cancel
           </button>
         </div>
-      </label>
-      <ul class="rebase-list">
-        <For each={steps()}>
-          {(step, index) => (
-            <li>
-              <select
-                value={step.action}
-                onChange={(event) => {
-                  const next = steps().slice();
-                  next[index()] = { ...step, action: event.currentTarget.value };
-                  setSteps(next);
-                }}
-              >
-                <option value="pick">pick</option>
-                <option value="reword">reword</option>
-                <option value="edit">edit</option>
-                <option value="squash">squash</option>
-                <option value="fixup">fixup</option>
-                <option value="drop">drop</option>
-              </select>
-              <span class="mono" title={step.hash}>
-                {step.short}
-              </span>
-              <span class="rebase-subject" title={step.subject}>
-                {step.subject}
-              </span>
-              <button class="mini" type="button" onClick={() => move(index(), -1)}>
-                ↑
-              </button>
-              <button class="mini" type="button" onClick={() => move(index(), 1)}>
-                ↓
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
-      <Show when={loading()}>
-        <p class="hint">Loading plan…</p>
       </Show>
-      <div class="modal-actions">
-        <button class="btn" type="button" onClick={() => setDialog(null)}>
-          Cancel
-        </button>
-        <button class="btn primary" type="submit" disabled={steps().length === 0 || loading()}>
-          Start rebase
-        </button>
-      </div>
+
+      <Show when={phase() === "plan"}>
+        <div class="rebase-base">
+          <div>
+            <span class="quiet">Onto</span>
+            <strong class="mono"> {ontoShort() || onto().slice(0, 7)}</strong>
+            <Show when={ontoSubject()}>
+              <span class="rebase-subject"> — {ontoSubject()}</span>
+            </Show>
+          </div>
+          <button
+            class="mini"
+            type="button"
+            onClick={() => {
+              setPhase("pick");
+              setSteps([]);
+            }}
+          >
+            Change base
+          </button>
+        </div>
+        <ul class="rebase-list">
+          <For each={steps()} fallback={<li class="hint">{loading() ? "Loading plan…" : "No commits in this plan."}</li>}>
+            {(step, index) => (
+              <li>
+                <select
+                  value={step.action}
+                  onChange={(event) => {
+                    const next = steps().slice();
+                    next[index()] = { ...step, action: event.currentTarget.value };
+                    setSteps(next);
+                  }}
+                >
+                  <option value="pick">pick</option>
+                  <option value="reword">reword</option>
+                  <option value="edit">edit</option>
+                  <option value="squash">squash</option>
+                  <option value="fixup">fixup</option>
+                  <option value="drop">drop</option>
+                </select>
+                <span class="mono" title={step.hash}>
+                  {step.short}
+                </span>
+                <span class="rebase-subject" title={step.subject}>
+                  {step.subject}
+                </span>
+                <button class="mini" type="button" onClick={() => move(index(), -1)} aria-label="Move up">
+                  ↑
+                </button>
+                <button class="mini" type="button" onClick={() => move(index(), 1)} aria-label="Move down">
+                  ↓
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+        <div class="modal-actions">
+          <button class="btn" type="button" onClick={() => setDialog(null)}>
+            Cancel
+          </button>
+          <button class="btn primary" type="submit" disabled={steps().length === 0 || loading()}>
+            Start rebase
+          </button>
+        </div>
+      </Show>
     </form>
   );
 }

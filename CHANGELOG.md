@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+
+- New app icon (trellis lattice + branch mark) embedded in desktop bundles and local Linux/Arch installs.
+- Local Linux install scripts (`npm run install:local` / `install:arch`) so a release build can be installed and refreshed without `tauri dev`.
+- Install docs cover GitHub Releases downloads and Arch packaging.
+- Usability: rebase dialog commit picker and layout; editor undo/redo via uncontrolled textarea plus Ctrl/Cmd+S.
+
 ## 0.18.0
 
 - Deeper LFS: list track patterns and locks, Track / Untrack, Lock / Unlock from the LFS sidebar.

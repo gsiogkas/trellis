@@ -1,5 +1,7 @@
 # Releasing desktop builds
 
+How users install each platform’s artifact is in [install.md](install.md). This page is for maintainers who cut signed releases.
+
 Trellis uses the Tauri updater plugin. Signed installers publish a static `latest.json` feed that the desktop app checks from **Settings → Check for updates** or the command palette.
 
 ## Signing keys

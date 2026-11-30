@@ -41,12 +41,14 @@ export default function App() {
       }
       if (meta && event.key === "Enter") {
         const tag = (event.target as HTMLElement | null)?.tagName;
-        if (tag === "INPUT") return;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         event.preventDefault();
         void commitNow();
         return;
       }
       if (event.key === "Escape") {
+        const tag = (event.target as HTMLElement | null)?.tagName;
+        if (tag === "TEXTAREA") return;
         setState("palette", false);
         setDialog(null);
       }

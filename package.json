@@ -1,6 +1,6 @@
 {
   "name": "trellis",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Fast cross-platform Git client",
   "type": "module",
   "scripts": {
@@ -9,7 +9,9 @@
     "serve": "vite preview",
     "tauri": "tauri",
     "test": "cargo test -p trellis-core",
-    "server": "cargo run -p trellis-server"
+    "server": "cargo run -p trellis-server",
+    "install:local": "bash scripts/install-local-linux.sh",
+    "install:arch": "bash scripts/makepkg-arch.sh"
   },
   "license": "MIT",
   "dependencies": {

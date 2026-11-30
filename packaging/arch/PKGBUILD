@@ -1,0 +1,53 @@
+# Maintainer: CVRLab
+# Local / VCS package for Arch and derivatives (CachyOS, EndeavourOS, Manjaro, …).
+#
+# From the repository root:
+#   ./scripts/makepkg-arch.sh
+# Or from this directory after a release build:
+#   makepkg -si
+#
+# This package installs the already-built (or freshly built) Trellis binary
+# into /usr — use scripts/install-local-linux.sh for a user-local ~/.local install.
+
+pkgname=trellis
+pkgver=0.19.0
+pkgrel=1
+pkgdesc='Fast cross-platform Git client'
+arch=('x86_64' 'aarch64')
+url='https://github.com/cvrlab/trellis'
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3' 'git')
+makedepends=('nodejs' 'npm' 'rust' 'cargo' 'pkgconf' 'clang' 'mold')
+provides=('trellis')
+conflicts=('trellis')
+options=('!lto')
+# Built from the parent repository (not a remote tarball).
+# scripts/makepkg-arch.sh refreshes pkgver from the workspace Cargo.toml.
+source=()
+sha256sums=()
+
+_repo="$(cd "${startdir}/../.." && pwd)"
+
+prepare() {
+  cd "${_repo}"
+  if [[ ! -d node_modules ]]; then
+    npm install
+  fi
+}
+
+build() {
+  cd "${_repo}"
+  npm run tauri build -- --no-bundle
+}
+
+package() {
+  cd "${_repo}"
+  install -Dm755 src-tauri/target/release/trellis "${pkgdir}/usr/bin/trellis"
+  if [[ -f src-tauri/icons/128x128.png ]]; then
+    install -Dm644 src-tauri/icons/128x128.png \
+      "${pkgdir}/usr/share/icons/hicolor/128x128/apps/trellis.png"
+  fi
+  install -Dm644 packaging/arch/trellis.desktop \
+    "${pkgdir}/usr/share/applications/dev.cvrlab.trellis.desktop"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
