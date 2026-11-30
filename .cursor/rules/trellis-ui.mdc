@@ -9,7 +9,8 @@ Follow `docs/design.md`. Chrome is unlocked for intuitive rearrangements; keep d
 
 ## Do
 
-- Prefer a **compact toolbar** (single row, icon + tooltip) over a tall labeled ribbon.
+- Prefer a configurable toolbar (compact / comfortable / large ribbon); default large labeled icons.
+- Keep main columns **resizable** via splitters; persist widths.
 - Keep **Working copy** vs **History** as explicit workspace modes; Diff/Blame/Edit/Terminal stay the main reading pane.
 - Keep the left **icon rail** + body for Files / Branches / … (not wrapping pill tabs).
 - Keep file tree and changes lists **dense** (~22px rows) with **visible names** (horizontal flex — never column-stack in fixed-height rows).

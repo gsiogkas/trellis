@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.1
+
+- Resizable panes: drag splitters between sidebar, Working copy/History, and Diff (widths persist). History commit-detail height is resizable too.
+- Toolbar size is configurable in Settings (compact / comfortable / large ribbon); default is large labeled icons.
+
 ## 0.25.0
 
 - Unlock chrome and rearrange for clearer UX: compact toolbar, icon-rail sidebar, **Working copy** / **History** modes in the middle column, Diff as the main reading pane.

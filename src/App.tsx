@@ -15,7 +15,9 @@ import {
   pollWatch,
   probeServer,
   refresh,
+  setContextWidth,
   setDialog,
+  setSidebarWidth,
   setState,
   setWorkspaceMode,
   state,
@@ -29,6 +31,7 @@ export default function App() {
     void loadRecent();
     void loadAssistMeta();
     void loadGitEngine();
+    document.documentElement.dataset.toolbar = state.toolbarSize;
     let lastFocus = 0;
     const watchTimer = window.setInterval(() => void pollWatch(), 1500);
     const bindings = loadKeybindings();
@@ -81,7 +84,16 @@ export default function App() {
   });
 
   return (
-    <div class="app" aria-busy={state.busy ? "true" : "false"}>
+    <div
+      class="app"
+      classList={{
+        "toolbar-compact": state.toolbarSize === "compact",
+        "toolbar-comfortable": state.toolbarSize === "comfortable",
+        "toolbar-large": state.toolbarSize === "large",
+      }}
+      data-toolbar={state.toolbarSize}
+      aria-busy={state.busy ? "true" : "false"}
+    >
       <Show
         when={state.repo && state.summary}
         fallback={
@@ -91,8 +103,20 @@ export default function App() {
         }
       >
         <Toolbar />
-        <div class="body">
+        <div
+          class="body"
+          style={{
+            "grid-template-columns": `${state.sidebarWidth}px 6px ${state.contextWidth}px 6px minmax(0, 1fr)`,
+          }}
+        >
           <Sidebar />
+          <div
+            class="col-splitter"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            onPointerDown={(event) => dragSidebar(event)}
+          />
           <section class="context-col" aria-label="Workspace">
             <div class="workspace-tabs" role="tablist" aria-label="Workspace mode">
               <button
@@ -122,6 +146,13 @@ export default function App() {
               <History />
             </Show>
           </section>
+          <div
+            class="col-splitter"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize workspace column"
+            onPointerDown={(event) => dragContext(event)}
+          />
           <DiffPane />
         </div>
         <footer class="statusbar">
@@ -150,4 +181,39 @@ export default function App() {
       </Show>
     </div>
   );
+}
+
+function dragSidebar(event: PointerEvent) {
+  const body = (event.currentTarget as HTMLElement).parentElement;
+  if (!body) return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  const move = (ev: PointerEvent) => {
+    const rect = body.getBoundingClientRect();
+    setSidebarWidth(ev.clientX - rect.left);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
+function dragContext(event: PointerEvent) {
+  const body = (event.currentTarget as HTMLElement).parentElement;
+  if (!body) return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  const move = (ev: PointerEvent) => {
+    const rect = body.getBoundingClientRect();
+    // Context column starts after sidebar + first splitter.
+    setContextWidth(ev.clientX - rect.left - state.sidebarWidth - 6);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
 }

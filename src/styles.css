@@ -208,8 +208,11 @@ textarea { resize: vertical; min-height: 88px; }
 .recent button:hover, .side-list > li > button:hover, .file-list li:hover, .commit:hover { background: var(--bg-sunken); }
 
 .app:has(.toolbar) {
-  grid-template-rows: 40px minmax(0, 1fr) 26px;
+  grid-template-rows: var(--toolbar-h, 72px) minmax(0, 1fr) 26px;
 }
+.app.toolbar-compact { --toolbar-h: 40px; }
+.app.toolbar-comfortable { --toolbar-h: 52px; }
+.app.toolbar-large { --toolbar-h: 72px; }
 .toolbar, .statusbar {
   display: flex;
   align-items: center;
@@ -228,7 +231,7 @@ textarea { resize: vertical; min-height: 88px; }
 .statusbar span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .toolbar {
-  min-height: 40px;
+  min-height: var(--toolbar-h, 72px);
   padding: 0 8px;
   gap: 8px;
 }
@@ -238,6 +241,9 @@ textarea { resize: vertical; min-height: 88px; }
   gap: 2px;
   flex: none;
 }
+.app.toolbar-large .toolbar-group {
+  align-items: stretch;
+}
 .toolbar-end { margin-left: auto; }
 .toolbar-sep {
   width: 1px;
@@ -246,6 +252,7 @@ textarea { resize: vertical; min-height: 88px; }
   background: var(--line);
   flex: none;
 }
+.app.toolbar-large .toolbar-sep { height: auto; align-self: stretch; margin: 10px 8px; }
 .toolbar-context {
   display: flex;
   align-items: center;
@@ -259,6 +266,11 @@ textarea { resize: vertical; min-height: 88px; }
   gap: 8px;
   min-width: 0;
 }
+.app.toolbar-large .toolbar-repo {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
 .toolbar-repo .mark { letter-spacing: 0.14em; }
 .toolbar-repo strong {
   overflow: hidden;
@@ -268,6 +280,7 @@ textarea { resize: vertical; min-height: 88px; }
   font-size: 13px;
   font-weight: 650;
 }
+.app.toolbar-large .toolbar-repo strong { font-size: 14px; }
 .tool-btn {
   display: inline-flex;
   align-items: center;
@@ -279,6 +292,31 @@ textarea { resize: vertical; min-height: 88px; }
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
+}
+.tool-btn.labeled {
+  width: auto;
+  min-width: 52px;
+  height: 40px;
+  padding: 0 8px;
+  gap: 6px;
+}
+.app.toolbar-comfortable .tool-btn.labeled {
+  flex-direction: row;
+  height: 36px;
+}
+.app.toolbar-large .tool-btn.labeled {
+  flex-direction: column;
+  min-width: 64px;
+  height: 58px;
+  padding: 6px 10px;
+  gap: 4px;
+  border-radius: 8px;
+}
+.tool-btn span {
+  font-size: 11px;
+  line-height: 1.1;
+  color: inherit;
+  white-space: nowrap;
 }
 .tool-btn:hover { background: var(--bg-sunken); color: var(--text); }
 .tool-btn.ready {
@@ -323,18 +361,43 @@ textarea { resize: vertical; min-height: 88px; }
   min-width: 160px;
 }
 .history-toolbar .search input { height: 28px; }
+.history-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.history-body.split {
+  display: grid;
+  grid-template-rows: minmax(120px, 1fr) 6px minmax(100px, var(--detail, 38%));
+}
 .history-detail {
-  flex: none;
-  max-height: 42%;
-  min-height: 120px;
+  min-height: 0;
   overflow: auto;
-  border-top: 1px solid var(--line);
   background: var(--bg-raised);
+}
+.col-splitter, .row-splitter {
+  background: var(--line);
+  flex: none;
+  padding: 0;
+  border: 0;
+}
+.col-splitter {
+  cursor: col-resize;
+  width: 6px;
+}
+.row-splitter {
+  cursor: row-resize;
+  height: 6px;
+}
+.col-splitter:hover, .row-splitter:hover,
+.col-splitter:active, .row-splitter:active {
+  background: var(--accent);
 }
 
 .body {
   display: grid;
-  grid-template-columns: 260px 340px minmax(0, 1fr);
+  grid-template-columns: 260px 6px 340px 6px minmax(0, 1fr);
   min-height: 0;
 }
 .sidebar, .changes, .history, .diff-pane, .context-col {
@@ -343,7 +406,6 @@ textarea { resize: vertical; min-height: 88px; }
   background: var(--bg);
 }
 .sidebar {
-  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: row;
   min-width: 0;
@@ -404,7 +466,6 @@ textarea { resize: vertical; min-height: 88px; }
 .context-col {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line);
 }
 .workspace-tabs {
   display: flex;

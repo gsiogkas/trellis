@@ -15,6 +15,8 @@ export function Toolbar() {
   const canStash = () => dirty();
   const hasStashes = () => state.stashes.length > 0;
   const canUndo = () => (state.commits?.length ?? 0) > 0;
+  const showLabels = () => state.toolbarSize !== "compact";
+  const iconSize = () => (state.toolbarSize === "large" ? 22 : state.toolbarSize === "comfortable" ? 18 : 18);
 
   return (
     <header class="toolbar" role="toolbar" aria-label="Repository actions">
@@ -22,6 +24,8 @@ export function Toolbar() {
         <ToolBtn
           icon="fetch"
           label="Fetch"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={canFetch() ? "Fetch and prune remotes" : "Add a remote to enable Fetch"}
           ready={canFetch()}
           disabled={!canFetch()}
@@ -30,6 +34,8 @@ export function Toolbar() {
         <ToolBtn
           icon="pull"
           label="Pull"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={canPull() ? "Pull into the current branch" : "Set an upstream to enable Pull"}
           ready={canPull()}
           disabled={!canPull()}
@@ -38,6 +44,8 @@ export function Toolbar() {
         <ToolBtn
           icon={publish() ? "publish" : "push"}
           label={publish() ? "Publish" : "Push"}
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={
             publish()
               ? "Push and set upstream"
@@ -57,6 +65,8 @@ export function Toolbar() {
         <ToolBtn
           icon="stash"
           label="Stash"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={canStash() ? "Stash working-tree changes" : "No local changes to stash"}
           ready={canStash()}
           disabled={!canStash()}
@@ -65,6 +75,8 @@ export function Toolbar() {
         <ToolBtn
           icon="stashPop"
           label="Pop"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={hasStashes() ? "Pop the latest stash" : "No stashes to pop"}
           ready={hasStashes()}
           disabled={!hasStashes()}
@@ -94,16 +106,26 @@ export function Toolbar() {
             <span class="count">↓{state.summary?.behind}</span>
           </Show>
         </button>
-        <ToolBtn icon="branchPlus" label="New branch" title="Create a branch" ready onClick={() => setDialog({ type: "branch" })} />
+        <ToolBtn
+          icon="branchPlus"
+          label="New Branch"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title="Create a branch"
+          ready
+          onClick={() => setDialog({ type: "branch" })}
+        />
       </div>
 
       <div class="toolbar-group toolbar-end">
-        <ToolBtn icon="open" label="Open" title="Open another repository" ready onClick={() => setDialog({ type: "open" })} />
-        <ToolBtn icon="console" label="Terminal" title="Open the command runner" ready onClick={() => openTerminal()} />
-        <ToolBtn icon="commands" label="Commands" title="Command palette (Ctrl+K)" ready onClick={() => setState("palette", true)} />
+        <ToolBtn icon="open" label="Open" showLabel={showLabels()} iconSize={iconSize()} title="Open another repository" ready onClick={() => setDialog({ type: "open" })} />
+        <ToolBtn icon="console" label="Terminal" showLabel={showLabels()} iconSize={iconSize()} title="Open the command runner" ready onClick={() => openTerminal()} />
+        <ToolBtn icon="commands" label="Commands" showLabel={showLabels()} iconSize={iconSize()} title="Command palette (Ctrl+K)" ready onClick={() => setState("palette", true)} />
         <ToolBtn
           icon="spark"
           label="Insight"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title="Local briefing of branch, recent commits, and dirtiness"
           ready
           onClick={() => void draftMessage("heuristic", "insight")}
@@ -111,14 +133,18 @@ export function Toolbar() {
         <ToolBtn
           icon="appearance"
           label="Theme"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={`Theme · ${state.theme} (click to cycle)`}
           ready
           onClick={toggleTheme}
         />
-        <ToolBtn icon="refresh" label="Refresh" title="Reload workspace" ready onClick={() => void refresh()} />
+        <ToolBtn icon="refresh" label="Refresh" showLabel={showLabels()} iconSize={iconSize()} title="Reload workspace" ready onClick={() => void refresh()} />
         <ToolBtn
           icon="undo"
           label="Undo"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
           title={canUndo() ? "Soft-reset the latest commit" : "No commit to undo"}
           ready={canUndo()}
           disabled={!canUndo()}
@@ -140,6 +166,8 @@ export function Toolbar() {
 function ToolBtn(props: {
   icon: IconName;
   label: string;
+  showLabel: boolean;
+  iconSize: number;
   title?: string;
   onClick: () => void;
   disabled?: boolean;
@@ -148,7 +176,7 @@ function ToolBtn(props: {
   return (
     <button
       class="tool-btn"
-      classList={{ ready: !!props.ready && !props.disabled }}
+      classList={{ ready: !!props.ready && !props.disabled, labeled: props.showLabel }}
       type="button"
       title={props.title ?? props.label}
       aria-label={props.label}
@@ -156,7 +184,10 @@ function ToolBtn(props: {
       aria-disabled={props.disabled ? "true" : undefined}
       onClick={props.onClick}
     >
-      <Icon name={props.icon} size={18} />
+      <Icon name={props.icon} size={props.iconSize} />
+      <Show when={props.showLabel}>
+        <span>{props.label}</span>
+      </Show>
     </button>
   );
 }

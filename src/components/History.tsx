@@ -10,6 +10,7 @@ import {
   selectPath,
   selectWorkingCopy,
   setDialog,
+  setHistoryDetailRatio,
   setState,
   state,
   toast,
@@ -255,115 +256,134 @@ export function History() {
         <p class="hint bar">Graph hidden while filtering. Press Enter in the search box to search the full history.</p>
       </Show>
       <div
-        class="history-scroll"
-        ref={scroller}
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          setScrollTop(element.scrollTop);
-          const nearEnd = element.scrollTop + element.clientHeight > element.scrollHeight - 140;
-          if (nearEnd && !loadingMore && !filtering()) {
-            loadingMore = true;
-            void loadMore().finally(() => {
-              loadingMore = false;
-            });
-          }
-        }}
+        class="history-body"
+        classList={{ split: !!selected() }}
+        style={
+          selected()
+            ? { "--detail": `${Math.round(state.historyDetailRatio * 100)}%` }
+            : undefined
+        }
       >
-        <div style={{ height: `${rows().length * ROW}px`, position: "relative" }}>
-          <div style={{ transform: `translateY(${start() * ROW}px)` }}>
-            <For each={rows().slice(start(), end())}>
-              {(commit) => (
-                <button
-                  class="commit"
-                  classList={{ selected: state.selectedCommit === commit.hash }}
-                  type="button"
-                  style={{ height: `${ROW}px` }}
-                  onClick={() => void selectCommit(commit.hash)}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    void selectCommit(commit.hash);
-                    setMenu({ x: event.clientX, y: event.clientY, commit });
-                  }}
-                >
-                  <Show when={!filtering()} fallback={<span class="work-mark flat" />}>
-                    <GraphMark row={commit.graph} />
-                  </Show>
-                  <span class="commit-copy">
-                    <strong>{commit.subject || "(no subject)"}</strong>
-                    <span>
-                      {commit.author} · {relativeTime(commit.at)} · {commit.short}
+        <div
+          class="history-scroll"
+          ref={scroller}
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            setScrollTop(element.scrollTop);
+            const nearEnd = element.scrollTop + element.clientHeight > element.scrollHeight - 140;
+            if (nearEnd && !loadingMore && !filtering()) {
+              loadingMore = true;
+              void loadMore().finally(() => {
+                loadingMore = false;
+              });
+            }
+          }}
+        >
+          <div style={{ height: `${rows().length * ROW}px`, position: "relative" }}>
+            <div style={{ transform: `translateY(${start() * ROW}px)` }}>
+              <For each={rows().slice(start(), end())}>
+                {(commit) => (
+                  <button
+                    class="commit"
+                    classList={{ selected: state.selectedCommit === commit.hash }}
+                    type="button"
+                    style={{ height: `${ROW}px` }}
+                    onClick={() => void selectCommit(commit.hash)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      void selectCommit(commit.hash);
+                      setMenu({ x: event.clientX, y: event.clientY, commit });
+                    }}
+                  >
+                    <Show when={!filtering()} fallback={<span class="work-mark flat" />}>
+                      <GraphMark row={commit.graph} />
+                    </Show>
+                    <span class="commit-copy">
+                      <strong>{commit.subject || "(no subject)"}</strong>
+                      <span>
+                        {commit.author} · {relativeTime(commit.at)} · {commit.short}
+                      </span>
                     </span>
-                  </span>
-                  <span class="chips">
-                    <For each={commit.refs.slice(0, 3)}>
-                      {(chip) => <em class={chip.kind}>{chip.name}</em>}
-                    </For>
-                  </span>
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
-        <Show when={rows().length === 0}>
-          <p class="hint">{state.query.trim() || state.searchHits ? "No commits match." : "No commits yet."}</p>
-        </Show>
-      </div>
-      <Show when={selected()}>
-        {(commit) => (
-          <div class="history-detail">
-            <div class="commit-detail">
-              <strong>{commit().subject}</strong>
-              <p>
-                {commit().author} · {relativeTime(commit().at)} · {commit().short}
-              </p>
-              <div class="row-actions">
-                <button class="mini" type="button" onClick={() => void copyHash(commit().hash)}>
-                  Copy hash
-                </button>
-                <button
-                  class="mini"
-                  type="button"
-                  onClick={() => setDialog({ type: "rebase", onto: commit().hash })}
-                >
-                  Rebase onto…
-                </button>
-                <button
-                  class="mini"
-                  type="button"
-                  onClick={() =>
-                    ask({
-                      title: "Cherry-pick this commit?",
-                      body: "The commit is applied onto the current branch.",
-                      label: "Cherry-pick",
-                      run: () =>
-                        runOp("Cherry-picking", () =>
-                          rpc("cherryPick", { repo: state.repo, rev: commit().hash }),
-                        ),
-                    })
-                  }
-                >
-                  Cherry-pick
-                </button>
-              </div>
-            </div>
-            <ul class="file-list">
-              <For each={state.commitFiles}>
-                {(file) => (
-                  <li classList={{ selected: state.selectedPath === file.path }}>
-                    <button type="button" class="file-main" onClick={() => selectPath(file.path, false)}>
-                      <em data-status={file.status}>{file.status}</em>
-                      <span title={file.path}>{file.path}</span>
-                    </button>
-                  </li>
+                    <span class="chips">
+                      <For each={commit.refs.slice(0, 3)}>
+                        {(chip) => <em class={chip.kind}>{chip.name}</em>}
+                      </For>
+                    </span>
+                  </button>
                 )}
               </For>
-            </ul>
-            <Show when={state.commitFiles.length === 0}>
-              <p class="hint">{state.filesLoading ? "Loading files…" : "This commit does not change any files."}</p>
-            </Show>
+            </div>
           </div>
-        )}
-      </Show>
+          <Show when={rows().length === 0}>
+            <p class="hint">{state.query.trim() || state.searchHits ? "No commits match." : "No commits yet."}</p>
+          </Show>
+        </div>
+        <Show when={selected()}>
+          {(commit) => (
+            <>
+              <div
+                class="row-splitter"
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize commit detail"
+                onPointerDown={(event) => dragHistoryDetail(event)}
+              />
+              <div class="history-detail">
+                <div class="commit-detail">
+                  <strong>{commit().subject}</strong>
+                  <p>
+                    {commit().author} · {relativeTime(commit().at)} · {commit().short}
+                  </p>
+                  <div class="row-actions">
+                    <button class="mini" type="button" onClick={() => void copyHash(commit().hash)}>
+                      Copy hash
+                    </button>
+                    <button
+                      class="mini"
+                      type="button"
+                      onClick={() => setDialog({ type: "rebase", onto: commit().hash })}
+                    >
+                      Rebase onto…
+                    </button>
+                    <button
+                      class="mini"
+                      type="button"
+                      onClick={() =>
+                        ask({
+                          title: "Cherry-pick this commit?",
+                          body: "The commit is applied onto the current branch.",
+                          label: "Cherry-pick",
+                          run: () =>
+                            runOp("Cherry-picking", () =>
+                              rpc("cherryPick", { repo: state.repo, rev: commit().hash }),
+                            ),
+                        })
+                      }
+                    >
+                      Cherry-pick
+                    </button>
+                  </div>
+                </div>
+                <ul class="file-list">
+                  <For each={state.commitFiles}>
+                    {(file) => (
+                      <li classList={{ selected: state.selectedPath === file.path }}>
+                        <button type="button" class="file-main" onClick={() => selectPath(file.path, false)}>
+                          <em data-status={file.status}>{file.status}</em>
+                          <span title={file.path}>{file.path}</span>
+                        </button>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <Show when={state.commitFiles.length === 0}>
+                  <p class="hint">{state.filesLoading ? "Loading files…" : "This commit does not change any files."}</p>
+                </Show>
+              </div>
+            </>
+          )}
+        </Show>
+      </div>
       <Show when={menu()}>
         {(item) => (
           <ContextMenu
@@ -385,4 +405,22 @@ async function copyHash(hash: string) {
   } catch {
     toast("Could not copy the hash", "error");
   }
+}
+
+function dragHistoryDetail(event: PointerEvent) {
+  const parent = (event.currentTarget as HTMLElement).parentElement;
+  if (!parent) return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  const move = (ev: PointerEvent) => {
+    const rect = parent.getBoundingClientRect();
+    const fromBottom = (rect.bottom - ev.clientY) / rect.height;
+    setHistoryDetailRatio(fromBottom);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
 }

@@ -353,6 +353,8 @@ export interface ShellResult {
 export type CenterMode = "diff" | "blame" | "edit" | "terminal";
 export type WorkspaceMode = "work" | "history";
 export type EditorPlacement = "frame" | "modal";
+/** Toolbar / ribbon density. Default is large (labeled icons). */
+export type ToolbarSize = "compact" | "comfortable" | "large";
 
 export type SidebarTab =
   | "branches"

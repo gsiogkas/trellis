@@ -17,6 +17,7 @@ import {
   openRepo,
   openTerminal,
   setEditorPlacement,
+  setToolbarSize,
   refresh,
   runOp,
   saveAssist,
@@ -797,7 +798,21 @@ function SettingsForm() {
       }}
     >
       <h2>Settings</h2>
-      <p class="hint">Editor placement, Git engine, and AI assistance. The local draft never leaves the machine.</p>
+      <p class="hint">Toolbar, editor placement, Git engine, and AI assistance. The local draft never leaves the machine.</p>
+      <label>
+        Toolbar size
+        <select
+          value={state.toolbarSize}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setToolbarSize(value === "compact" || value === "comfortable" ? value : "large");
+          }}
+        >
+          <option value="compact">Compact (icons only)</option>
+          <option value="comfortable">Comfortable (icons + labels)</option>
+          <option value="large">Large ribbon (labeled icons)</option>
+        </select>
+      </label>
       <label>
         Open files in
         <select

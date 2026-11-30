@@ -13,6 +13,7 @@ import type {
   CenterMode,
   Diff,
   EditorPlacement,
+  ToolbarSize,
   WorkspaceMode,
   FileList,
   ImageDiff,
@@ -30,6 +31,7 @@ import type {
 
 export const THEMES = ["dark", "light", "slate", "forest"] as const;
 export type ThemeId = (typeof THEMES)[number];
+export const TOOLBAR_SIZES = ["compact", "comfortable", "large"] as const;
 
 function loadTheme(): ThemeId {
   const saved = localStorage.getItem("trellis-theme");
@@ -39,6 +41,17 @@ function loadTheme(): ThemeId {
 function loadEditorPlacement(): EditorPlacement {
   const saved = localStorage.getItem("trellis-editor-placement");
   return saved === "modal" ? "modal" : "frame";
+}
+
+function loadToolbarSize(): ToolbarSize {
+  const saved = localStorage.getItem("trellis-toolbar-size");
+  return (TOOLBAR_SIZES as readonly string[]).includes(saved ?? "") ? (saved as ToolbarSize) : "large";
+}
+
+function loadPx(key: string, fallback: number, min: number, max: number): number {
+  const raw = Number(localStorage.getItem(key));
+  if (!Number.isFinite(raw)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(raw)));
 }
 
 export const [state, setState] = createStore({
@@ -70,6 +83,10 @@ export const [state, setState] = createStore({
   centerMode: "diff" as CenterMode,
   workspaceMode: "work" as WorkspaceMode,
   editorPlacement: loadEditorPlacement() as EditorPlacement,
+  toolbarSize: loadToolbarSize() as ToolbarSize,
+  sidebarWidth: loadPx("trellis-sidebar-width", 260, 160, 480),
+  contextWidth: loadPx("trellis-context-width", 340, 220, 560),
+  historyDetailRatio: loadPx("trellis-history-detail", 38, 20, 60) / 100,
   blame: null as Blame | null,
   blameLoading: false,
   logLimit: 300,
@@ -118,6 +135,23 @@ export function bindEffects() {
 
   createEffect(() => {
     localStorage.setItem("trellis-editor-placement", state.editorPlacement);
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-toolbar-size", state.toolbarSize);
+    document.documentElement.dataset.toolbar = state.toolbarSize;
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-sidebar-width", String(state.sidebarWidth));
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-context-width", String(state.contextWidth));
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-history-detail", String(Math.round(state.historyDetailRatio * 100)));
   });
 
   createEffect(() => {
@@ -633,6 +667,22 @@ export function setCenterMode(mode: CenterMode) {
 
 export function setEditorPlacement(placement: EditorPlacement) {
   setState("editorPlacement", placement);
+}
+
+export function setToolbarSize(size: ToolbarSize) {
+  setState("toolbarSize", size);
+}
+
+export function setSidebarWidth(px: number) {
+  setState("sidebarWidth", Math.min(480, Math.max(160, Math.round(px))));
+}
+
+export function setContextWidth(px: number) {
+  setState("contextWidth", Math.min(560, Math.max(220, Math.round(px))));
+}
+
+export function setHistoryDetailRatio(ratio: number) {
+  setState("historyDetailRatio", Math.min(0.6, Math.max(0.2, ratio)));
 }
 
 export async function saveAssist(settings: AssistSettings) {

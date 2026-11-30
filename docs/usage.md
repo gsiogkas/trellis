@@ -67,11 +67,13 @@ Pick a view from the left rail.
 
 ## Toolbar
 
-The compact top toolbar is the main action strip:
+The top toolbar is the main action strip. Size is **Settings → Toolbar size** (compact icons, comfortable labels, or large ribbon — default large):
 
 - **Fetch** / **Pull** / **Push** (or **Publish**) / **Stash** / **Pop**
 - Repo name and branch pill (opens Branches); **New branch**
 - **Open**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**
+
+Drag the vertical grips between the sidebar, Working copy/History column, and Diff to resize panes. In History, drag the grip above the commit detail to resize that block.
 
 **Insight** briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
 

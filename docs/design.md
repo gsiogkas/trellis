@@ -4,7 +4,8 @@ Chrome may evolve when UX clarity improves. Prefer incremental changes that keep
 
 ## Shell
 
-- **Compact toolbar** (single row): sync actions (Fetch / Pull / Push / Stash / Pop), repo name + branch, then Open / Terminal / Commands / Theme / Refresh / Undo. Icons with tooltips — not a tall labeled ribbon.
+- **Toolbar / ribbon** (single row, size configurable in Settings: compact / comfortable / large): sync actions (Fetch / Pull / Push / Stash / Pop), repo name + branch, then Open / Terminal / Commands / Theme / Refresh / Undo. Default is **large** (labeled icons).
+- **Resizable panes**: drag the vertical splitters between sidebar, Working copy/History, and Diff. History also has a horizontal splitter for the commit detail block. Widths persist in localStorage.
 - **Ready actions** keep the accent tint when they can run; unavailable stay muted and disabled.
 - **Left sidebar**: icon rail for views (Files, Branches, Tags, Stashes, Remotes, LFS, Submodules, Worktrees, Reflog) plus a dense body panel.
 - **Workspace modes** in the middle column:
