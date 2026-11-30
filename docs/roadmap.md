@@ -17,7 +17,7 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |
 | Ops | Open / clone / init, fetch / pull / push / publish, cherry-pick / revert / undo soft, conflict ours/theirs, interactive rebase, bisect |
-| Scale | `watchStamp` auto-refresh, capped log pages, DepthAI large-repo notes |
+| Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |
 | Desktop | Signed auto-update check/install from the release feed |
 
 ## Roadmap

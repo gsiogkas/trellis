@@ -60,13 +60,14 @@ npm run build
 
 Core tests create temporary repositories and do not touch your global Git config. They set `user.name` only inside those temp repos.
 
-## Large-repo bench
+## Large-repo / workflow bench
 
 ```bash
-cargo run -p trellis-core --example bench_repo -- /devel/dev/oss/depthai
+npm run bench:workflows
+cargo run -p trellis-core --release --example bench_repo -- /devel/dev/oss/depthai
 ```
 
-See [large-repos.md](large-repos.md) for the DepthAI demo walkthrough and sample timings.
+See [benchmarks.md](benchmarks.md) for small/medium/large fixtures and Trellis-vs-git workflows, and [large-repos.md](large-repos.md) for the DepthAI demo walkthrough.
 
 ## Layout
 
@@ -80,4 +81,4 @@ docs/                Usage and architecture
 
 ## Versioning
 
-`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.20.1`). Shell UX conventions are locked in [design.md](design.md). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Desktop release signing and the update feed are documented in [releasing.md](releasing.md).
+`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.20.2`). Shell UX conventions are locked in [design.md](design.md). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Desktop release signing and the update feed are documented in [releasing.md](releasing.md).

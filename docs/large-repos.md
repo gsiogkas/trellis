@@ -29,12 +29,18 @@ That repository has **3,150 commits** (measured on this machine). Open it from t
 5. Open a file from a commit and switch **Blame**.
 6. Edit a tracked file in another editor; within about two seconds the Changes list should update without pressing Refresh.
 
-### Measured timings (debug build)
+### Measured timings
 
-Run the same numbers yourself:
+For synthetic small / medium / large fixtures plus Trellis-vs-git workflow tables, see [benchmarks.md](benchmarks.md):
 
 ```bash
-cargo run -p trellis-core --example bench_repo -- /devel/dev/oss/depthai
+npm run bench:workflows
+```
+
+Single-repo probe (debug or release):
+
+```bash
+cargo run -p trellis-core --release --example bench_repo -- /devel/dev/oss/depthai
 ```
 
 Sample output from this machine (debug profile, dirty worktree with hundreds of changed paths):

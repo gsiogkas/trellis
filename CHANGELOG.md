@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2
+
+- Workflow benchmarks: synthetic small / medium / large repos, make-up open/refresh/history/diff/blame flows, Trellis vs raw git timings (`npm run bench:workflows`, `docs/benchmarks.md`).
+
 ## 0.20.1
 
 - Opening another repository clears the previous workspace and ignores stale refresh results so the UI switches to the new folder.
