@@ -1,10 +1,11 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
-import { isImagePath, openEditor, openTerminal, runOp, selectCommit, setCenterMode, setState, state } from "../store";
+import { isImagePath, openEditor, openTerminal, openTimeline, runOp, selectCommit, setCenterMode, setState, state } from "../store";
 import type { BlameLine, DiffFile, DiffHunk, DiffLine, ImageBlob } from "../types";
 import { EditorForm } from "./Editor";
 import { TerminalPanel } from "./Terminal";
+import { TimelineBoard } from "./TimelineBoard";
 
 type FlatRow =
   | { kind: "file"; file: DiffFile; height: number }
@@ -83,11 +84,18 @@ export function DiffPane() {
         <strong>
           {mode() === "terminal"
             ? "Terminal"
-            : mode() === "edit"
-              ? state.selectedPath ?? "Edit"
-              : (state.selectedPath ?? "Diff")}
+            : mode() === "timeline"
+              ? "Timeline"
+              : mode() === "edit"
+                ? state.selectedPath ?? "Edit"
+                : mode() === "blame"
+                  ? state.selectedPath ?? "Blame"
+                  : (state.selectedPath ?? "Diff")}
         </strong>
         <div class="segmented">
+          <button type="button" aria-pressed={mode() === "timeline"} onClick={() => openTimeline()}>
+            Timeline
+          </button>
           <button type="button" aria-pressed={mode() === "diff"} onClick={() => setCenterMode("diff")}>
             Diff
           </button>
@@ -162,6 +170,9 @@ export function DiffPane() {
         </Show>
       </header>
 
+      <Show when={mode() === "timeline"}>
+        <TimelineBoard />
+      </Show>
       <Show when={mode() === "terminal"}>
         <TerminalPanel />
       </Show>

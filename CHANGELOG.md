@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.0
+
+- Wide **Timeline** view in the main pane: full-width history canvas with author avatars, lane rails, hover actions, file chips, and motion (respects reduced-motion). History workspace opens Timeline by default; Diff stays one click away.
+
 ## 0.25.2
 
 - History graph uses topo-order (and `--all` for All branches) so diverging branches open real lanes instead of looking flat; graph stays visible while filtering.

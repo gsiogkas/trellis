@@ -12,7 +12,7 @@ Recent folders are listed under the form. Opening a folder inside a work tree ju
 
 ## Workspace modes
 
-The middle column switches between **Working copy** and **History**. The right pane is always Diff / Blame / Edit / Terminal for the selected path.
+The middle column switches between **Working copy** and **History**. The right pane is **Timeline** / Diff / Blame / Edit / Terminal. Opening History prefers the wide **Timeline** canvas (avatars, lane rails, quick actions); pick a changed-file chip or **Diff** to inspect a path.
 
 ### Working copy
 

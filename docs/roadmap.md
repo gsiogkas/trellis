@@ -7,8 +7,8 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | Area | What you get |
 | --- | --- |
 | Shell | Compact toolbar, icon-rail sidebar, Working copy / History modes, Diff main pane, status bar |
-| History | Virtualized commit graph, all/this branch, filter + full-history search, commit file list |
-| Diff | Text + visual image diffs, hunk/line stage, Diff / Blame / Edit / Terminal frame |
+| History | Dense list + wide **Timeline** canvas (avatars, lanes, actions), all/this branch, filter + search |
+| Diff | Text + visual image diffs, hunk/line stage, Timeline / Diff / Blame / Edit / Terminal frame |
 | Edit | Framed editor by default; modal optional in Settings |
 | Terminal | Non-interactive command runner in the main pane (captured output, timeout) |
 | Changes | Conflicts / Staged / Unstaged / Untracked, multi-select, auto-suggested commit messages |

@@ -5,6 +5,7 @@ import {
   ask,
   clearQuery,
   loadMore,
+  refresh,
   searchHistory,
   selectCommit,
   selectPath,

@@ -350,7 +350,7 @@ export interface ShellResult {
   cwd: string;
 }
 
-export type CenterMode = "diff" | "blame" | "edit" | "terminal";
+export type CenterMode = "diff" | "blame" | "edit" | "terminal" | "timeline";
 export type WorkspaceMode = "work" | "history";
 export type EditorPlacement = "frame" | "modal";
 /** Toolbar / ribbon density. Default is large (labeled icons). */

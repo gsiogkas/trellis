@@ -16,6 +16,7 @@ import {
   openEditor,
   openRepo,
   openTerminal,
+  openTimeline,
   setEditorPlacement,
   setToolbarSize,
   refresh,
@@ -140,6 +141,7 @@ function commands(): Action[] {
     { id: "tag", label: "Create tag", needsRepo: true, run: () => setDialog({ type: "tag" }) },
     { id: "edit", label: "Edit file", needsRepo: true, run: () => openEditor(state.selectedPath ?? undefined) },
     { id: "terminal", label: "Open terminal", needsRepo: true, run: () => openTerminal() },
+    { id: "timeline", label: "Open history timeline", needsRepo: true, run: () => openTimeline() },
     {
       id: "editor-place",
       label: state.editorPlacement === "frame" ? "Open editor in modal" : "Open editor in frame",

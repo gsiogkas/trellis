@@ -441,7 +441,10 @@ export function setWorkspaceMode(mode: WorkspaceMode) {
     selectWorkingCopy();
     return;
   }
-  setState("workspaceMode", "history");
+  setState({
+    workspaceMode: "history",
+    centerMode: state.centerMode === "terminal" ? "terminal" : "timeline",
+  });
   if (!state.selectedCommit && state.commits[0]) {
     void selectCommit(state.commits[0].hash);
   }
@@ -460,6 +463,14 @@ export function selectWorkingCopy() {
 }
 
 export async function selectCommit(hash: string) {
+  // Keep Diff/Blame/Edit/Terminal if the user is already reading a file surface;
+  // otherwise prefer the wide Timeline canvas in History.
+  const nextMode =
+    state.centerMode === "terminal"
+      ? "terminal"
+      : state.centerMode === "diff" || state.centerMode === "blame" || state.centerMode === "edit"
+        ? state.centerMode
+        : "timeline";
   setState({
     workspaceMode: "history",
     selectedCommit: hash,
@@ -467,9 +478,13 @@ export async function selectCommit(hash: string) {
     diffStaged: false,
     commitFiles: [],
     filesLoading: true,
-    centerMode: state.centerMode === "terminal" ? "terminal" : "diff",
+    centerMode: nextMode,
   });
   await loadCommitFiles(hash);
+}
+
+export function openTimeline() {
+  setState({ workspaceMode: "history", centerMode: "timeline" });
 }
 
 async function loadCommitFiles(hash: string) {

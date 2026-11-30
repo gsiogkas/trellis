@@ -11,7 +11,7 @@ Chrome may evolve when UX clarity improves. Prefer incremental changes that keep
 - **Workspace modes** in the middle column:
   - **Working copy** — Changes (Conflicts / Staged / Unstaged / Untracked) + commit box.
   - **History** — commit graph / list (filter + search).
-- **Main pane (right)**: Diff / Blame / Edit / Terminal — always the reading surface for the selected path.
+- **Main pane (right)**: **Timeline** (wide history canvas) / Diff / Blame / Edit / Terminal. Timeline is the History wow-surface; Diff remains the file reading surface.
 - **Status bar** at the bottom.
 
 Selecting a commit switches to History; selecting Working copy switches back. Context menus stay the place for secondary Git actions.
