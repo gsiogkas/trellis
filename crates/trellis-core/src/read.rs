@@ -230,9 +230,11 @@ impl Git {
         // Avoid an extra `remote -v` round-trip on every history page; %D already
         // carries ref names for chips.
         let remote_names: Vec<String> = Vec::new();
+        // Topo order keeps parent/child structure so the lane layout matches
+        // `git log --graph` instead of flattening into date order.
         let mut args = vec![
             "log".to_string(),
-            "--date-order".into(),
+            "--topo-order".into(),
             "--no-color".into(),
             "-z".into(),
             "-n".into(),
@@ -240,9 +242,7 @@ impl Git {
             "--pretty=format:%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%D".into(),
         ];
         if all_refs {
-            args.insert(1, "--branches".into());
-            args.insert(2, "--tags".into());
-            args.insert(3, "--remotes".into());
+            args.insert(1, "--all".into());
         }
         if !grep.is_empty() {
             args.push("--fixed-strings".into());
@@ -1377,5 +1377,45 @@ detached
             .find(|commit| commit.subject == "feature work")
             .unwrap();
         assert_ne!(feature.graph.lane, merge.graph.lane);
+    }
+
+    #[test]
+    fn diverged_branches_open_lanes_with_all_refs() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "base\n").unwrap();
+        repo.commit_all("base");
+        repo.git(&["switch", "-c", "feature"]);
+        std::fs::write(repo.path.join("b.txt"), "side\n").unwrap();
+        repo.commit_all("feature work");
+        repo.git(&["switch", "main"]);
+        std::fs::write(repo.path.join("c.txt"), "main side\n").unwrap();
+        repo.commit_all("main work");
+
+        let only_main = log_commits(&repo.root(), 20, false, "").unwrap();
+        assert!(
+            only_main.iter().all(|c| c.graph.columns <= 1 || c.graph.lane == 0),
+            "this-branch log should stay linear: {:?}",
+            only_main
+                .iter()
+                .map(|c| (c.subject.as_str(), c.graph.lane, c.graph.columns))
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            only_main.iter().all(|c| c.subject != "feature work"),
+            "this-branch must not list the other branch tip"
+        );
+
+        let all = log_commits(&repo.root(), 20, true, "").unwrap();
+        let lanes: std::collections::BTreeSet<_> = all.iter().map(|c| c.graph.lane).collect();
+        assert!(
+            lanes.len() >= 2,
+            "all-refs log should use multiple lanes, got {:?} from {:?}",
+            lanes,
+            all.iter()
+                .map(|c| (c.subject.as_str(), c.graph.lane, c.graph.columns, c.graph.forks.len()))
+                .collect::<Vec<_>>()
+        );
+        assert!(all.iter().any(|c| c.subject == "feature work"));
+        assert!(all.iter().any(|c| c.subject == "main work"));
     }
 }

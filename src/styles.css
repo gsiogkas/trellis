@@ -737,7 +737,13 @@ textarea { resize: vertical; min-height: 88px; }
 }
 .chips em.head { color: var(--on-accent); background: var(--accent); }
 .chips em.tag { color: var(--wood); }
-.graph { flex: none; display: block; }
+.graph {
+  flex: none;
+  display: block;
+  min-width: 28px;
+  overflow: visible;
+}
+.commit .graph { margin-right: 2px; }
 
 .diff-toolbar, .changes > header {
   display: flex;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.2
+
+- History graph uses topo-order (and `--all` for All branches) so diverging branches open real lanes instead of looking flat; graph stays visible while filtering.
+
 ## 0.25.1
 
 - Resizable panes: drag splitters between sidebar, Working copy/History, and Diff (widths persist). History commit-detail height is resizable too.

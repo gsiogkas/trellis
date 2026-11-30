@@ -205,9 +205,14 @@ export function History() {
           type="button"
           aria-pressed={state.logAll}
           onClick={() => {
-            setState("logAll", !state.logAll);
+            setState({ logAll: !state.logAll, searchHits: null });
             void refresh();
           }}
+          title={
+            state.logAll
+              ? "Showing all branches, tags, and remotes (topo graph). Click for this branch only."
+              : "Showing the current branch only. Click to include all branches in the graph."
+          }
         >
           {state.logAll ? "All branches" : "This branch"}
         </button>
@@ -253,7 +258,11 @@ export function History() {
         </button>
       </Show>
       <Show when={filtering()}>
-        <p class="hint bar">Graph hidden while filtering. Press Enter in the search box to search the full history.</p>
+        <p class="hint bar">
+          Filtering loaded commits
+          {state.searchHits ? " from a full-history search" : ""}. Lane lines may look incomplete — Clear restores the full
+          graph. Press Enter to search the rest of history.
+        </p>
       </Show>
       <div
         class="history-body"
@@ -295,8 +304,11 @@ export function History() {
                       setMenu({ x: event.clientX, y: event.clientY, commit });
                     }}
                   >
-                    <Show when={!filtering()} fallback={<span class="work-mark flat" />}>
-                      <GraphMark row={commit.graph} />
+                    <Show
+                      when={commit.graph && (commit.graph.columns > 0 || commit.graph.lane >= 0)}
+                      fallback={<span class="work-mark flat" />}
+                    >
+                      <GraphMark row={commit.graph} muted={filtering()} />
                     </Show>
                     <span class="commit-copy">
                       <strong>{commit.subject || "(no subject)"}</strong>

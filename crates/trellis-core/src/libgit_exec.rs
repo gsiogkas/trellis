@@ -277,14 +277,15 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
         }
     }
     let mut revwalk = git.revwalk().map_err(map_err)?;
-    revwalk.set_sorting(git2::Sort::TIME).ok();
+    // TOPO matches `git log --graph` / system-git `--topo-order` so lanes branch.
+    revwalk
+        .set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::TIME)
+        .ok();
     let all_refs = args.iter().any(|a| {
         matches!(*a, "--branches" | "--tags" | "--remotes" | "--all")
     });
     if all_refs {
-        revwalk.push_glob("refs/heads/*").ok();
-        revwalk.push_glob("refs/tags/*").ok();
-        revwalk.push_glob("refs/remotes/*").ok();
+        revwalk.push_glob("refs/*").ok();
     } else {
         revwalk.push_head().map_err(map_err)?;
     }

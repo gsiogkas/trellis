@@ -35,8 +35,9 @@ The History tab shows the commit graph for all branches, tags, and remotes.
 - Select a commit to see its files under the list; the diff opens on the right (read-only).
 - With a file selected, switch **Diff** / **Blame**. Blame shows author and commit per line; click a line to jump to that commit.
 - Image paths (PNG, JPEG, GIF, WebP, BMP, SVG, ICO) open a **visual diff**. Files over 8 MB are skipped.
-- **All branches** / **This branch** changes the scope. Scroll loads more commits (up to 5000).
-- Use the history search to filter loaded commits; press Enter to search the rest. **Clear** returns to the graph.
+- **All branches** walks every ref (`git log --all --topo-order`) so side branches open graph lanes; **This branch** is the current line only.
+- Scroll loads more commits (up to 5000).
+- Use the history search to filter loaded commits; press Enter to search the rest. **Clear** restores the full list. Lane connectors can look incomplete while a filter is active.
 - Right-click a commit for cherry-pick, revert, checkout, reset, and related actions.
 
 ## File explorer
