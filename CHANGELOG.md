@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+
+- Ready-state accent on ribbon and key actions so available operations are obvious; unavailable ones stay muted and disabled.
+- Stash workflow: ribbon **Pop** and **Stashes**, sidebar Stash / Stash +untracked / Pop latest, plus Apply / Pop / Drop per entry; command palette entries for the same.
+
 ## 0.19.0
 
 - New app icon (trellis lattice + branch mark) embedded in desktop bundles and local Linux/Arch installs.

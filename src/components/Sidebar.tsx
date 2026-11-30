@@ -167,10 +167,42 @@ export function Sidebar() {
           <div class="side-tools">
             <button
               class="btn"
+              classList={{ ready: !!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0) }}
               type="button"
+              disabled={!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0)}
+              title="Stash tracked changes"
               onClick={() => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }))}
             >
               Stash
+            </button>
+            <button
+              class="btn"
+              classList={{ ready: !!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0) }}
+              type="button"
+              disabled={!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0)}
+              title="Stash including untracked files"
+              onClick={() =>
+                void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: true }))
+              }
+            >
+              Stash +untracked
+            </button>
+            <button
+              class="btn"
+              classList={{ ready: state.stashes.length > 0 }}
+              type="button"
+              disabled={state.stashes.length === 0}
+              title="Pop the latest stash"
+              onClick={() =>
+                ask({
+                  title: "Pop the latest stash?",
+                  body: "Applies stash@{0} and removes it.",
+                  label: "Pop stash",
+                  run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: 0 })),
+                })
+              }
+            >
+              Pop latest
             </button>
           </div>
           <ul class="side-list">
@@ -179,15 +211,24 @@ export function Sidebar() {
                 <li>
                   <div class="stack">
                     <strong>{stash.message}</strong>
-                    <span>{stash.name}</span>
+                    <span>
+                      {stash.name}
+                      {stash.index === 0 ? " · latest" : ""}
+                    </span>
                   </div>
                   <div class="row-actions">
-                    <button class="mini" type="button" onClick={() => void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index }))}>
+                    <button
+                      class="mini ready"
+                      type="button"
+                      title="Apply without removing"
+                      onClick={() => void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index }))}
+                    >
                       Apply
                     </button>
                     <button
-                      class="mini"
+                      class="mini ready"
                       type="button"
+                      title="Apply and remove"
                       onClick={() =>
                         ask({
                           title: "Pop this stash?",
@@ -220,7 +261,7 @@ export function Sidebar() {
             </For>
           </ul>
           <Show when={state.stashes.length === 0}>
-            <p class="hint">Nothing stashed.</p>
+            <p class="hint">Nothing stashed. Use Stash when you have local changes.</p>
           </Show>
         </Show>
         <Show when={state.sidebar === "remotes"}>

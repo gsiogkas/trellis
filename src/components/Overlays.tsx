@@ -153,7 +153,36 @@ function commands(): Action[] {
       needsRepo: true,
       run: () => setDialog({ type: "bisect" }),
     },
-    { id: "stash", label: "Stash changes", needsRepo: true, run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo })) },
+    {
+      id: "stash",
+      label: "Stash changes",
+      needsRepo: true,
+      run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false })),
+    },
+    {
+      id: "stash-untracked",
+      label: "Stash including untracked",
+      needsRepo: true,
+      run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: true })),
+    },
+    {
+      id: "stash-pop",
+      label: "Pop latest stash",
+      needsRepo: true,
+      run: () =>
+        ask({
+          title: "Pop the latest stash?",
+          body: "Applies stash@{0} and removes it.",
+          label: "Pop stash",
+          run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: 0 })),
+        }),
+    },
+    {
+      id: "stashes",
+      label: "Show stashes",
+      needsRepo: true,
+      run: () => setState("sidebar", "stashes"),
+    },
     { id: "scope", label: state.logAll ? "Show current branch only" : "Show all branches", needsRepo: true, run: () => { setState("logAll", !state.logAll); void refresh(); } },
     { id: "draft", label: "Draft commit message", needsRepo: true, run: () => void draftMessage("heuristic", "commit") },
     { id: "explain", label: "Explain changes", needsRepo: true, run: () => void draftMessage("heuristic", "explain") },

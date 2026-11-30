@@ -6,6 +6,7 @@ const paths = {
     "M6 3v12M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 0a9 9 0 0 0 6.5 8.6M15 18h6M18 15v6M18 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   tag: "M20.6 13.4 12 22l-8.6-8.6A2 2 0 0 1 3 12V4a1 1 0 0 1 1-1h8a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8zM7.5 7.5h.01",
   stash: "M4 7h16v3H4zm0 5h16v7H4zm4-9v4m8-4v4",
+  stashPop: "M4 7h16v3H4zm0 5h16v7H4zm12-9v4M8 14l4 4 4-4",
   remote: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0v20M2 12h20",
   worktree: "M3 7h8v10H3zm10 0h8v4h-8zm0 6h8v4h-8z",
   modules: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 3h7v4h-7z",

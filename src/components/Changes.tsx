@@ -40,7 +40,9 @@ export function Changes() {
           <div class="row-actions">
             <button
               class="mini"
+              classList={{ ready: unstaged().length + untracked().length > 0 }}
               type="button"
+              disabled={unstaged().length + untracked().length === 0}
               title="Stage all changes"
               onClick={() =>
                 void runOp("Staging", () => rpc("stageAll", { repo: state.repo })).then(() => autoDraftMessage())
@@ -48,7 +50,14 @@ export function Changes() {
             >
               Stage all
             </button>
-            <button class="mini" type="button" onClick={() => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo }))}>
+            <button
+              class="mini"
+              classList={{ ready: staged().length > 0 }}
+              type="button"
+              disabled={staged().length === 0}
+              title="Unstage all"
+              onClick={() => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo }))}
+            >
               Unstage all
             </button>
           </div>
@@ -371,7 +380,19 @@ export function Changes() {
               AI setup
             </button>
           </div>
-          <button class="btn primary" type="submit" disabled={!state.commitMessage.trim() || !!state.busy || staged().length === 0}>
+          <button
+            class="btn primary"
+            classList={{ ready: staged().length > 0 && !!state.commitMessage.trim() }}
+            type="submit"
+            disabled={!state.commitMessage.trim() || !!state.busy || staged().length === 0}
+            title={
+              staged().length === 0
+                ? "Stage changes before committing"
+                : !state.commitMessage.trim()
+                  ? "Enter a commit message"
+                  : "Create a commit"
+            }
+          >
             Commit {staged().length ? `${staged().length}` : ""}
           </button>
         </form>

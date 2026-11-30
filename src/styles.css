@@ -185,6 +185,12 @@ textarea { resize: vertical; min-height: 88px; }
 .btn.danger { background: var(--danger); color: white; border-color: transparent; }
 .btn.ghost, .mini { background: transparent; }
 .mini { height: 24px; padding: 0 7px; color: var(--muted); }
+.btn.ready:not(:disabled):not(.primary):not(.danger),
+.mini.ready:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 .btn:disabled, .mini:disabled { opacity: 0.45; cursor: not-allowed; }
 .recent { list-style: none; padding: 0; margin: 8px 0; }
 .recent button, .side-list > li > button:not(.mini), .palette button {
@@ -286,7 +292,22 @@ textarea { resize: vertical; min-height: 88px; }
 .ribbon-btn:hover { background: var(--bg-sunken); }
 .ribbon-btn:hover .icon,
 .ribbon-btn:hover span { color: var(--text); }
+.ribbon-btn.ready {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ribbon-btn.ready .icon,
+.ribbon-btn.ready span { color: var(--accent); }
+.ribbon-btn.ready:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.ribbon-btn.ready:hover .icon,
+.ribbon-btn.ready:hover span { color: var(--accent); }
 .ribbon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ribbon-btn:disabled.ready {
+  background: transparent;
+}
+.ribbon-btn:disabled.ready .icon,
+.ribbon-btn:disabled.ready span { color: var(--muted); }
 .ribbon-btn:focus-visible { outline-offset: 0; }
 
 .branch-pill {

@@ -4,7 +4,8 @@ This is the locked look-and-feel. Prefer new features that fit it. Do not redesi
 
 ## Shell
 
-- **Ribbon** at the top: large labeled icons (Fetch, Pull, Push/Publish, Stash; repo + branch + New Branch; Open, Commands, Insight, Theme, Refresh, Undo). Icons live here, not as decoration on every list row.
+- **Ribbon** at the top: large labeled icons (Fetch, Pull, Push/Publish, Stash, Pop, Stashes; repo + branch + New Branch; Open, Commands, Insight, Theme, Refresh, Undo). Icons live here, not as decoration on every list row.
+- **Ready actions** use the accent tint on ribbon / mini / btn controls when the action can run; unavailable actions stay muted and disabled.
 - **Vertical sidebar menu**: Files, Branches, Tags, Stashes, Remotes, LFS, Worktrees, Reflog — one selected row with icon, label, optional count. Not wrapping pills.
 - **Center**: history (with its own filter bar) above a splitter, then a framed pane: Diff / Blame / Edit / Terminal.
 - **Right**: Changes explorer (Conflicts / Staged / Unstaged / Untracked) and commit box.

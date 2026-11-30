@@ -73,9 +73,13 @@ The top ribbon is the main action strip (Fork-style, Trellis-branded):
 - Repo name and branch pill (opens Branches); **New Branch**
 - **Open**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**
 
-## Fetch, pull, push
+## Fetch, pull, push, stash
 
-**Fetch** prunes remote-tracking branches. **Pull** uses your Git `pull` settings, including rebase-if-configured. **Push** updates the upstream. If the branch has no upstream, the button says **Publish** and runs `git push -u`.
+Ribbon actions light up in the accent color when they can run, and stay muted/disabled otherwise.
+
+**Fetch** prunes remote-tracking branches (needs a remote). **Pull** uses your Git `pull` settings, including rebase-if-configured (needs an upstream). **Push** updates the upstream when you are ahead; if the branch has no upstream, the button says **Publish** and runs `git push -u`.
+
+**Stash** is enabled when the worktree is dirty. **Pop** applies and removes the latest stash when one exists. **Stashes** opens the sidebar list for Apply / Pop / Drop per entry, plus **Stash +untracked** and **Pop latest**.
 
 Ahead and behind counts sit on the branch pill when an upstream exists.
 

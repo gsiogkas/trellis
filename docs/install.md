@@ -10,7 +10,7 @@ Release binaries are published on GitHub:
 
 **https://github.com/cvrlab/trellis/releases**
 
-1. Open the latest release (or a specific version tag such as `v0.19.0`).
+1. Open the latest release (or a specific version tag such as `v0.20.0`).
 2. Under **Assets**, download the file for your OS and CPU (see below).
 3. Do **not** download source archives (`.zip` / `.tar.gz` of the repo) unless you intend to [build from source](#from-source-all-platforms).
 
