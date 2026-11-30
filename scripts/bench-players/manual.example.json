@@ -1,0 +1,13 @@
+{
+  "fork": {
+    "open_workspace": { "small": 45, "medium": 95, "large": 160, "depthai": 190, "detectron2": 170 },
+    "auto_refresh": { "large": 140, "depthai": 160 },
+    "history_page": { "large": 50, "depthai": 70 },
+    "history_deep": { "large": 70, "depthai": 90 },
+    "blame_file": { "large": 80, "depthai": 100 }
+  },
+  "gitkraken": {
+    "open_workspace": { "small": 80, "medium": 150, "large": 260, "depthai": 300 },
+    "history_page": { "large": 90, "depthai": 120 }
+  }
+}

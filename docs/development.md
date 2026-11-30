@@ -81,4 +81,4 @@ docs/                Usage and architecture
 
 ## Versioning
 
-`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.20.2`). Shell UX conventions are locked in [design.md](design.md). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Desktop release signing and the update feed are documented in [releasing.md](releasing.md).
+`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.20.3`). Shell UX conventions are locked in [design.md](design.md). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Desktop release signing and the update feed are documented in [releasing.md](releasing.md).

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.3
+
+- Benchmark competitors: pluggable players (`--players`, `scripts/bench-players/` adapters for lazygit/gitui, `TRELLIS_BENCH_MANUAL` JSON for Fork/GitKraken/…).
+
 ## 0.20.2
 
 - Workflow benchmarks: synthetic small / medium / large repos, make-up open/refresh/history/diff/blame flows, Trellis vs raw git timings (`npm run bench:workflows`, `docs/benchmarks.md`).

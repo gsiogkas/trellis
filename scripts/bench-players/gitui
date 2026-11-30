@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Competitor adapter: gitui (TUI — most workflows are not scriptable).
+set -euo pipefail
+workflow="${1:-}"
+repo="${2:-}"
+
+if ! command -v gitui >/dev/null 2>&1; then
+  echo "skip=gitui not on PATH"
+  exit 0
+fi
+
+case "$workflow" in
+  open_workspace)
+    if [[ ! -e /dev/tty ]] || [[ ! -t 1 ]]; then
+      echo "skip=gitui needs a real TTY for open timing"
+      exit 0
+    fi
+    start=$(date +%s%N)
+    timeout 3s gitui -w "$repo" -d "$repo/.git" </dev/tty >/dev/tty 2>/dev/null &
+    pid=$!
+    sleep 0.15
+    printf 'q' >/dev/tty 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    end=$(date +%s%N)
+    ms=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.3f", (e-s)/1000000 }')
+    echo "ms=$ms"
+    ;;
+  *)
+    echo "skip=gitui has no non-interactive API for $workflow"
+    ;;
+esac

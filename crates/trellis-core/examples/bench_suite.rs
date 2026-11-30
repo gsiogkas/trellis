@@ -1,12 +1,12 @@
 //! Synthetic small / medium / large repos + workflow timings.
 //!
-//! Compares Trellis-core RPCs to the raw `git` commands every major client
-//! ultimately pays for (Fork, GitKraken, GitHub Desktop, Sublime Merge, …).
-//! GUI frame time is out of scope; this measures the Git round-trips that
-//! dominate open / refresh / history / blame / diff.
+//! Compares Trellis-core RPCs to the raw `git` floor and optional **player
+//! adapters** (lazygit, gitui, manual JSON, …). GUI apps without a CLI
+//! (Fork, GitKraken, …) plug in via `scripts/bench-players/` adapters.
 //!
 //! ```bash
 //! cargo run -p trellis-core --release --example bench_suite -- --all
+//! cargo run -p trellis-core --release --example bench_suite -- --all --players=trellis,git,lazygit,gitui
 //! # or: npm run bench:workflows
 //! ```
 
@@ -53,10 +53,17 @@ const SIZES: &[SizeSpec] = &[
     },
 ];
 
+#[derive(Clone)]
+struct PlayerSample {
+    id: String,
+    /// Median ms, or None when the player skipped this workflow.
+    ms: Option<f64>,
+    skip: Option<String>,
+}
+
 struct Timing {
     workflow: &'static str,
-    trellis_ms: f64,
-    git_ms: f64,
+    samples: Vec<PlayerSample>,
     note: String,
 }
 
@@ -65,7 +72,17 @@ fn main() {
     let prepare = args.iter().any(|a| a == "--prepare" || a == "--all");
     let run = args.iter().any(|a| a == "--run" || a == "--all") || args.is_empty();
     let markdown = args.iter().any(|a| a == "--markdown");
+    let players = parse_players(&args);
     let root = bench_root();
+
+    println!(
+        "players: {}",
+        players
+            .iter()
+            .map(|p| p.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
 
     if prepare {
         println!("fixtures → {}", root.display());
@@ -94,8 +111,8 @@ fn main() {
             "=== {} ({} commits / {} files / {} dirty) ===",
             spec.name, spec.commits, spec.files, spec.dirty
         );
-        let rows = run_workflows(&path, *spec);
-        print_table(&rows);
+        let rows = run_workflows(&path, *spec, &players);
+        print_table(&rows, &players);
         all_rows.push((spec.name.to_string(), rows));
         println!();
     }
@@ -117,23 +134,120 @@ fn main() {
                     tags: 0,
                     dirty: 0,
                 },
+                &players,
             );
-            print_table(&rows);
+            print_table(&rows, &players);
             all_rows.push((format!("real:{label}"), rows));
             println!();
         }
     }
 
     if markdown {
-        print_markdown(&all_rows);
+        print_markdown(&all_rows, &players);
     }
 
     println!("notes:");
     println!("  • git column = equivalent system-git invocations (no UI),");
     println!("    except auto_refresh = full Trellis workspace (naive poll).");
-    println!("  • Fork / GitKraken / GitHub Desktop / Sublime Merge share the git floor;");
-    println!("    Trellis aims to stay near it (watchStamp poll, paged history).");
+    println!("  • Extra players = scripts/bench-players/<name> adapters (see docs/benchmarks.md).");
+    println!("  • Fork / GitKraken / Desktop: use the `manual` player + JSON timings.");
     println!("  • release profile; median of {} runs after 1 warmup.", RUNS);
+}
+
+fn parse_players(args: &[String]) -> Vec<String> {
+    let mut requested: Option<Vec<String>> = None;
+    for a in args {
+        if let Some(rest) = a.strip_prefix("--players=") {
+            requested = Some(
+                rest.split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect(),
+            );
+        }
+    }
+    let mut players = requested.unwrap_or_else(|| {
+        let mut p = vec!["trellis".into(), "git".into()];
+        for name in discover_adapters() {
+            if !p.iter().any(|x| x == &name) {
+                p.push(name);
+            }
+        }
+        p
+    });
+    if !players.iter().any(|p| p == "trellis") {
+        players.insert(0, "trellis".into());
+    }
+    if !players.iter().any(|p| p == "git") {
+        players.insert(1.min(players.len()), "git".into());
+    }
+    players
+}
+
+fn discover_adapters() -> Vec<String> {
+    let dir = players_dir();
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut names = Vec::new();
+    for ent in entries.flatten() {
+        let path = ent.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if name.starts_with('.') || name.ends_with(".md") || name.ends_with(".json") {
+            continue;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = ent.metadata().map(|m| m.permissions().mode()).unwrap_or(0);
+            if mode & 0o111 == 0 {
+                continue;
+            }
+        }
+        // Only auto-include adapters whose CLI is installed (or synthetic *-named).
+        if which(name) || name.contains('-') {
+            names.push(name.to_string());
+        }
+    }
+    // JSON manual players (Fork, GitKraken, …) when a timings file is set.
+    if let Ok(path) = std::env::var("TRELLIS_BENCH_MANUAL") {
+        if let Ok(text) = fs::read_to_string(&path) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+                if let Some(obj) = v.as_object() {
+                    for key in obj.keys() {
+                        if !names.iter().any(|n| n == key)
+                            && key != "trellis"
+                            && key != "git"
+                        {
+                            names.push(key.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    names.sort();
+    names
+}
+
+fn players_dir() -> PathBuf {
+    if let Ok(p) = std::env::var("TRELLIS_BENCH_PLAYERS") {
+        return PathBuf::from(p);
+    }
+    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    p.pop();
+    p.pop();
+    p.join("scripts").join("bench-players")
+}
+
+fn which(bin: &str) -> bool {
+    Command::new("sh")
+        .args(["-c", &format!("command -v {bin} >/dev/null 2>&1")])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn bench_root() -> PathBuf {
@@ -150,7 +264,7 @@ fn ensure_fixture(root: &Path, spec: SizeSpec) {
     let dir = root.join(spec.name);
     let marker = dir.join(".trellis-bench");
     let expected = format!(
-        "v1 commits={} files={} branches={} tags={} dirty={}",
+        "v2 commits={} files={} branches={} tags={} dirty={}",
         spec.commits, spec.files, spec.branches, spec.tags, spec.dirty
     );
     if marker.exists() {
@@ -175,7 +289,12 @@ fn build_fixture(dir: &Path, spec: SizeSpec) {
     git(dir, &["config", "user.email", "bench@trellis.local"]);
     git(dir, &["config", "user.name", "Trellis Bench"]);
     git(dir, &["config", "commit.gpgsign", "false"]);
-    git(dir, &["config", "core.fsyncObjectFiles", "false"]);
+    // Avoid deprecated core.fsyncObjectFiles (breaks some clients' rev-parse parsing).
+    let _ = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["config", "--unset", "core.fsyncObjectFiles"])
+        .status();
 
     // History via fast-import: seed all files once, then one changed blob per commit.
     let mut child = Command::new("git")
@@ -362,10 +481,11 @@ fn git(dir: &Path, args: &[&str]) {
 
 const RUNS: u32 = 5;
 
-fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
+fn run_workflows(repo: &Path, spec: SizeSpec, players: &[String]) -> Vec<Timing> {
     let root = repo.display().to_string();
     let blame_path = first_tracked_file(repo);
     let dirty_path = first_dirty_file(&root).or_else(|| blame_path.clone());
+    let fixture = spec.name;
 
     // Warm git + Trellis once.
     let _ = trellis_core::watch_stamp(&root);
@@ -373,14 +493,16 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
 
     let mut out = Vec::new();
 
-    out.push(measure(
+    out.push(measure_pair(
         "open_workspace",
         "status + log300 + refs (Trellis Snapshot)",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::workspace(&root, 300, true).expect("workspace");
         },
         || {
-            // Closest “open folder” cost without Trellis parse/graph.
             git_run(repo, &["status", "--porcelain=v1", "-z"]);
             git_run(
                 repo,
@@ -402,12 +524,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         },
     ));
 
-    // Poll savings: watchStamp vs a full Trellis workspace (what a naive GUI
-    // reloads every tick). Second column is labeled "git" in the table but here
-    // it is the full-refresh cost inside Trellis.
-    out.push(measure(
+    out.push(measure_pair(
         "auto_refresh",
         "watchStamp vs Trellis workspace (poll savings)",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::watch_stamp(&root).expect("watch");
         },
@@ -416,9 +538,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         },
     ));
 
-    out.push(measure(
+    out.push(measure_pair(
         "history_page",
         "log 300 all refs",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::log_commits(&root, 300, true, "").expect("log");
         },
@@ -439,9 +564,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         },
     ));
 
-    out.push(measure(
+    out.push(measure_pair(
         "history_deep",
         "log 1200 all refs",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::log_commits(&root, 1200, true, "").expect("log");
         },
@@ -462,9 +590,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         },
     ));
 
-    out.push(measure(
+    out.push(measure_pair(
         "inspect_commit",
         "commit_files HEAD",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::commit_files(&root, "HEAD").expect("files");
         },
@@ -487,9 +618,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         let p = path.clone();
         let p2 = path.clone();
         let root_diff = root.clone();
-        out.push(measure(
+        out.push(measure_pair(
             "view_diff",
             "unstaged file diff",
+            players,
+            repo,
+            fixture,
             move || {
                 trellis_core::diff(&root_diff, None, Some(&p), false).expect("diff");
             },
@@ -503,9 +637,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         let p = path.clone();
         let p2 = path.clone();
         let root_blame = root.clone();
-        out.push(measure(
+        out.push(measure_pair(
             "blame_file",
             "blame --line-porcelain",
+            players,
+            repo,
+            fixture,
             move || {
                 trellis_core::blame(&root_blame, &p, Some("HEAD")).expect("blame");
             },
@@ -515,9 +652,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         ));
     }
 
-    out.push(measure(
+    out.push(measure_pair(
         "find_file",
         "list_files query",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::list_files(&root, "file_", 80).expect("list");
         },
@@ -526,9 +666,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         },
     ));
 
-    out.push(measure(
+    out.push(measure_pair(
         "search_history",
         "log --grep",
+        players,
+        repo,
+        fixture,
         || {
             trellis_core::log_commits(&root, 300, true, "c1").expect("grep");
         },
@@ -548,9 +691,12 @@ fn run_workflows(repo: &Path, _spec: SizeSpec) -> Vec<Timing> {
         },
     ));
 
-    out.push(measure(
+    out.push(measure_pair(
         "branch_sidebar",
         "branches + tags + remotes",
+        players,
+        repo,
+        fixture,
         || {
             let _ = trellis_core::branches(&root).expect("branches");
             let _ = trellis_core::tags(&root).expect("tags");
@@ -588,13 +734,15 @@ fn first_dirty_file(repo: &str) -> Option<String> {
         .map(|f| f.path)
 }
 
-fn measure(
+fn measure_pair(
     name: &'static str,
     note: &str,
+    players: &[String],
+    repo: &Path,
+    fixture: &str,
     mut trellis: impl FnMut(),
     mut git_fn: impl FnMut(),
 ) -> Timing {
-    // Warmup
     trellis();
     git_fn();
 
@@ -609,12 +757,129 @@ fn measure(
         git_fn();
         g_samples.push(t1.elapsed());
     }
+
+    let mut samples = Vec::new();
+    for player in players {
+        match player.as_str() {
+            "trellis" => samples.push(PlayerSample {
+                id: player.clone(),
+                ms: Some(median_ms(&t_samples)),
+                skip: None,
+            }),
+            "git" => samples.push(PlayerSample {
+                id: player.clone(),
+                ms: Some(median_ms(&g_samples)),
+                skip: None,
+            }),
+            other => samples.push(run_adapter(other, name, repo, fixture)),
+        }
+    }
+
     Timing {
         workflow: name,
-        trellis_ms: median_ms(&t_samples),
-        git_ms: median_ms(&g_samples),
+        samples,
         note: note.to_string(),
     }
+}
+
+fn run_adapter(player: &str, workflow: &str, repo: &Path, fixture: &str) -> PlayerSample {
+    let script = players_dir().join(player);
+    if script.exists() {
+        let _ = invoke_adapter(&script, workflow, repo, fixture);
+        let mut samples = Vec::new();
+        let mut skip: Option<String> = None;
+        for _ in 0..RUNS {
+            match invoke_adapter(&script, workflow, repo, fixture) {
+                Ok(ms) => samples.push(Duration::from_secs_f64(ms / 1000.0)),
+                Err(reason) => {
+                    skip = Some(reason);
+                    break;
+                }
+            }
+        }
+        return if let Some(reason) = skip {
+            PlayerSample {
+                id: player.to_string(),
+                ms: None,
+                skip: Some(reason),
+            }
+        } else {
+            PlayerSample {
+                id: player.to_string(),
+                ms: Some(median_ms(&samples)),
+                skip: None,
+            }
+        };
+    }
+
+    // Fallback: TRELLIS_BENCH_MANUAL JSON timings for GUI competitors.
+    match lookup_manual(player, workflow, fixture) {
+        Ok(ms) => PlayerSample {
+            id: player.to_string(),
+            ms: Some(ms),
+            skip: None,
+        },
+        Err(reason) => PlayerSample {
+            id: player.to_string(),
+            ms: None,
+            skip: Some(reason),
+        },
+    }
+}
+
+fn lookup_manual(player: &str, workflow: &str, fixture: &str) -> Result<f64, String> {
+    let path = std::env::var("TRELLIS_BENCH_MANUAL")
+        .map_err(|_| "no adapter script and TRELLIS_BENCH_MANUAL unset".to_string())?;
+    let text = fs::read_to_string(&path).map_err(|e| format!("manual file: {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("manual json: {e}"))?;
+    let ms = v
+        .get(player)
+        .and_then(|p| p.get(workflow))
+        .and_then(|w| w.get(fixture).or_else(|| w.get("*")))
+        .and_then(|x| x.as_f64())
+        .ok_or_else(|| format!("no manual timing for {player}/{workflow}/{fixture}"))?;
+    Ok(ms)
+}
+
+fn invoke_adapter(
+    script: &Path,
+    workflow: &str,
+    repo: &Path,
+    fixture: &str,
+) -> Result<f64, String> {
+    let out = Command::new(script)
+        .arg(workflow)
+        .arg(repo)
+        .arg(fixture)
+        .env("TRELLIS_BENCH_WORKFLOW", workflow)
+        .env("TRELLIS_BENCH_REPO", repo)
+        .env("TRELLIS_BENCH_FIXTURE", fixture)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| format!("spawn: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("skip=") {
+            return Err(rest.to_string());
+        }
+        if let Some(rest) = line.strip_prefix("ms=") {
+            return rest
+                .parse::<f64>()
+                .map_err(|_| format!("bad ms line: {line}"));
+        }
+    }
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!(
+            "adapter exit {}: {}",
+            out.status.code().unwrap_or(-1),
+            err.trim()
+        ));
+    }
+    Err("adapter printed neither ms= nor skip=".into())
 }
 
 fn median_ms(samples: &[Duration]) -> f64 {
@@ -641,40 +906,72 @@ fn git_time(repo: &Path, args: &[&str]) -> Duration {
     t0.elapsed()
 }
 
-fn print_table(rows: &[Timing]) {
-    println!(
-        "{:<16} {:>10} {:>10} {:>8}  {}",
-        "workflow", "trellis", "git", "vs git", "notes"
-    );
+fn print_table(rows: &[Timing], players: &[String]) {
+    print!("{:<16}", "workflow");
+    for p in players {
+        print!(" {:>10}", p);
+    }
+    println!("  notes");
     for r in rows {
-        let ratio = if r.git_ms > 0.05 {
-            format!("{:.2}x", r.trellis_ms / r.git_ms)
-        } else {
-            "n/a".into()
-        };
-        println!(
-            "{:<16} {:>8.1}ms {:>8.1}ms {:>8}  {}",
-            r.workflow, r.trellis_ms, r.git_ms, ratio, r.note
-        );
+        print!("{:<16}", r.workflow);
+        for p in players {
+            let cell = r
+                .samples
+                .iter()
+                .find(|s| s.id == *p)
+                .map(format_sample)
+                .unwrap_or_else(|| "—".into());
+            print!(" {:>10}", cell);
+        }
+        println!("  {}", r.note);
     }
 }
 
-fn print_markdown(all: &[(String, Vec<Timing>)]) {
+fn format_sample(s: &PlayerSample) -> String {
+    if let Some(ms) = s.ms {
+        format!("{ms:.1}ms")
+    } else if let Some(skip) = &s.skip {
+        let short = if skip.len() > 8 {
+            format!("{}…", &skip[..7])
+        } else {
+            skip.clone()
+        };
+        format!("skip:{short}")
+    } else {
+        "—".into()
+    }
+}
+
+fn print_markdown(all: &[(String, Vec<Timing>)], players: &[String]) {
     println!("<!-- bench_suite markdown -->");
     for (label, rows) in all {
         println!("\n### {label}\n");
-        println!("| Workflow | Trellis | git | vs git |");
-        println!("| --- | ---: | ---: | ---: |");
+        print!("| Workflow |");
+        for p in players {
+            print!(" {p} |");
+        }
+        println!();
+        print!("| --- |");
+        for _ in players {
+            print!(" ---: |");
+        }
+        println!();
         for r in rows {
-            let ratio = if r.git_ms > 0.05 {
-                format!("{:.2}×", r.trellis_ms / r.git_ms)
-            } else {
-                "n/a".into()
-            };
-            println!(
-                "| `{}` | {:.1} ms | {:.1} ms | {} |",
-                r.workflow, r.trellis_ms, r.git_ms, ratio
-            );
+            print!("| `{}` |", r.workflow);
+            for p in players {
+                let cell = r
+                    .samples
+                    .iter()
+                    .find(|s| s.id == *p)
+                    .map(|s| match (&s.ms, &s.skip) {
+                        (Some(ms), _) => format!(" {ms:.1} ms |"),
+                        (_, Some(skip)) => format!(" skip ({skip}) |"),
+                        _ => " — |".into(),
+                    })
+                    .unwrap_or_else(|| " — |".into());
+                print!("{cell}");
+            }
+            println!();
         }
     }
 }

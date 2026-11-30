@@ -1,6 +1,6 @@
 # Workflow benchmarks
 
-Trellis times large Git operations against the **system `git` floor** that every major client pays for (Fork, GitKraken, GitHub Desktop, Sublime Merge, lazygit, …). Interactive GUI paint time is out of scope; these numbers measure the round-trips that dominate open, refresh, history, blame, and diff.
+Trellis times large Git operations against the **system `git` floor** and optional **competitor players** (lazygit, gitui, manual JSON for Fork / GitKraken / …). Interactive GUI paint time for closed apps is out of scope unless you paste timings; these numbers measure the round-trips that dominate open, refresh, history, blame, and diff.
 
 ## Fixtures
 
@@ -45,8 +45,30 @@ Flags:
 - `--run` — time only (fixtures must exist)
 - `--all` — prepare + run (default via npm script)
 - `--markdown` — print Markdown tables for pasting into notes
+- `--players=trellis,git,lazygit,gitui,fork` — column set (default: trellis + git + discovered adapters)
 
 Override fixture location with `TRELLIS_BENCH_ROOT=/path`.
+
+## Competitors
+
+Yes — add them as **players**:
+
+| Kind | How |
+| --- | --- |
+| Built-in | `trellis`, `git` |
+| On-PATH TUIs | drop/adapt `scripts/bench-players/lazygit` / `gitui` (auto-detected when installed) |
+| Fork / GitKraken / Desktop | paste stopwatch/profiler ms into JSON → `TRELLIS_BENCH_MANUAL=…` |
+
+```bash
+# Auto-detect lazygit + gitui if installed; most TUI cells skip without a TTY
+npm run bench:workflows -- --run --players=trellis,git,lazygit,gitui --markdown
+
+# GUI competitors via JSON (see scripts/bench-players/manual.example.json)
+TRELLIS_BENCH_MANUAL=scripts/bench-players/manual.example.json \
+  npm run bench:workflows -- --run --players=trellis,git,fork,gitkraken --markdown
+```
+
+Adapter protocol and JSON shape: [scripts/bench-players/README.md](../scripts/bench-players/README.md).
 
 Single-repo probe (no fixtures):
 
@@ -60,7 +82,7 @@ cargo run -p trellis-core --release --example bench_repo -- /path/to/repo
 - **`auto_refresh` ≪ status** — intentional: the UI polls `watchStamp`, not a full workspace, so other apps that re-status every tick look slower on large dirty trees.
 - **`open_workspace` ≥ git** — Trellis also builds the commit graph and typed snapshot; still one open, not a poll.
 
-Fork / GitKraken / GitHub Desktop are not scripted here. Their backends issue the same class of git commands; staying close to the git column is the competitive bar for backend latency.
+Closed GUIs are not automated (no public workflow API). Use the `manual` JSON path above, or treat the `git` column as the shared backend floor they also pay.
 
 ## Sample results
 
