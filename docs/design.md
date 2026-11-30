@@ -1,42 +1,37 @@
-# Design lock (v0.10.2+)
+# Design (unlocked)
 
-This is the locked look-and-feel. Prefer new features that fit it. Do not redesign chrome, spacing, or icon placement unless the user asks.
+Chrome may evolve when UX clarity improves. Prefer incremental changes that keep density, tokens, and readable lists. Do not invent a new visual language without reason.
 
 ## Shell
 
-- **Ribbon** at the top: large labeled icons (Fetch, Pull, Push/Publish, Stash, Pop, Stashes; repo + branch + New Branch; Open, Commands, Insight, Theme, Refresh, Undo). Icons live here, not as decoration on every list row.
-- **Ready actions** use the accent tint on ribbon / mini / btn controls when the action can run; unavailable actions stay muted and disabled.
-- **Vertical sidebar menu**: Files, Branches, Tags, Stashes, Remotes, LFS, Worktrees, Reflog — one selected row with icon, label, optional count. Not wrapping pills.
-- **Center**: history (with its own filter bar) above a splitter, then a framed pane: Diff / Blame / Edit / Terminal.
-- **Right**: Changes explorer (Conflicts / Staged / Unstaged / Untracked) and commit box.
+- **Compact toolbar** (single row): sync actions (Fetch / Pull / Push / Stash / Pop), repo name + branch, then Open / Terminal / Commands / Theme / Refresh / Undo. Icons with tooltips — not a tall labeled ribbon.
+- **Ready actions** keep the accent tint when they can run; unavailable stay muted and disabled.
+- **Left sidebar**: icon rail for views (Files, Branches, Tags, Stashes, Remotes, LFS, Submodules, Worktrees, Reflog) plus a dense body panel.
+- **Workspace modes** in the middle column:
+  - **Working copy** — Changes (Conflicts / Staged / Unstaged / Untracked) + commit box.
+  - **History** — commit graph / list (filter + search).
+- **Main pane (right)**: Diff / Blame / Edit / Terminal — always the reading surface for the selected path.
 - **Status bar** at the bottom.
+
+Selecting a commit switches to History; selecting Working copy switches back. Context menus stay the place for secondary Git actions.
 
 ## Density and lists
 
-- File tree rows are **dense** (~22px), one line each: chevron/type icon + **visible name** + optional status badge.
-- Changes / commit file lists on the right are the same density: status letter + path on one 22px row (actions stay on the row, not stacked).
-- Tree and file-list names must stay readable: row flex is **horizontal**; never column-stack icons above names inside a fixed-height row.
-- Edit opens via **double-click** or **right-click → Edit**, not a per-row Edit button.
-- **Context menus** (right-click) on History, Changes, Files, and sidebar lists expose compatible Git actions (cherry-pick, revert, reset, switch, stash apply/pop/drop, …). Keep them dense text menus — no decorative row icons.
-- Diff/blame lines have **no thick borders** between rows (reset button chrome: `border: 0`, no default appearance).
+- File tree and change lists stay **dense** (~22px), one line each, horizontal flex so names stay visible.
+- Prefer status **letters** in change lists over decorative per-row glyphs.
+- Edit opens via **double-click** or **right-click**, not a permanent per-row Edit button.
+- Diff/blame lines stay borderless (reset button UA chrome).
 
 ## Editor and terminal
 
-- Prefer the **center frame** for Edit (same chrome as Diff/Blame). Modal remains available via Settings → “Open files in”.
-- Framed editor: chrome header, path row, bordered code pane — not an unframed floating textarea.
-- **Terminal** lives in the same frame: non-interactive command runner (repo cwd, captured output, timeout). Use a system terminal for interactive prompts.
+- Prefer the **main pane** for Edit (modal optional in Settings).
+- Terminal is a **non-interactive** command runner (repo cwd, captured output, timeout). Use a system terminal for interactive prompts.
 
-## Themes
+## Themes and icons
 
-- Tokens live on `:root` / `[data-theme]`: `--bg`, `--bg-raised`, `--bg-sunken`, `--line`, `--text`, `--muted`, `--accent`, `--diff-*`, etc.
-- Diff readability uses `--diff-add-bg` / `--diff-del-bg` (and fg), not faint hardcoded rgba overlays.
-
-## Icons
-
-- Ribbon: ~22px stroke icons with labels under.
-- Sidebar nav and tree: ~12–14px.
-- Prefer status **letters** in change lists over heavy per-file glyphs.
+- Tokens on `:root` / `[data-theme]`.
+- Toolbar icons ~18px; sidebar rail ~14px; tree ~12px.
 
 ## Process
 
-Ship features one commit at a time with tests where they touch Rust, docs, changelog, and a matching version tag. Keep UI changes incremental and aligned with this document.
+Ship features with docs/changelog/version tags. Keep list density and context-menu actions when rearranging chrome.

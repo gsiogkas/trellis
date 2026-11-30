@@ -13,6 +13,7 @@ import type {
   CenterMode,
   Diff,
   EditorPlacement,
+  WorkspaceMode,
   FileList,
   ImageDiff,
   BisectState,
@@ -67,6 +68,7 @@ export const [state, setState] = createStore({
   imageDiff: null as ImageDiff | null,
   imageDiffLoading: false,
   centerMode: "diff" as CenterMode,
+  workspaceMode: "work" as WorkspaceMode,
   editorPlacement: loadEditorPlacement() as EditorPlacement,
   blame: null as Blame | null,
   blameLoading: false,
@@ -85,7 +87,6 @@ export const [state, setState] = createStore({
   providers: [] as ProviderInfo[],
   assistSettings: null as AssistSettings | null,
   gitEngine: null as GitEngineStatus | null,
-  historyRatio: 0.48,
   loading: false,
   serverOk: null as boolean | null,
   version: "",
@@ -258,6 +259,7 @@ export async function openRepo(path: string) {
       commitMessage: "",
       messageEdited: false,
       messageSuggested: false,
+      workspaceMode: "work",
       centerMode: "diff",
       assistText: "",
     });
@@ -400,8 +402,20 @@ export async function runOp(label: string, action: () => Promise<unknown>) {
   }
 }
 
+export function setWorkspaceMode(mode: WorkspaceMode) {
+  if (mode === "work") {
+    selectWorkingCopy();
+    return;
+  }
+  setState("workspaceMode", "history");
+  if (!state.selectedCommit && state.commits[0]) {
+    void selectCommit(state.commits[0].hash);
+  }
+}
+
 export function selectWorkingCopy() {
   setState({
+    workspaceMode: "work",
     selectedCommit: null,
     commitFiles: [],
     filesLoading: false,
@@ -413,6 +427,7 @@ export function selectWorkingCopy() {
 
 export async function selectCommit(hash: string) {
   setState({
+    workspaceMode: "history",
     selectedCommit: hash,
     selectedPath: null,
     diffStaged: false,

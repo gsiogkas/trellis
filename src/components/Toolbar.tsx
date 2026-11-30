@@ -17,9 +17,9 @@ export function Toolbar() {
   const canUndo = () => (state.commits?.length ?? 0) > 0;
 
   return (
-    <header class="ribbon" role="toolbar" aria-label="Repository actions">
-      <div class="ribbon-group">
-        <RibbonAction
+    <header class="toolbar" role="toolbar" aria-label="Repository actions">
+      <div class="toolbar-group">
+        <ToolBtn
           icon="fetch"
           label="Fetch"
           title={canFetch() ? "Fetch and prune remotes" : "Add a remote to enable Fetch"}
@@ -27,7 +27,7 @@ export function Toolbar() {
           disabled={!canFetch()}
           onClick={() => void runOp("Fetching", () => rpc("fetch", { repo: state.repo }))}
         />
-        <RibbonAction
+        <ToolBtn
           icon="pull"
           label="Pull"
           title={canPull() ? "Pull into the current branch" : "Set an upstream to enable Pull"}
@@ -35,7 +35,7 @@ export function Toolbar() {
           disabled={!canPull()}
           onClick={() => void runOp("Pulling", () => rpc("pull", { repo: state.repo }))}
         />
-        <RibbonAction
+        <ToolBtn
           icon={publish() ? "publish" : "push"}
           label={publish() ? "Publish" : "Push"}
           title={
@@ -53,7 +53,8 @@ export function Toolbar() {
             )
           }
         />
-        <RibbonAction
+        <span class="toolbar-sep" aria-hidden="true" />
+        <ToolBtn
           icon="stash"
           label="Stash"
           title={canStash() ? "Stash working-tree changes" : "No local changes to stash"}
@@ -61,7 +62,7 @@ export function Toolbar() {
           disabled={!canStash()}
           onClick={() => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }))}
         />
-        <RibbonAction
+        <ToolBtn
           icon="stashPop"
           label="Pop"
           title={hasStashes() ? "Pop the latest stash" : "No stashes to pop"}
@@ -76,19 +77,10 @@ export function Toolbar() {
             })
           }
         />
-        <RibbonAction
-          icon="history"
-          label="Stashes"
-          title={hasStashes() ? `Browse ${state.stashes.length} stash(es)` : "Open the Stashes view"}
-          ready={hasStashes()}
-          onClick={() => setState("sidebar", "stashes")}
-        />
       </div>
 
-      <div class="ribbon-divider" aria-hidden="true" />
-
-      <div class="ribbon-context">
-        <div class="ribbon-repo">
+      <div class="toolbar-context">
+        <div class="toolbar-repo">
           <span class="mark">Trellis</span>
           <strong title={state.summary?.path}>{state.summary?.name}</strong>
         </div>
@@ -102,37 +94,29 @@ export function Toolbar() {
             <span class="count">↓{state.summary?.behind}</span>
           </Show>
         </button>
-        <RibbonAction
-          icon="branchPlus"
-          label="New Branch"
-          title="Create a branch"
-          ready
-          onClick={() => setDialog({ type: "branch" })}
-        />
+        <ToolBtn icon="branchPlus" label="New branch" title="Create a branch" ready onClick={() => setDialog({ type: "branch" })} />
       </div>
 
-      <div class="ribbon-divider" aria-hidden="true" />
-
-      <div class="ribbon-group ribbon-end">
-        <RibbonAction icon="open" label="Open" title="Open another repository" ready onClick={() => setDialog({ type: "open" })} />
-        <RibbonAction icon="console" label="Terminal" title="Open the minimal terminal frame" ready onClick={() => openTerminal()} />
-        <RibbonAction icon="commands" label="Commands" title="Command palette (Ctrl+K)" ready onClick={() => setState("palette", true)} />
-        <RibbonAction
+      <div class="toolbar-group toolbar-end">
+        <ToolBtn icon="open" label="Open" title="Open another repository" ready onClick={() => setDialog({ type: "open" })} />
+        <ToolBtn icon="console" label="Terminal" title="Open the command runner" ready onClick={() => openTerminal()} />
+        <ToolBtn icon="commands" label="Commands" title="Command palette (Ctrl+K)" ready onClick={() => setState("palette", true)} />
+        <ToolBtn
           icon="spark"
           label="Insight"
           title="Local briefing of branch, recent commits, and dirtiness"
           ready
           onClick={() => void draftMessage("heuristic", "insight")}
         />
-        <RibbonAction
+        <ToolBtn
           icon="appearance"
           label="Theme"
           title={`Theme · ${state.theme} (click to cycle)`}
           ready
           onClick={toggleTheme}
         />
-        <RibbonAction icon="refresh" label="Refresh" title="Reload workspace" ready onClick={() => void refresh()} />
-        <RibbonAction
+        <ToolBtn icon="refresh" label="Refresh" title="Reload workspace" ready onClick={() => void refresh()} />
+        <ToolBtn
           icon="undo"
           label="Undo"
           title={canUndo() ? "Soft-reset the latest commit" : "No commit to undo"}
@@ -153,7 +137,7 @@ export function Toolbar() {
   );
 }
 
-function RibbonAction(props: {
+function ToolBtn(props: {
   icon: IconName;
   label: string;
   title?: string;
@@ -163,16 +147,16 @@ function RibbonAction(props: {
 }) {
   return (
     <button
-      class="ribbon-btn"
+      class="tool-btn"
       classList={{ ready: !!props.ready && !props.disabled }}
       type="button"
       title={props.title ?? props.label}
+      aria-label={props.label}
       disabled={props.disabled}
       aria-disabled={props.disabled ? "true" : undefined}
       onClick={props.onClick}
     >
-      <Icon name={props.icon} size={22} />
-      <span>{props.label}</span>
+      <Icon name={props.icon} size={18} />
     </button>
   );
 }

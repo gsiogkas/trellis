@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { errorText, rpc } from "../api";
+import { rpc } from "../api";
 import { relativeTime } from "../format";
 import {
   ask,
@@ -7,6 +7,7 @@ import {
   loadMore,
   searchHistory,
   selectCommit,
+  selectPath,
   selectWorkingCopy,
   setDialog,
   setState,
@@ -28,6 +29,7 @@ export function History() {
   let loadingMore = false;
 
   const filtering = () => state.query.trim().length > 0 || state.searchHits !== null;
+  const selected = () => state.commits.find((item) => item.hash === state.selectedCommit);
   const rows = () => {
     if (state.searchHits) return state.searchHits;
     const query = state.query.trim().toLowerCase();
@@ -306,6 +308,62 @@ export function History() {
           <p class="hint">{state.query.trim() || state.searchHits ? "No commits match." : "No commits yet."}</p>
         </Show>
       </div>
+      <Show when={selected()}>
+        {(commit) => (
+          <div class="history-detail">
+            <div class="commit-detail">
+              <strong>{commit().subject}</strong>
+              <p>
+                {commit().author} · {relativeTime(commit().at)} · {commit().short}
+              </p>
+              <div class="row-actions">
+                <button class="mini" type="button" onClick={() => void copyHash(commit().hash)}>
+                  Copy hash
+                </button>
+                <button
+                  class="mini"
+                  type="button"
+                  onClick={() => setDialog({ type: "rebase", onto: commit().hash })}
+                >
+                  Rebase onto…
+                </button>
+                <button
+                  class="mini"
+                  type="button"
+                  onClick={() =>
+                    ask({
+                      title: "Cherry-pick this commit?",
+                      body: "The commit is applied onto the current branch.",
+                      label: "Cherry-pick",
+                      run: () =>
+                        runOp("Cherry-picking", () =>
+                          rpc("cherryPick", { repo: state.repo, rev: commit().hash }),
+                        ),
+                    })
+                  }
+                >
+                  Cherry-pick
+                </button>
+              </div>
+            </div>
+            <ul class="file-list">
+              <For each={state.commitFiles}>
+                {(file) => (
+                  <li classList={{ selected: state.selectedPath === file.path }}>
+                    <button type="button" class="file-main" onClick={() => selectPath(file.path, false)}>
+                      <em data-status={file.status}>{file.status}</em>
+                      <span title={file.path}>{file.path}</span>
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+            <Show when={state.commitFiles.length === 0}>
+              <p class="hint">{state.filesLoading ? "Loading files…" : "This commit does not change any files."}</p>
+            </Show>
+          </div>
+        )}
+      </Show>
       <Show when={menu()}>
         {(item) => (
           <ContextMenu
@@ -318,4 +376,13 @@ export function History() {
       </Show>
     </section>
   );
+}
+
+async function copyHash(hash: string) {
+  try {
+    await navigator.clipboard.writeText(hash);
+    toast("Hash copied");
+  } catch {
+    toast("Could not copy the hash", "error");
+  }
 }

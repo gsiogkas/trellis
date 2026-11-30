@@ -143,7 +143,7 @@ export function Changes() {
   return (
     <aside class="changes">
       <header>
-        <h2>{viewingCommit() ? "Commit" : "Changes"}</h2>
+        <h2>{viewingCommit() ? "Commit" : "Stage & commit"}</h2>
         <Show when={!viewingCommit()}>
           <div class="row-actions">
             <button

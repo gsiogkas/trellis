@@ -1,6 +1,6 @@
 # Using Trellis
 
-Install packaged builds with [install.md](install.md). The shell layout (ribbon, sidebar menu, dense file tree and changes lists, framed editor) is described in [design.md](design.md) and should stay stable across versions. Shipped features and the roadmap are in [roadmap.md](roadmap.md).
+Install packaged builds with [install.md](install.md). The shell layout (compact toolbar, Working copy / History modes, dense lists, framed editor) is described in [design.md](design.md). Shipped features and the roadmap are in [roadmap.md](roadmap.md).
 
 ## Open, clone, or init
 
@@ -10,30 +10,17 @@ On the welcome screen, paste a repository folder and choose **Open**. **Browse**
 
 Recent folders are listed under the form. Opening a folder inside a work tree jumps to the repository root.
 
-## History
+## Workspace modes
 
-The center list is the commit graph for all branches, tags, and remotes. Drag the divider to give more room to the diff.
+The middle column switches between **Working copy** and **History**. The right pane is always Diff / Blame / Edit / Terminal for the selected path.
 
-- Select **Working copy** when you have uncommitted changes.
-- Select a commit to see the files it changed. The diff is read-only.
-- With a file selected, switch **Diff** / **Blame**. Blame shows author and commit per line; click a line to jump to that commit. Long files are virtualized and capped.
-- Image paths (PNG, JPEG, GIF, WebP, BMP, SVG, ICO) open a **visual diff**: before and after side by side (index vs working tree, HEAD vs staged, or parent vs commit). Files over 8 MB are skipped.
-- **All branches** / **This branch** changes the scope. Refresh loads the next page when you scroll to the end (up to 5000 commits).
-- Use the history bar search to filter what is already loaded. Press Enter to search the rest of history. **Clear** returns to the graph.
+### Working copy
 
-The graph is hidden while a filter is active so lanes are not drawn across missing rows.
-
-## File explorer
-
-The left sidebar lists **Files**, **Branches**, **Tags**, and the other views as a vertical menu. **Files** is a dense tree: expand folders, click a file for its diff, double-click or right-click → **Edit** to open the editor. Status badges appear on dirty paths. Search (two or more characters) filters tracked files without loading the whole tree up front.
-
-## Changes and commits
-
-The right column is a changes explorer grouped into **Conflicts**, **Staged**, **Unstaged**, and **Untracked**.
+Stage & commit lives here: **Conflicts**, **Staged**, **Unstaged**, and **Untracked**.
 
 - Tick checkboxes to multi-select, then **Stage** / **Unstage** from the pick bar.
 - Or use **Stage** / **Unstage** / **Stage all** on a section or file.
-- Open a file to read the diff. If it is both staged and unstaged, switch **Unstaged** and **Staged**.
+- Open a file to read the diff on the right. If it is both staged and unstaged, switch **Unstaged** and **Staged**.
 - **Stage hunk** / **Unstage hunk** applies just that hunk.
 - Click changed lines (`+` / `−`) to select them, then **Stage lines** / **Unstage lines**.
 - **Discard** throws away uncommitted work in that path (asks first).
@@ -41,19 +28,32 @@ The right column is a changes explorer grouped into **Conflicts**, **Staged**, *
 
 When you stage files, Trellis suggests a commit message. Keep it, edit it, or press **Suggest** again. **Ask model** uses the configured provider when a key is set. The first line should stay within 72 characters. **Amend** replaces the latest commit. Ctrl+Enter commits.
 
-**Insight** on the ribbon briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
+### History
+
+The History tab shows the commit graph for all branches, tags, and remotes.
+
+- Select a commit to see its files under the list; the diff opens on the right (read-only).
+- With a file selected, switch **Diff** / **Blame**. Blame shows author and commit per line; click a line to jump to that commit.
+- Image paths (PNG, JPEG, GIF, WebP, BMP, SVG, ICO) open a **visual diff**. Files over 8 MB are skipped.
+- **All branches** / **This branch** changes the scope. Scroll loads more commits (up to 5000).
+- Use the history search to filter loaded commits; press Enter to search the rest. **Clear** returns to the graph.
+- Right-click a commit for cherry-pick, revert, checkout, reset, and related actions.
+
+## File explorer
+
+The left **icon rail** picks **Files**, **Branches**, **Tags**, and the other views; the panel beside it shows that view. **Files** is a dense tree: expand folders, click a file for its diff, double-click or right-click → **Edit**. Status badges appear on dirty paths. Search (two or more characters) filters tracked files.
 
 ## Edit a file
 
-From the file explorer, the center **Edit** tab, or the command palette (**Edit file**), open a text file in the center frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Changes. Binary and oversized files stay outside the editor. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. Syntax highlighting is not included yet.
+From the file explorer, the **Edit** tab in the main pane, or the command palette (**Edit file**), open a text file in the frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Working copy. Binary and oversized files stay outside the editor. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. Syntax highlighting is not included yet.
 
 ## Terminal
 
-**Terminal** in the center pane (or the ribbon) runs a non-interactive shell command in the repository folder and shows stdout/stderr. There is a 60s timeout; output is capped. Use your system terminal for interactive prompts and REPLs.
+**Terminal** in the main pane (or the toolbar) runs a non-interactive shell command in the repository folder and shows stdout/stderr. There is a 60s timeout; output is capped. Use your system terminal for interactive prompts and REPLs.
 
 ## Branches, tags, stashes, remotes
 
-Pick a view from the left sidebar menu.
+Pick a view from the left rail.
 
 - **Branches**: click to check out. **New branch** can switch immediately. Delete is refused for the branch you are on.
 - **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.
@@ -65,17 +65,19 @@ Pick a view from the left sidebar menu.
 - **LFS**: lists track patterns, locks, and tracked paths (when git-lfs is installed). **Track…** adds a pattern (optional lockable). **Untrack** / **Lock** / **Unlock** act on a row. **Pull** / **Push** run `git lfs pull` and `git lfs push --all`.
 - **Reflog**: recent HEAD movements. Click an entry to inspect that commit.
 
-## Ribbon
+## Toolbar
 
-The top ribbon is the main action strip (Fork-style, Trellis-branded):
+The compact top toolbar is the main action strip:
 
-- **Fetch** / **Pull** / **Push** (or **Publish**) / **Stash**
-- Repo name and branch pill (opens Branches); **New Branch**
-- **Open**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**
+- **Fetch** / **Pull** / **Push** (or **Publish**) / **Stash** / **Pop**
+- Repo name and branch pill (opens Branches); **New branch**
+- **Open**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**
+
+**Insight** briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md).
 
 ## Fetch, pull, push, stash
 
-Ribbon actions light up in the accent color when they can run, and stay muted/disabled otherwise.
+Toolbar actions light up in the accent color when they can run, and stay muted/disabled otherwise.
 
 **Fetch** prunes remote-tracking branches (needs a remote). **Pull** uses your Git `pull` settings, including rebase-if-configured (needs an upstream). **Push** updates the upstream when you are ahead; if the branch has no upstream, the button says **Publish** and runs `git push -u`.
 

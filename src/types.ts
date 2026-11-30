@@ -351,6 +351,7 @@ export interface ShellResult {
 }
 
 export type CenterMode = "diff" | "blame" | "edit" | "terminal";
+export type WorkspaceMode = "work" | "history";
 export type EditorPlacement = "frame" | "modal";
 
 export type SidebarTab =

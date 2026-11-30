@@ -321,14 +321,15 @@ export function Sidebar() {
 
   return (
     <aside class="sidebar">
-      <nav class="side-nav" role="tablist" aria-label="Repository views">
+      <nav class="side-rail" role="tablist" aria-label="Repository views">
         <For each={TABS}>
           {(tab) => (
             <button
               type="button"
               role="tab"
               aria-selected={state.sidebar === tab.id}
-              title={tab.label}
+              title={count(tab.id) ? `${tab.label} (${count(tab.id)})` : tab.label}
+              aria-label={tab.label}
               onClick={() => {
                 setState("sidebar", tab.id);
                 if (tab.id === "reflog") void loadReflog();
@@ -337,16 +338,21 @@ export function Sidebar() {
                 if (tab.id === "submodules") void loadSubmodules();
               }}
             >
-              <Icon name={tab.icon} size={14} />
-              <span>{tab.label}</span>
+              <Icon name={tab.icon} size={16} />
               <Show when={count(tab.id)}>
-                {(value) => <em>{value()}</em>}
+                <i class="rail-dot" aria-hidden="true" />
               </Show>
             </button>
           )}
         </For>
       </nav>
       <div class="side-body">
+        <header class="side-heading-bar">
+          <h2>{TABS.find((tab) => tab.id === state.sidebar)?.label ?? "Files"}</h2>
+          <Show when={count(state.sidebar)}>
+            {(value) => <em>{value()}</em>}
+          </Show>
+        </header>
         <Show when={state.sidebar === "branches"}>
           <div class="side-tools">
             <button class="btn" type="button" onClick={() => setDialog({ type: "branch" })}>

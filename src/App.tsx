@@ -17,6 +17,7 @@ import {
   refresh,
   setDialog,
   setState,
+  setWorkspaceMode,
   state,
 } from "./store";
 import { loadKeybindings, matchBinding } from "./keybindings";
@@ -92,18 +93,36 @@ export default function App() {
         <Toolbar />
         <div class="body">
           <Sidebar />
-          <div class="center" style={`--history: ${Math.round(state.historyRatio * 100)}%`}>
-            <History />
-            <div
-              class="splitter"
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Resize history and diff"
-              onPointerDown={(event) => dragSplitter(event)}
-            />
-            <DiffPane />
-          </div>
-          <Changes />
+          <section class="context-col" aria-label="Workspace">
+            <div class="workspace-tabs" role="tablist" aria-label="Workspace mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={state.workspaceMode === "work"}
+                onClick={() => setWorkspaceMode("work")}
+              >
+                Working copy
+                <Show when={(state.status?.files.length ?? 0) > 0}>
+                  <em>{state.status?.files.length}</em>
+                </Show>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={state.workspaceMode === "history"}
+                onClick={() => setWorkspaceMode("history")}
+              >
+                History
+              </button>
+            </div>
+            <Show when={state.workspaceMode === "work"}>
+              <Changes />
+            </Show>
+            <Show when={state.workspaceMode === "history"}>
+              <History />
+            </Show>
+          </section>
+          <DiffPane />
         </div>
         <footer class="statusbar">
           <span title={state.summary?.path ?? ""}>{state.summary?.path}</span>
@@ -114,7 +133,13 @@ export default function App() {
           </Show>
           <span>
             {state.busy ??
-              (state.commits.length === 1 ? "1 commit loaded" : `${state.commits.length} commits loaded`)}
+              (state.workspaceMode === "history"
+                ? state.commits.length === 1
+                  ? "1 commit loaded"
+                  : `${state.commits.length} commits loaded`
+                : state.status?.files.length
+                  ? `${state.status.files.length} changed`
+                  : "Clean working tree")}
           </span>
           <span>{state.version}</span>
         </footer>
@@ -125,21 +150,4 @@ export default function App() {
       </Show>
     </div>
   );
-}
-
-function dragSplitter(event: PointerEvent) {
-  const parent = (event.currentTarget as HTMLElement).parentElement;
-  if (!parent) return;
-  event.preventDefault();
-  const move = (ev: PointerEvent) => {
-    const rect = parent.getBoundingClientRect();
-    const ratio = (ev.clientY - rect.top) / rect.height;
-    setState("historyRatio", Math.min(0.75, Math.max(0.22, ratio)));
-  };
-  const up = () => {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
 }

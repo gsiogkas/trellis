@@ -10,7 +10,7 @@ Always available. It looks at the paths and status letters (`M`, `A`, `D`, `R`) 
 
 ## Repository insight
 
-**Insight** on the ribbon (or the command palette) builds a briefing from the current branch, upstream ahead/behind, working-tree dirtiness, and the latest commits. The local version never leaves the machine. In the insight dialog, **Ask model** can rewrite that briefing through the OpenAI-compatible provider when a key is set.
+**Insight** on the toolbar (or the command palette) builds a briefing from the current branch, upstream ahead/behind, working-tree dirtiness, and the latest commits. The local version never leaves the machine. In the insight dialog, **Ask model** can rewrite that briefing through the OpenAI-compatible provider when a key is set.
 
 ## OpenAI-compatible provider
 

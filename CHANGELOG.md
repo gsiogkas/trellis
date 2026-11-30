@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+
+- Unlock chrome and rearrange for clearer UX: compact toolbar, icon-rail sidebar, **Working copy** / **History** modes in the middle column, Diff as the main reading pane.
+- History shows commit detail + changed files under the graph; stage & commit stays on Working copy.
+- Design docs and UI rule updated (no ribbon lock).
+
 ## 0.24.1
 
 - Remove the interactive PTY shell from Terminal (too fragile to ship). Keep the non-interactive command runner; docs updated.

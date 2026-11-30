@@ -1,16 +1,16 @@
 # Features and roadmap
 
-Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is locked in [design.md](design.md).
+Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live in [design.md](design.md) (chrome unlocked for UX clarity).
 
 ## Shipped
 
 | Area | What you get |
 | --- | --- |
-| Shell | Ribbon (Fetch / Pull / Push / Stash / …), vertical sidebar menu, dense file tree, dense changes/commit file lists, status bar |
-| History | Virtualized commit graph, all/this branch, filter + full-history search, working-copy row |
+| Shell | Compact toolbar, icon-rail sidebar, Working copy / History modes, Diff main pane, status bar |
+| History | Virtualized commit graph, all/this branch, filter + full-history search, commit file list |
 | Diff | Text + visual image diffs, hunk/line stage, Diff / Blame / Edit / Terminal frame |
 | Edit | Framed editor by default; modal optional in Settings |
-| Terminal | Non-interactive command runner in the center frame (captured output, timeout) |
+| Terminal | Non-interactive command runner in the main pane (captured output, timeout) |
 | Changes | Conflicts / Staged / Unstaged / Untracked, multi-select, auto-suggested commit messages |
 | Refs | Branches, tags, stashes, remotes, worktrees, reflog, submodules |
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
@@ -30,4 +30,4 @@ Trellis follows a one-feature-per-commit cadence. The shell look-and-feel is loc
 
 Near-term candidates (order may change): deeper PR review UI, partial-clone helpers beyond sparse-checkout, more keybinding coverage.
 
-Out of scope unless requested: redesigning the locked shell chrome.
+Out of scope unless requested: a wholly new visual language unrelated to density/tokens.

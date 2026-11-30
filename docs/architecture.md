@@ -67,4 +67,4 @@ The model is only contacted when you press **Ask model**.
 
 ## Releases and roadmap
 
-See [roadmap.md](roadmap.md) for the shipped feature table and what is still ahead. The look-and-feel is locked in [design.md](design.md).
+See [roadmap.md](roadmap.md) for the shipped feature table and what is still ahead. Shell guidelines live in [design.md](design.md).
