@@ -5,6 +5,7 @@ import {
   ask,
   autoDraftMessage,
   commitNow,
+  discardPaths,
   draftMessage,
   openEditor,
   runOp,
@@ -13,9 +14,13 @@ import {
   setCommitSubject,
   setDialog,
   setState,
+  stageAllChanges,
+  stagePaths,
   state,
   toast,
   toggleChangePick,
+  unstageAllChanges,
+  unstagePaths,
 } from "../store";
 import type { CommitFile, FileChange } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
@@ -87,17 +92,14 @@ export function Changes() {
         items.push({
           id: "stage",
           label: "Stage",
-          run: () =>
-            void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [file.path] })).then(() =>
-              autoDraftMessage(),
-            ),
+          run: () => void stagePaths([file.path]).then(() => autoDraftMessage()),
         });
       }
       if (file.staged) {
         items.push({
           id: "unstage",
           label: "Unstage",
-          run: () => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [file.path] })),
+          run: () => void unstagePaths([file.path]),
         });
       }
       items.push({
@@ -107,10 +109,10 @@ export function Changes() {
         run: () =>
           ask({
             title: `Discard changes to ${file.path}?`,
-            body: "Uncommitted work in this path is thrown away. This cannot be undone.",
+            body: "Uncommitted work in this path is parked so Undo can restore it.",
             label: "Discard",
             danger: true,
-            run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [file.path] })),
+            run: () => discardPaths([file.path]),
           }),
       });
     }
@@ -154,9 +156,7 @@ export function Changes() {
               type="button"
               disabled={unstaged().length + untracked().length === 0}
               title="Stage all changes"
-              onClick={() =>
-                void runOp("Staging", () => rpc("stageAll", { repo: state.repo })).then(() => autoDraftMessage())
-              }
+              onClick={() => void stageAllChanges().then(() => autoDraftMessage())}
             >
               Stage all
             </button>
@@ -166,7 +166,7 @@ export function Changes() {
               type="button"
               disabled={staged().length === 0}
               title="Unstage all"
-              onClick={() => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo }))}
+              onClick={() => void unstageAllChanges()}
             >
               Unstage all
             </button>
@@ -376,7 +376,7 @@ export function Changes() {
               class="mini"
               type="button"
               onClick={() =>
-                void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: pickedList() })).then(() => {
+                void stagePaths(pickedList()).then(() => {
                   setState("changePicks", {});
                   return autoDraftMessage();
                 })
@@ -388,9 +388,7 @@ export function Changes() {
               class="mini"
               type="button"
               onClick={() =>
-                void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: pickedList() })).then(() =>
-                  setState("changePicks", {}),
-                )
+                void unstagePaths(pickedList()).then(() => setState("changePicks", {}))
               }
             >
               Unstage
@@ -414,7 +412,7 @@ export function Changes() {
             files={staged()}
             empty="Nothing staged yet."
             actionLabel="Unstage"
-            onAction={(paths) => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths }))}
+            onAction={(paths) => void unstagePaths(paths)}
             onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
           />
           <ChangeSection
@@ -422,9 +420,7 @@ export function Changes() {
             files={unstaged()}
             empty="No unstaged edits."
             actionLabel="Stage"
-            onAction={(paths) =>
-              void runOp("Staging", () => rpc("stage", { repo: state.repo, paths })).then(() => autoDraftMessage())
-            }
+            onAction={(paths) => void stagePaths(paths).then(() => autoDraftMessage())}
             onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
           />
           <ChangeSection
@@ -432,9 +428,7 @@ export function Changes() {
             files={untracked()}
             empty="No untracked files."
             actionLabel="Stage"
-            onAction={(paths) =>
-              void runOp("Staging", () => rpc("stage", { repo: state.repo, paths })).then(() => autoDraftMessage())
-            }
+            onAction={(paths) => void stagePaths(paths).then(() => autoDraftMessage())}
             onMenu={(event, file) => setMenu({ kind: "change", x: event.clientX, y: event.clientY, file })}
           />
           <Show when={work().length === 0}>
@@ -614,17 +608,13 @@ function ChangeSection(props: {
                   <button
                     class="mini"
                     type="button"
-                    onClick={() =>
-                      void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [file.path] })).then(() =>
-                        autoDraftMessage(),
-                      )
-                    }
+                    onClick={() => void stagePaths([file.path]).then(() => autoDraftMessage())}
                   >
                     Stage
                   </button>
                 </Show>
                 <Show when={file.staged && !file.conflicted}>
-                  <button class="mini" type="button" onClick={() => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [file.path] }))}>
+                  <button class="mini" type="button" onClick={() => void unstagePaths([file.path])}>
                     Unstage
                   </button>
                 </Show>
@@ -638,10 +628,10 @@ function ChangeSection(props: {
                   onClick={() =>
                     ask({
                       title: `Discard changes to ${file.path}?`,
-                      body: "Uncommitted work in this path is thrown away. This cannot be undone.",
+                      body: "Uncommitted work in this path is parked so Undo can restore it.",
                       label: "Discard",
                       danger: true,
-                      run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [file.path] })),
+                      run: () => discardPaths([file.path]),
                     })
                   }
                 >

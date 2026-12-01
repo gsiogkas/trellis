@@ -1559,6 +1559,17 @@ kbd { color: var(--muted); font-size: 11px; }
   border-color: color-mix(in srgb, var(--accent) 65%, var(--line));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), var(--shadow);
 }
+.timeline-card.drop-hover {
+  border-color: color-mix(in srgb, var(--info) 70%, var(--line));
+  background: color-mix(in srgb, var(--info) 12%, var(--bg-raised));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--info) 35%, transparent), var(--shadow);
+}
+.timeline-card[draggable="true"] {
+  cursor: grab;
+}
+.timeline-card[draggable="true"]:active {
+  cursor: grabbing;
+}
 .timeline-card.timeline-wip {
   position: sticky;
   top: 0;

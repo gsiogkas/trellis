@@ -26,6 +26,7 @@ import {
   setSidebarWidth,
   setState,
   setWorkspaceMode,
+  stashWorkingCopy,
   state,
 } from "./store";
 import { loadKeybindings, matchBinding } from "./keybindings";
@@ -85,7 +86,7 @@ export default function App() {
       if (matchBinding(event, bindings.stash)) {
         if (typing(event) || !state.repo) return;
         event.preventDefault();
-        void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }));
+        void stashWorkingCopy(false);
         return;
       }
       if (matchBinding(event, bindings.push)) {

@@ -667,6 +667,113 @@ export async function commitAndPush() {
   );
 }
 
+export async function stagePaths(paths: string[], label = "Staging") {
+  if (!state.repo || paths.length === 0) return;
+  const repo = state.repo;
+  const copy = [...paths];
+  await runOp(label, () => rpc("stage", { repo, paths: copy }), {
+    label: copy.length === 1 ? `Stage ${copy[0]}` : `Stage ${copy.length} files`,
+    undo: () => rpc("unstage", { repo, paths: copy }),
+    redo: () => rpc("stage", { repo, paths: copy }),
+  });
+}
+
+export async function unstagePaths(paths: string[], label = "Unstaging") {
+  if (!state.repo || paths.length === 0) return;
+  const repo = state.repo;
+  const copy = [...paths];
+  await runOp(label, () => rpc("unstage", { repo, paths: copy }), {
+    label: copy.length === 1 ? `Unstage ${copy[0]}` : `Unstage ${copy.length} files`,
+    undo: () => rpc("stage", { repo, paths: copy }),
+    redo: () => rpc("unstage", { repo, paths: copy }),
+  });
+}
+
+export async function stageAllChanges() {
+  if (!state.repo) return;
+  const repo = state.repo;
+  const copy = (state.status?.files ?? [])
+    .filter((file) => file.unstaged || file.untracked)
+    .map((file) => file.path);
+  if (copy.length === 0) {
+    await runOp("Staging", () => rpc("stageAll", { repo }));
+    return;
+  }
+  await stagePaths(copy, "Staging");
+}
+
+export async function unstageAllChanges() {
+  if (!state.repo) return;
+  const repo = state.repo;
+  const copy = (state.status?.files ?? []).filter((file) => file.staged).map((file) => file.path);
+  if (copy.length === 0) {
+    await runOp("Unstaging", () => rpc("unstageAll", { repo }));
+    return;
+  }
+  await unstagePaths(copy, "Unstaging");
+}
+
+export async function discardPaths(paths: string[]) {
+  if (!state.repo || paths.length === 0) return;
+  const repo = state.repo;
+  const copy = [...paths];
+  // Park only these paths in a stash so Undo can restore them.
+  await runOp(
+    "Discarding",
+    async () => {
+      await rpc("stashPush", {
+        repo,
+        message: `trellis-undo-discard:${copy.join(",")}`,
+        includeUntracked: true,
+        paths: copy,
+      });
+      return "discarded";
+    },
+    {
+      label: copy.length === 1 ? `Discard ${copy[0]}` : `Discard ${copy.length} files`,
+      undo: () => rpc("stashPop", { repo, index: 0 }),
+    },
+  );
+}
+
+export async function stashWorkingCopy(includeUntracked: boolean) {
+  if (!state.repo) return;
+  const repo = state.repo;
+  await runOp("Stashing", () => rpc("stashPush", { repo, includeUntracked }), {
+    label: "Stash",
+    undo: () => rpc("stashPop", { repo, index: 0 }),
+    redo: () => rpc("stashPush", { repo, includeUntracked }),
+  });
+}
+
+const SNAPSHOT_PREFIX = "trellis-snapshot:";
+
+export function isSnapshotStash(message: string) {
+  return message.startsWith(SNAPSHOT_PREFIX);
+}
+
+export async function takeSnapshot(note?: string) {
+  if (!state.repo) return;
+  const repo = state.repo;
+  const label = `${SNAPSHOT_PREFIX}${note?.trim() || new Date().toISOString().replace(/\.\d+Z$/, "Z")}`;
+  await runOp("Saving snapshot", async () => {
+    await rpc("stashPush", { repo, message: label, includeUntracked: true });
+    await rpc("stashApply", { repo, index: 0 });
+    return "Snapshot saved (WIP kept)";
+  }, {
+    label: "Snapshot",
+    undo: () => rpc("stashDrop", { repo, index: 0 }),
+  });
+}
+
+export async function restoreSnapshot(index: number) {
+  if (!state.repo) return;
+  const repo = state.repo;
+  await runOp("Restoring snapshot", () => rpc("stashApply", { repo, index }), {
+    label: "Restore snapshot",
+  });
+}
+
 export function setWorkspaceMode(mode: WorkspaceMode) {
   if (mode === "work") {
     selectWorkingCopy();

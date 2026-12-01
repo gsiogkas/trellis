@@ -4,17 +4,21 @@ import { relativeTime } from "../format";
 import { Icon, type IconName } from "../icons";
 import {
   ask,
+  isSnapshotStash,
   loadLfs,
   loadReflog,
   loadSubmodules,
   loadWorktrees,
   openRepo,
+  restoreSnapshot,
   runOp,
   selectCommit,
   selectPath,
   setDialog,
   setState,
+  stashWorkingCopy,
   state,
+  takeSnapshot,
   toast,
 } from "../store";
 import type { Branch, ReflogEntry, SidebarTab, Stash, TagInfo, WorktreeInfo } from "../types";
@@ -144,20 +148,24 @@ export function Sidebar() {
     }
     if (item.kind === "stash") {
       const stash = item.stash;
+      const snapshot = isSnapshotStash(stash.message);
       return [
         {
           id: "apply",
-          label: "Apply",
-          run: () => void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index })),
+          label: snapshot ? "Restore snapshot" : "Apply",
+          run: () =>
+            snapshot
+              ? void restoreSnapshot(stash.index)
+              : void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index })),
         },
         {
           id: "pop",
           label: "Pop…",
           run: () =>
             ask({
-              title: "Pop this stash?",
-              body: "The stash is applied and then removed.",
-              label: "Pop stash",
+              title: snapshot ? "Pop this snapshot?" : "Pop this stash?",
+              body: "The entry is applied and then removed.",
+              label: snapshot ? "Pop snapshot" : "Pop stash",
               run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: stash.index })),
             }),
         },
@@ -168,9 +176,9 @@ export function Sidebar() {
           danger: true,
           run: () =>
             ask({
-              title: "Drop this stash?",
-              body: "The stashed changes are discarded.",
-              label: "Drop stash",
+              title: snapshot ? "Drop this snapshot?" : "Drop this stash?",
+              body: "The parked changes are discarded.",
+              label: snapshot ? "Drop snapshot" : "Drop stash",
               danger: true,
               run: () => runOp("Dropping stash", () => rpc("stashDrop", { repo: state.repo, index: stash.index })),
             }),
@@ -480,7 +488,7 @@ export function Sidebar() {
               type="button"
               disabled={!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0)}
               title="Stash tracked changes"
-              onClick={() => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }))}
+              onClick={() => void stashWorkingCopy(false)}
             >
               Stash
             </button>
@@ -490,11 +498,19 @@ export function Sidebar() {
               type="button"
               disabled={!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0)}
               title="Stash including untracked files"
-              onClick={() =>
-                void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: true }))
-              }
+              onClick={() => void stashWorkingCopy(true)}
             >
               Stash +untracked
+            </button>
+            <button
+              class="btn"
+              classList={{ ready: !!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0) }}
+              type="button"
+              disabled={!(state.summary?.dirty || (state.status?.files.length ?? 0) > 0)}
+              title="Save a WIP snapshot and keep working"
+              onClick={() => void takeSnapshot()}
+            >
+              Snapshot
             </button>
             <button
               class="btn"
@@ -519,69 +535,90 @@ export function Sidebar() {
               each={state.stashes.filter(
                 (stash) =>
                   matchesFilter(stash.message, state.sidebarFilter) ||
-                  matchesFilter(stash.name, state.sidebarFilter),
+                  matchesFilter(stash.name, state.sidebarFilter) ||
+                  (isSnapshotStash(stash.message) && matchesFilter("snapshot", state.sidebarFilter)),
               )}
             >
-              {(stash) => (
-                <li
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    setMenu({ kind: "stash", x: event.clientX, y: event.clientY, stash });
-                  }}
-                >
-                  <div class="stack">
-                    <strong>{stash.message}</strong>
-                    <span>
-                      {stash.name}
-                      {stash.index === 0 ? " · latest" : ""}
-                    </span>
-                  </div>
-                  <div class="row-actions">
-                    <button
-                      class="mini ready"
-                      type="button"
-                      title="Apply without removing"
-                      onClick={() => void runOp("Applying stash", () => rpc("stashApply", { repo: state.repo, index: stash.index }))}
-                    >
-                      Apply
-                    </button>
-                    <button
-                      class="mini ready"
-                      type="button"
-                      title="Apply and remove"
-                      onClick={() =>
-                        ask({
-                          title: "Pop this stash?",
-                          body: "The stash is applied and then removed.",
-                          label: "Pop stash",
-                          run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: stash.index })),
-                        })
-                      }
-                    >
-                      Pop
-                    </button>
-                    <button
-                      class="mini"
-                      type="button"
-                      onClick={() =>
-                        ask({
-                          title: "Drop this stash?",
-                          body: "The stashed changes are discarded.",
-                          label: "Drop stash",
-                          danger: true,
-                          run: () => runOp("Dropping stash", () => rpc("stashDrop", { repo: state.repo, index: stash.index })),
-                        })
-                      }
-                    >
-                      Drop
-                    </button>
-                  </div>
-                </li>
-              )}
+              {(stash) => {
+                const snapshot = () => isSnapshotStash(stash.message);
+                const title = () =>
+                  snapshot()
+                    ? stash.message.replace(/^trellis-snapshot:/, "Snapshot · ")
+                    : stash.message;
+                return (
+                  <li
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenu({ kind: "stash", x: event.clientX, y: event.clientY, stash });
+                    }}
+                  >
+                    <div class="stack">
+                      <strong>{title()}</strong>
+                      <span>
+                        {stash.name}
+                        {snapshot() ? " · snapshot" : ""}
+                        {stash.index === 0 ? " · latest" : ""}
+                      </span>
+                    </div>
+                    <div class="row-actions">
+                      <button
+                        class="mini ready"
+                        type="button"
+                        title={snapshot() ? "Restore snapshot (keep entry)" : "Apply without removing"}
+                        onClick={() =>
+                          snapshot()
+                            ? void restoreSnapshot(stash.index)
+                            : void runOp("Applying stash", () =>
+                                rpc("stashApply", { repo: state.repo, index: stash.index }),
+                              )
+                        }
+                      >
+                        {snapshot() ? "Restore" : "Apply"}
+                      </button>
+                      <button
+                        class="mini ready"
+                        type="button"
+                        title="Apply and remove"
+                        onClick={() =>
+                          ask({
+                            title: snapshot() ? "Pop this snapshot?" : "Pop this stash?",
+                            body: "The entry is applied and then removed.",
+                            label: snapshot() ? "Pop snapshot" : "Pop stash",
+                            run: () =>
+                              runOp("Popping stash", () =>
+                                rpc("stashPop", { repo: state.repo, index: stash.index }),
+                              ),
+                          })
+                        }
+                      >
+                        Pop
+                      </button>
+                      <button
+                        class="mini"
+                        type="button"
+                        onClick={() =>
+                          ask({
+                            title: snapshot() ? "Drop this snapshot?" : "Drop this stash?",
+                            body: "The parked changes are discarded.",
+                            label: snapshot() ? "Drop snapshot" : "Drop stash",
+                            danger: true,
+                            run: () =>
+                              runOp("Dropping stash", () =>
+                                rpc("stashDrop", { repo: state.repo, index: stash.index }),
+                              ),
+                          })
+                        }
+                      >
+                        Drop
+                      </button>
+                    </div>
+                  </li>
+                );
+              }}
             </For>
           </ul>
           <Show when={state.stashes.length === 0}>
-            <p class="hint">Nothing stashed. Use Stash when you have local changes.</p>
+            <p class="hint">Nothing stashed. Use Stash or Snapshot when you have local changes.</p>
           </Show>
         </Show>
         <Show when={state.sidebar === "remotes"}>

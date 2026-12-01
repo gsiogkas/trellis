@@ -321,6 +321,8 @@ struct StashArgs {
     message: Option<String>,
     #[serde(default)]
     include_untracked: bool,
+    #[serde(default)]
+    paths: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -749,7 +751,8 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             json!(write::stash_push(
                 &args.repo,
                 args.message.as_deref(),
-                args.include_untracked
+                args.include_untracked,
+                args.paths.as_deref()
             )?)
         }
         "stashPop" => {
@@ -791,6 +794,21 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "cherryPick" => {
             let args = decode::<RevArgs>(args)?;
             json!(write::cherry_pick(&args.repo, &args.rev)?)
+        }
+        "merge" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct MergeArgs {
+                repo: String,
+                rev: String,
+                #[serde(default)]
+                ff_only: bool,
+            }
+            let args = decode::<MergeArgs>(args)?;
+            json!(write::merge(&args.repo, &args.rev, args.ff_only)?)
+        }
+        "squashLast" => {
+            json!(write::squash_last(&decode::<RepoArgs>(args)?.repo)?)
         }
         "undoLastCommit" => json!(write::undo_last_commit(&decode::<RepoArgs>(args)?.repo)?),
         "resetTo" => {

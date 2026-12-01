@@ -58,7 +58,7 @@ Pick a view from the left rail.
 
 - **Branches**: click to check out. **New branch** can switch immediately. Delete is refused for the branch you are on.
 - **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.
-- **Stashes**: Stash, Apply, Pop, Drop.
+- **Stashes**: Stash, Stash +untracked, Snapshot (keeps WIP), Apply/Restore, Pop, Drop. Snapshot rows are labeled in the list.
 - **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
 - **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
@@ -70,7 +70,7 @@ Pick a view from the left rail.
 
 The top toolbar is the main action strip. Size is **Settings → Toolbar size** (compact icons, comfortable labels, or large ribbon — default large):
 
-- **Fetch** / **Pull** (strategy menu) / **Push** (or **Publish**, plus push-options ▾) / **Stash** / **Pop**
+- **Fetch** / **Pull** (strategy menu) / **Push** (or **Publish**, plus push-options ▾) / **Stash** / **Pop** / **Snapshot**
 - Repo name and branch pill (opens Branches); **New branch**
 - **Open**, **Folder**, **Editor**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**, **Redo**
 
@@ -78,15 +78,17 @@ Drag the vertical grips between the sidebar, Working copy/History column, and Di
 
 **Insight** briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md). Shortcuts and work profiles live under **Commands** / **Settings**.
 
-## Fetch, pull, push, stash
+## Fetch, pull, push, stash, snapshot
 
 Toolbar actions light up in the accent color when they can run, and stay muted/disabled otherwise.
 
 **Fetch** prunes remote-tracking branches (needs a remote). **Pull** remembers a strategy (default / ff / ff-only / rebase / fetch-all) from the toolbar menu or Settings. **Push** updates the upstream when you are ahead; if the branch has no upstream, the button says **Publish** and runs `git push -u`. The push ▾ menu adds force-with-lease / force / tags (force options ask first).
 
-**Stash** is enabled when the worktree is dirty. **Pop** applies and removes the latest stash when one exists. **Stashes** opens the sidebar list for Apply / Pop / Drop per entry, plus **Stash +untracked** and **Pop latest**.
+**Stash** is enabled when the worktree is dirty. **Pop** applies and removes the latest stash when one exists. **Snapshot** parks the same WIP under a labeled stash entry and immediately re-applies it so you keep working. **Stashes** opens the sidebar for Apply / Restore / Pop / Drop, plus **Stash +untracked** and **Snapshot**.
 
-**Undo** / **Redo** walk the action stack (commits, branch switches). Soft-undo of the latest commit remains available when the stack is empty.
+**Undo** / **Redo** walk the action stack (stage/unstage/discard/stash/snapshot, merges, cherry-picks, commits, branch switches). Soft-undo of the latest commit remains available when the stack is empty.
+
+On the **Timeline**, drag a commit to cherry-pick, Alt-drop to rebase onto, Shift-drop to create a branch, drag a branch chip onto HEAD to merge, or drop the tip onto its parent to squash.
 
 Ahead and behind counts sit on the branch pill when an upstream exists.
 
@@ -104,7 +106,7 @@ With a commit selected:
 
 **Bisect** (command palette) asks for a bad commit and a known-good ancestor, then checks out midpoints. Use Good / Bad / Skip in the Changes banner (or Mark good / Mark bad on a selected commit). When Git finds the first bad commit, Reset to leave bisect mode.
 
-**Undo** (also in the command palette) runs `git reset --soft HEAD~1`. The commit is removed locally and the changes stay staged. It does not update the remote.
+The command palette lists **Quick Actions** for the selected commit or file (cherry-pick, stage, discard, …) above the global commands. **Undo last commit** still runs `git reset --soft HEAD~1` when chosen from the palette.
 
 ## Keyboard
 

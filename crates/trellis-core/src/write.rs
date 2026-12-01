@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use crate::error::{Error, Result};
-use crate::gitcmd::{Git, check_fs_path, check_ref_name, check_rel_path, combined, exec_global};
+use crate::gitcmd::{
+    Git, check_fs_path, check_ref_name, check_rel_path, check_rev, combined, exec_global,
+};
 use crate::read;
 
 pub fn stage(repo: &str, paths: &[String]) -> Result<()> {
@@ -321,7 +323,12 @@ pub fn push(
     Ok(combined(&out))
 }
 
-pub fn stash_push(repo: &str, message: Option<&str>, include_untracked: bool) -> Result<String> {
+pub fn stash_push(
+    repo: &str,
+    message: Option<&str>,
+    include_untracked: bool,
+    paths: Option<&[String]>,
+) -> Result<String> {
     let git = Git::open(repo)?;
     let mut args = vec!["stash".to_string(), "push".into()];
     if include_untracked {
@@ -330,6 +337,13 @@ pub fn stash_push(repo: &str, message: Option<&str>, include_untracked: bool) ->
     if let Some(message) = message.map(str::trim).filter(|message| !message.is_empty()) {
         args.push("-m".into());
         args.push(message.to_string());
+    }
+    if let Some(paths) = paths {
+        let paths = require_paths(paths)?;
+        if !paths.is_empty() {
+            args.push("--".into());
+            args.extend(paths);
+        }
     }
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let out = git.run(&refs)?;
@@ -462,6 +476,36 @@ pub fn cherry_pick(repo: &str, rev: &str) -> Result<String> {
     let git = Git::open(repo)?;
     let hash = git.verify_commit(rev)?;
     let out = git.run(&["cherry-pick", &hash])?;
+    Ok(combined(&out))
+}
+
+/// Merge `rev` (branch name or commit) into HEAD. `ff_only` uses `--ff-only`.
+pub fn merge(repo: &str, rev: &str, ff_only: bool) -> Result<String> {
+    let target = rev.trim();
+    if target.is_empty() {
+        return Err(Error::msg("choose a branch or commit to merge"));
+    }
+    if check_ref_name(target).is_err() {
+        check_rev(target)?;
+    }
+    let git = Git::open(repo)?;
+    let out = if ff_only {
+        git.run(&["merge", "--ff-only", "--no-edit", target])?
+    } else {
+        git.run(&["merge", "--no-edit", target])?
+    };
+    Ok(combined(&out))
+}
+
+/// Soft-reset HEAD to parent and recommit as a squash onto `onto` is handled in the UI via rebase.
+/// This helper merges two consecutive commits with `git reset --soft HEAD~1` then reuses the tip message.
+pub fn squash_last(repo: &str) -> Result<String> {
+    let git = Git::open(repo)?;
+    let msg = git
+        .run(&["log", "-1", "--format=%B"])?
+        .stdout;
+    git.run(&["reset", "--soft", "HEAD~1"])?;
+    let out = git.run_input(&["commit", "--amend", "-F", "-"], msg.as_bytes())?;
     Ok(combined(&out))
 }
 
@@ -936,6 +980,66 @@ mod tests {
         assert_eq!(sides.theirs.as_deref(), Some("feature\n"));
         conflict_resolve(&root, "a.txt", "merged\n").unwrap();
         assert!(!status(&root).unwrap().has_conflicts());
+    }
+
+    #[test]
+    fn stash_push_can_limit_to_paths() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        std::fs::write(repo.path.join("b.txt"), "keep\n").unwrap();
+        repo.commit_all("first");
+        std::fs::write(repo.path.join("a.txt"), "dirty-a\n").unwrap();
+        std::fs::write(repo.path.join("b.txt"), "dirty-b\n").unwrap();
+        stash_push(&root, Some("path-stash"), false, Some(&["a.txt".into()])).unwrap();
+        let after_stash = status(&root).unwrap();
+        assert!(!after_stash.files.iter().any(|file| file.path == "a.txt"));
+        assert!(after_stash.files.iter().any(|file| file.path == "b.txt"));
+        stash_pop(&root, 0).unwrap();
+        let restored = status(&root).unwrap();
+        assert!(restored.files.iter().any(|file| file.path == "a.txt"));
+        assert_eq!(
+            std::fs::read_to_string(repo.path.join("a.txt")).unwrap(),
+            "dirty-a\n"
+        );
+    }
+
+    #[test]
+    fn merge_brings_in_another_branch() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "base\n").unwrap();
+        repo.commit_all("base");
+        repo.git(&["switch", "-c", "feature"]);
+        std::fs::write(repo.path.join("b.txt"), "feature\n").unwrap();
+        repo.commit_all("feature");
+        repo.git(&["switch", "main"]);
+        merge(&root, "feature", false).unwrap();
+        assert!(repo.path.join("b.txt").exists());
+        let summary = read::summary(&root).unwrap();
+        assert!(summary.head.is_some());
+    }
+
+    #[test]
+    fn squash_last_folds_tip_into_parent() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
+        repo.commit_all("second");
+        squash_last(&root).unwrap();
+        let log = Git::open(&root)
+            .unwrap()
+            .run(&["log", "--oneline"])
+            .unwrap()
+            .stdout;
+        assert_eq!(log.lines().count(), 1);
+        assert!(log.contains("second"));
+        assert_eq!(
+            std::fs::read_to_string(repo.path.join("a.txt")).unwrap(),
+            "two\n"
+        );
     }
 
     #[test]

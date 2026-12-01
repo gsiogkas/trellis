@@ -10,6 +10,7 @@ import {
   confirm,
   deleteProfile,
   dialog,
+  discardPaths,
   draftMessage,
   loadAssistMeta,
   loadGitEngine,
@@ -23,15 +24,22 @@ import {
   setPullMode,
   setToolbarSize,
   refresh,
+  restoreSnapshot,
   runOp,
   saveAssist,
   saveProfile,
   setConfirm,
   setDialog,
   setState,
+  stageAllChanges,
+  stagePaths,
+  stashWorkingCopy,
   state,
+  takeSnapshot,
   toast,
   toggleTheme,
+  unstageAllChanges,
+  unstagePaths,
 } from "../store";
 import type { PullMode, WorkProfile } from "../types";
 import { checkForUpdate, installAvailableUpdate } from "../update";
@@ -119,16 +127,129 @@ function Palette() {
               )}
             </For>
           </ul>
-          <p class="hint">Ctrl+K commands · Ctrl+O open · Ctrl+Enter commit</p>
+          <p class="hint">Quick Actions for selection · Ctrl+K · Ctrl+O open · Ctrl+Enter commit</p>
         </div>
       </div>
     </Show>
   );
 }
 
+function contextualActions(): Action[] {
+  const actions: Action[] = [];
+  const commit = state.commits.find((item) => item.hash === state.selectedCommit);
+  if (commit) {
+    const short = commit.short;
+    actions.push(
+      {
+        id: "ctx-cherry",
+        label: `Cherry-pick ${short}`,
+        needsRepo: true,
+        run: () =>
+          ask({
+            title: "Cherry-pick this commit?",
+            body: `${commit.short} — ${commit.subject}`,
+            label: "Cherry-pick",
+            run: () => runOp("Cherry-picking", () => rpc("cherryPick", { repo: state.repo, rev: commit.hash })),
+          }),
+      },
+      {
+        id: "ctx-branch",
+        label: `New branch at ${short}`,
+        needsRepo: true,
+        run: () => setDialog({ type: "branch" }),
+      },
+      {
+        id: "ctx-checkout",
+        label: `Check out ${short}`,
+        needsRepo: true,
+        run: () =>
+          ask({
+            title: "Check out this commit?",
+            body: "HEAD becomes detached.",
+            label: "Check out",
+            run: () => runOp("Checking out", () => rpc("detach", { repo: state.repo, rev: commit.hash })),
+          }),
+      },
+      {
+        id: "ctx-rebase",
+        label: `Rebase onto ${short}`,
+        needsRepo: true,
+        run: () => setDialog({ type: "rebase", onto: commit.hash }),
+      },
+    );
+  }
+
+  const path = state.selectedPath;
+  if (path) {
+    const change = state.status?.files.find((file) => file.path === path);
+    actions.push({
+      id: "ctx-edit",
+      label: `Edit ${path}`,
+      needsRepo: true,
+      run: () => openEditor(path),
+    });
+    if (change && !change.conflicted) {
+      if (change.unstaged || change.untracked) {
+        actions.push({
+          id: "ctx-stage",
+          label: `Stage ${path}`,
+          needsRepo: true,
+          run: () => void stagePaths([path]),
+        });
+      }
+      if (change.staged) {
+        actions.push({
+          id: "ctx-unstage",
+          label: `Unstage ${path}`,
+          needsRepo: true,
+          run: () => void unstagePaths([path]),
+        });
+      }
+      if (change.unstaged || change.staged) {
+        actions.push({
+          id: "ctx-discard",
+          label: `Discard ${path}`,
+          needsRepo: true,
+          run: () =>
+            ask({
+              title: `Discard changes to ${path}?`,
+              body: "Uncommitted work in this path is parked so Undo can restore it.",
+              label: "Discard",
+              danger: true,
+              run: () => discardPaths([path]),
+            }),
+        });
+      }
+    }
+  }
+
+  const branch = state.summary?.branch;
+  if (branch && !state.summary?.detached) {
+    actions.push({
+      id: "ctx-publish",
+      label: `Publish ${branch}`,
+      needsRepo: true,
+      run: () => void runOp("Publishing", () => rpc("push", { repo: state.repo, setUpstream: true })),
+    });
+  }
+
+  const snapshots = state.stashes.filter((stash) => stash.message.startsWith("trellis-snapshot:"));
+  if (snapshots[0]) {
+    actions.push({
+      id: "ctx-restore-snap",
+      label: "Restore latest snapshot",
+      needsRepo: true,
+      run: () => void restoreSnapshot(snapshots[0]!.index),
+    });
+  }
+
+  return actions;
+}
+
 function commands(): Action[] {
   const repo = !!state.repo;
   const all: Action[] = [
+    ...contextualActions(),
     { id: "open", label: "Open repository", hint: "Ctrl+O", run: () => setDialog({ type: "open" }) },
     { id: "clone", label: "Clone repository", run: () => setDialog({ type: "clone" }) },
     { id: "init", label: "Initialize repository", run: () => setDialog({ type: "init" }) },
@@ -139,8 +260,8 @@ function commands(): Action[] {
     { id: "pull", label: "Pull", needsRepo: true, run: () => void runOp("Pulling", () => rpc("pull", { repo: state.repo })) },
     { id: "push", label: "Push", needsRepo: true, run: () => void runOp("Pushing", () => rpc("push", { repo: state.repo, setUpstream: false })) },
     { id: "publish", label: "Publish branch", needsRepo: true, run: () => void runOp("Publishing", () => rpc("push", { repo: state.repo, setUpstream: true })) },
-    { id: "stage", label: "Stage all changes", needsRepo: true, run: () => void runOp("Staging", () => rpc("stageAll", { repo: state.repo })) },
-    { id: "unstage", label: "Unstage all", needsRepo: true, run: () => void runOp("Unstaging", () => rpc("unstageAll", { repo: state.repo })) },
+    { id: "stage", label: "Stage all changes", needsRepo: true, run: () => void stageAllChanges() },
+    { id: "unstage", label: "Unstage all", needsRepo: true, run: () => void unstageAllChanges() },
     { id: "commit", label: "Commit", hint: "Ctrl+Enter", needsRepo: true, run: () => void commitNow() },
     { id: "branch", label: "Create branch", needsRepo: true, run: () => setDialog({ type: "branch" }) },
     { id: "worktree", label: "Add worktree", needsRepo: true, run: () => setDialog({ type: "worktree" }) },
@@ -169,13 +290,19 @@ function commands(): Action[] {
       id: "stash",
       label: "Stash changes",
       needsRepo: true,
-      run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false })),
+      run: () => void stashWorkingCopy(false),
     },
     {
       id: "stash-untracked",
       label: "Stash including untracked",
       needsRepo: true,
-      run: () => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: true })),
+      run: () => void stashWorkingCopy(true),
+    },
+    {
+      id: "snapshot",
+      label: "Take WIP snapshot",
+      needsRepo: true,
+      run: () => void takeSnapshot(),
     },
     {
       id: "stash-pop",
@@ -191,7 +318,7 @@ function commands(): Action[] {
     },
     {
       id: "stashes",
-      label: "Show stashes",
+      label: "Show stashes / snapshots",
       needsRepo: true,
       run: () => setState("sidebar", "stashes"),
     },

@@ -16,7 +16,7 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |
-| Ops | Open / clone / init, fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, undo/redo stack, conflict merge UI, interactive rebase board, bisect |
+| Ops | Open / clone / init, fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, undo/redo stack (stage/discard/stash/merge), WIP snapshots, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
 | Profiles | Saved Git identity profiles (name/email, local or global) |
 | Keys | Dense shortcuts (commit, commit+push, branch, stash, fetch/push, undo/redo, open external) |
 | Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |
@@ -30,6 +30,6 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 
 ## Roadmap
 
-Near-term candidates (order may change): drag-to-rebase/PR on Timeline, inline PR review comments, partial-clone helpers beyond sparse-checkout.
+Near-term candidates (order may change): drag-to-PR on Timeline, inline PR review comments, partial-clone helpers beyond sparse-checkout.
 
 Out of scope unless requested: a wholly new visual language unrelated to density/tokens.

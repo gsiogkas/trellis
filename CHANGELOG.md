@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.0
+
+- Timeline drag-and-drop: merge (branch chip), cherry-pick, Alt-drop rebase, Shift-drop new branch, tip-on-parent squash (undoable).
+- Broader undo stack for stage / unstage / discard (path stash), stash, WIP snapshots, and merge/cherry-pick/squash.
+- Object-aware Quick Actions in the command palette (selected commit / file / latest snapshot).
+- WIP **Snapshot** (toolbar + Stashes + palette): stash+reapply so work stays in place; Restore from the stashes list.
+- `stashPush` accepts optional path filters (used by undoable discard).
+
 ## 0.28.1
 
 - Handle Git lock contention gracefully: retry briefly when `.git/*.lock` is held by another process, then show a clear “Git is busy” toast instead of raw fatal errors; silent auto-refresh skips lock noise.

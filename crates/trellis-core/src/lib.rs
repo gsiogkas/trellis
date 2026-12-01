@@ -63,9 +63,9 @@ pub use rpc::rpc;
 pub use write::{
     add_worktree, cherry_pick, clone_repo, commit, conflict_resolve, conflict_sides, conflict_take,
     containing_branch, create_branch, create_tag, delete_branch, delete_tag, detach, discard, fetch,
-    identity, init_repo, pull, push, remove_worktree, reset_to, revert_commit, set_identity, stage,
-    stage_all, stage_hunk, stage_lines, stash_apply, stash_drop, stash_pop, stash_push, switch_branch,
-    undo_last_commit, unstage, unstage_all,
+    identity, init_repo, merge, pull, push, remove_worktree, reset_to, revert_commit, set_identity,
+    squash_last, stage, stage_all, stage_hunk, stage_lines, stash_apply, stash_drop, stash_pop,
+    stash_push, switch_branch, undo_last_commit, unstage, unstage_all,
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -14,7 +14,9 @@ import {
   setDialog,
   setPullMode,
   setState,
+  stashWorkingCopy,
   state,
+  takeSnapshot,
   toggleTheme,
 } from "../store";
 import type { PullMode } from "../types";
@@ -137,7 +139,7 @@ export function Toolbar() {
           title={canStash() ? "Stash working-tree changes" : "No local changes to stash"}
           ready={canStash()}
           disabled={!canStash()}
-          onClick={() => void runOp("Stashing", () => rpc("stashPush", { repo: state.repo, includeUntracked: false }))}
+          onClick={() => void stashWorkingCopy(false)}
         />
         <ToolBtn
           icon="stashPop"
@@ -155,6 +157,16 @@ export function Toolbar() {
               run: () => runOp("Popping stash", () => rpc("stashPop", { repo: state.repo, index: 0 })),
             })
           }
+        />
+        <ToolBtn
+          icon="snapshot"
+          label="Snapshot"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title={canStash() ? "Park a WIP snapshot (keeps working tree)" : "No local changes to snapshot"}
+          ready={canStash()}
+          disabled={!canStash()}
+          onClick={() => void takeSnapshot()}
         />
       </div>
 

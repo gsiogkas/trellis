@@ -30,13 +30,20 @@ function refMatches(commit: CommitRow, name: string | null): boolean {
   });
 }
 
+type DragPayload =
+  | { kind: "commit"; hash: string; short: string; subject: string }
+  | { kind: "branch"; name: string };
+
 export function TimelineBoard() {
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewHeight, setViewHeight] = createSignal(480);
   const [menu, setMenu] = createSignal<{ x: number; y: number; commit: CommitRow } | null>(null);
   const [entered, setEntered] = createSignal(false);
+  const [dragging, setDragging] = createSignal(false);
+  const [dropTarget, setDropTarget] = createSignal<string | null>(null);
   let scroller: HTMLDivElement | undefined;
   let loadingMore = false;
+  let dragPayload: DragPayload | null = null;
 
   const commits = () => state.commits;
   const wipCount = () => state.status?.files.length ?? 0;
@@ -60,6 +67,110 @@ export function TimelineBoard() {
       window.clearTimeout(timer);
     });
   });
+
+  function headCommit() {
+    return commits().find((c) => c.refs.some((r) => r.kind === "head")) ?? commits()[0] ?? null;
+  }
+
+  function beginDrag(event: DragEvent, payload: DragPayload) {
+    dragPayload = payload;
+    setDragging(true);
+    event.dataTransfer?.setData("application/x-trellis-drag", JSON.stringify(payload));
+    event.dataTransfer!.effectAllowed = "copyMove";
+  }
+
+  function endDrag() {
+    dragPayload = null;
+    setDragging(false);
+    setDropTarget(null);
+  }
+
+  function onDropCommit(event: DragEvent, target: CommitRow) {
+    event.preventDefault();
+    const raw = event.dataTransfer?.getData("application/x-trellis-drag");
+    let payload = dragPayload;
+    if (!payload && raw) {
+      try {
+        payload = JSON.parse(raw) as DragPayload;
+      } catch {
+        payload = null;
+      }
+    }
+    endDrag();
+    if (!payload || !state.repo) return;
+    const alt = event.altKey;
+    const targetIsHead = target.refs.some((r) => r.kind === "head");
+    const head = headCommit();
+
+    if (payload.kind === "branch") {
+      const branch = payload.name;
+      if (alt) {
+        setDialog({ type: "rebase", onto: branch });
+        return;
+      }
+      const before = state.summary?.head;
+      ask({
+        title: `Merge ${branch}?`,
+        body: targetIsHead
+          ? `Merges ${branch} into the current branch.`
+          : `Merge always applies onto HEAD (current branch), not the drop target.`,
+        label: "Merge",
+        run: () =>
+          runOp("Merging", () => rpc("merge", { repo: state.repo, rev: branch, ffOnly: false }), {
+            label: `Merge ${branch}`,
+            undo: before
+              ? () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" })
+              : undefined,
+          }),
+      });
+      return;
+    }
+
+    const source = payload;
+    if (source.hash === target.hash) return;
+
+    // Drop HEAD onto its parent → squash last two commits.
+    if (head && source.hash === head.hash && target.hash === commits()[1]?.hash) {
+      const before = state.summary?.head;
+      ask({
+        title: "Squash into previous commit?",
+        body: "Soft-resets the tip and amends it into the previous commit.",
+        label: "Squash",
+        run: () =>
+          runOp("Squashing", () => rpc("squashLast", { repo: state.repo }), {
+            label: "Squash",
+            undo: before
+              ? () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" })
+              : undefined,
+          }),
+      });
+      return;
+    }
+
+    if (alt) {
+      setDialog({ type: "rebase", onto: target.hash });
+      return;
+    }
+
+    if (event.shiftKey) {
+      void selectCommit(source.hash).then(() => setDialog({ type: "branch" }));
+      return;
+    }
+
+    const before = state.summary?.head;
+    ask({
+      title: "Cherry-pick onto current branch?",
+      body: `${source.short} — ${source.subject}`,
+      label: "Cherry-pick",
+      run: () =>
+        runOp("Cherry-picking", () => rpc("cherryPick", { repo: state.repo, rev: source.hash }), {
+          label: "Cherry-pick",
+          undo: before
+            ? () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" })
+            : undefined,
+        }),
+    });
+  }
 
   function menuItems(commit: CommitRow): ContextMenuItem[] {
     return [
@@ -130,7 +241,8 @@ export function TimelineBoard() {
             <span class="timeline-count">{commits().length} commits</span>
           </h2>
           <p class="hint">
-            Scroll the river · hover Branches to spotlight · WIP floats on top when the working tree is dirty
+            Drag a commit to cherry-pick · Alt-drop to rebase · Shift-drop for new branch · drag a branch chip to merge ·
+            drop tip on parent to squash
           </p>
         </div>
         <div class="timeline-legend">
@@ -181,9 +293,12 @@ export function TimelineBoard() {
               <button
                 type="button"
                 class="timeline-column-chip"
-                classList={{ focus: highlight() === chip.name }}
+                classList={{ focus: highlight() === chip.name, dragging: dragging() }}
+                draggable={true}
                 onMouseEnter={() => setState("highlightRef", chip.name)}
                 onMouseLeave={() => setState("highlightRef", null)}
+                onDragStart={(event) => beginDrag(event, { kind: "branch", name: chip.name })}
+                onDragEnd={endDrag}
                 onClick={() => {
                   const hit = commits().find((commit) => refMatches(commit, chip.name));
                   if (hit) void selectCommit(hit.hash);
@@ -258,12 +373,31 @@ export function TimelineBoard() {
                       head: commit.refs.some((r) => r.kind === "head"),
                       dim: !!highlight() && !lit(),
                       lit: !!highlight() && lit(),
+                      "drop-hover": dropTarget() === commit.hash,
                     }}
                     style={{
                       "--accent": accent(),
                       "--delay": `${(absolute() % 12) * 28}ms`,
                       height: `${ROW - 12}px`,
                     }}
+                    draggable={true}
+                    onDragStart={(event) =>
+                      beginDrag(event, {
+                        kind: "commit",
+                        hash: commit.hash,
+                        short: commit.short,
+                        subject: commit.subject,
+                      })
+                    }
+                    onDragEnd={endDrag}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setDropTarget(commit.hash);
+                    }}
+                    onDragLeave={() => {
+                      if (dropTarget() === commit.hash) setDropTarget(null);
+                    }}
+                    onDrop={(event) => onDropCommit(event, commit)}
                     onClick={() => void selectCommit(commit.hash)}
                     onDblClick={() => {
                       void selectCommit(commit.hash).then(() => setCenterMode("diff"));

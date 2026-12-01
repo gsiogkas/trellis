@@ -4,13 +4,15 @@ import { Icon, type IconName } from "../icons";
 import {
   ask,
   autoDraftMessage,
+  discardPaths,
   openEditor,
-  runOp,
   searchFiles,
   selectPath,
   setState,
+  stagePaths,
   state,
   toast,
+  unstagePaths,
 } from "../store";
 import type { TreeEntry } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
@@ -125,17 +127,14 @@ export function FileExplorer() {
         items.push({
           id: "stage",
           label: "Stage",
-          run: () =>
-            void runOp("Staging", () => rpc("stage", { repo: state.repo, paths: [path] })).then(() =>
-              autoDraftMessage(),
-            ),
+          run: () => void stagePaths([path]).then(() => autoDraftMessage()),
         });
       }
       if (change.staged) {
         items.push({
           id: "unstage",
           label: "Unstage",
-          run: () => void runOp("Unstaging", () => rpc("unstage", { repo: state.repo, paths: [path] })),
+          run: () => void unstagePaths([path]),
         });
       }
       if (change.unstaged || change.staged) {
@@ -146,10 +145,10 @@ export function FileExplorer() {
           run: () =>
             ask({
               title: `Discard changes to ${path}?`,
-              body: "Uncommitted work in this path is thrown away. This cannot be undone.",
+              body: "Uncommitted work in this path is parked so Undo can restore it.",
               label: "Discard",
               danger: true,
-              run: () => runOp("Discarding", () => rpc("discard", { repo: state.repo, paths: [path] })),
+              run: () => discardPaths([path]),
             }),
         });
       }
