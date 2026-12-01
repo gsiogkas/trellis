@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0
+
+- Rename branch from the Branches context menu.
+- Merge / cherry-pick Continue + Abort banners (alongside rebase / bisect).
+- Restore a path from a selected commit (commit-file context menu).
+- Diff vs upstream (`@{upstream}…HEAD`) from the toolbar and command palette; range diff + file list in the History column.
+
 ## 0.29.0
 
 - Timeline drag-and-drop: merge (branch chip), cherry-pick, Alt-drop rebase, Shift-drop new branch, tip-on-parent squash (undoable).

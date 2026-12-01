@@ -1,6 +1,8 @@
 # Releasing desktop builds
 
-How users install each platform’s artifact is in [install.md](install.md). This page is for maintainers who cut signed releases.
+How users install is in [install.md](install.md). **Public GitHub Release assets and the update feed are TBD** — Linux-first local installs (`npm run install:local`) are the supported path until then.
+
+This page is for maintainers who cut signed releases when publishing resumes.
 
 Trellis uses the Tauri updater plugin. Signed installers publish a static `latest.json` feed that the desktop app checks from **Settings → Check for updates** or the command palette.
 

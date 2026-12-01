@@ -17,6 +17,10 @@ pub struct Summary {
     #[serde(default)]
     pub rebase_in_progress: bool,
     #[serde(default)]
+    pub merge_in_progress: bool,
+    #[serde(default)]
+    pub cherry_pick_in_progress: bool,
+    #[serde(default)]
     pub bisect_in_progress: bool,
     /// `commit.gpgsign` is enabled.
     #[serde(default)]

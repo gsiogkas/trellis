@@ -60,6 +60,40 @@ struct DiffArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct DiffRangeArgs {
+    repo: String,
+    base: String,
+    tip: String,
+    #[serde(default)]
+    path: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RangeFilesArgs {
+    repo: String,
+    base: String,
+    tip: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RenameBranchArgs {
+    repo: String,
+    old_name: String,
+    new_name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RestoreRevArgs {
+    repo: String,
+    rev: String,
+    paths: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct BlameArgs {
     repo: String,
     path: String,
@@ -526,9 +560,22 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
                 args.staged
             )?)
         }
+        "diffRange" => {
+            let args = decode::<DiffRangeArgs>(args)?;
+            json!(read::diff_range(
+                &args.repo,
+                &args.base,
+                &args.tip,
+                args.path.as_deref()
+            )?)
+        }
         "commitFiles" => {
             let args = decode::<RevArgs>(args)?;
             json!(read::commit_files(&args.repo, &args.rev)?)
+        }
+        "rangeFiles" => {
+            let args = decode::<RangeFilesArgs>(args)?;
+            json!(read::range_files(&args.repo, &args.base, &args.tip)?)
         }
         "listFiles" => {
             let args = decode::<FilesArgs>(args)?;
@@ -719,6 +766,16 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             write::delete_branch(&args.repo, &args.name, args.force)?;
             json!(null)
         }
+        "renameBranch" => {
+            let args = decode::<RenameBranchArgs>(args)?;
+            write::rename_branch(&args.repo, &args.old_name, &args.new_name)?;
+            json!(null)
+        }
+        "restoreFromRev" => {
+            let args = decode::<RestoreRevArgs>(args)?;
+            write::restore_from_rev(&args.repo, &args.rev, &args.paths)?;
+            json!(null)
+        }
         "detach" => {
             let args = decode::<RevArgs>(args)?;
             write::detach(&args.repo, &args.rev)?;
@@ -794,6 +851,18 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "cherryPick" => {
             let args = decode::<RevArgs>(args)?;
             json!(write::cherry_pick(&args.repo, &args.rev)?)
+        }
+        "cherryPickAbort" => {
+            json!(write::cherry_pick_abort(&decode::<RepoArgs>(args)?.repo)?)
+        }
+        "cherryPickContinue" => {
+            json!(write::cherry_pick_continue(&decode::<RepoArgs>(args)?.repo)?)
+        }
+        "mergeAbort" => {
+            json!(write::merge_abort(&decode::<RepoArgs>(args)?.repo)?)
+        }
+        "mergeContinue" => {
+            json!(write::merge_continue(&decode::<RepoArgs>(args)?.repo)?)
         }
         "merge" => {
             #[derive(Deserialize)]

@@ -55,17 +55,18 @@ pub use shell::{open_path, open_with, run_in_repo};
 pub use submodules::{status as submodule_status, update as submodule_update};
 pub use model::*;
 pub use read::{
-    blame, branches, commit_files, diff, discover, list_files, list_tree, log_commits, reflog,
-    remotes, stashes, status, summary, tags, watch_stamp, workspace, worktrees,
+    blame, branches, commit_files, diff, diff_range, discover, list_files, list_tree, log_commits,
+    range_files, reflog, remotes, stashes, status, summary, tags, watch_stamp, workspace, worktrees,
 };
 pub use recent::{recent_repos, remember};
 pub use rpc::rpc;
 pub use write::{
-    add_worktree, cherry_pick, clone_repo, commit, conflict_resolve, conflict_sides, conflict_take,
-    containing_branch, create_branch, create_tag, delete_branch, delete_tag, detach, discard, fetch,
-    identity, init_repo, merge, pull, push, remove_worktree, reset_to, revert_commit, set_identity,
-    squash_last, stage, stage_all, stage_hunk, stage_lines, stash_apply, stash_drop, stash_pop,
-    stash_push, switch_branch, undo_last_commit, unstage, unstage_all,
+    add_worktree, cherry_pick, cherry_pick_abort, cherry_pick_continue, clone_repo, commit,
+    conflict_resolve, conflict_sides, conflict_take, containing_branch, create_branch, create_tag,
+    delete_branch, delete_tag, detach, discard, fetch, identity, init_repo, merge, merge_abort,
+    merge_continue, pull, push, remove_worktree, rename_branch, reset_to, restore_from_rev,
+    revert_commit, set_identity, squash_last, stage, stage_all, stage_hunk, stage_lines, stash_apply,
+    stash_drop, stash_pop, stash_push, switch_branch, undo_last_commit, unstage, unstage_all,
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

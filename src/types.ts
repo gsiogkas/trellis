@@ -11,6 +11,8 @@ export interface Summary {
   dirty: boolean;
   conflicted: boolean;
   rebaseInProgress?: boolean;
+  mergeInProgress?: boolean;
+  cherryPickInProgress?: boolean;
   bisectInProgress?: boolean;
   gpgSign?: boolean;
   signingFormat?: string;
@@ -424,6 +426,7 @@ export interface ConfirmRequest {
 export type DialogRequest =
   | { type: "open" }
   | { type: "branch" }
+  | { type: "renameBranch"; name: string }
   | { type: "tag" }
   | { type: "clone" }
   | { type: "init"; path?: string }

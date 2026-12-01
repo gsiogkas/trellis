@@ -56,7 +56,7 @@ From the file explorer, the **Edit** tab in the main pane, or the command palett
 
 Pick a view from the left rail.
 
-- **Branches**: click to check out. **New branch** can switch immediately. Delete is refused for the branch you are on.
+- **Branches**: click to check out. **New branch** can switch immediately. Context menu: Rename, Rebase onto…, Delete (refused for the branch you are on).
 - **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.
 - **Stashes**: Stash, Stash +untracked, Snapshot (keeps WIP), Apply/Restore, Pop, Drop. Snapshot rows are labeled in the list.
 - **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
@@ -71,7 +71,7 @@ Pick a view from the left rail.
 The top toolbar is the main action strip. Size is **Settings → Toolbar size** (compact icons, comfortable labels, or large ribbon — default large):
 
 - **Fetch** / **Pull** (strategy menu) / **Push** (or **Publish**, plus push-options ▾) / **Stash** / **Pop** / **Snapshot**
-- Repo name and branch pill (opens Branches); **New branch**
+- Repo name and branch pill (opens Branches); **New branch**; **vs Upstream** when ahead/behind
 - **Open**, **Folder**, **Editor**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**, **Redo**
 
 Drag the vertical grips between the sidebar, Working copy/History column, and Diff to resize panes. In History, drag the grip above the commit detail to resize that block.
@@ -88,7 +88,11 @@ Toolbar actions light up in the accent color when they can run, and stay muted/d
 
 **Undo** / **Redo** walk the action stack (stage/unstage/discard/stash/snapshot, merges, cherry-picks, commits, branch switches). Soft-undo of the latest commit remains available when the stack is empty.
 
-On the **Timeline**, drag a commit to cherry-pick, Alt-drop to rebase onto, Shift-drop to create a branch, drag a branch chip onto HEAD to merge, or drop the tip onto its parent to squash.
+**vs Upstream** (and **Diff vs upstream** in the palette) loads `upstream…HEAD` into the History file list and Diff pane. Clear it by returning to Working copy.
+
+While a merge or cherry-pick is paused, the Changes panel shows Continue / Abort (rebase and bisect keep their own banners).
+
+On the **Timeline**, drag a commit to cherry-pick, Alt-drop to rebase onto, Shift-drop to create a branch, drag a branch chip onto HEAD to merge, or drop the tip onto its parent to squash. Right-click a file in a selected commit to **Restore this version** into the worktree.
 
 Ahead and behind counts sit on the branch pill when an upstream exists.
 

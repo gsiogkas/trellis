@@ -69,6 +69,12 @@ pub fn diff(repo: &str, rev: Option<&str>, path: Option<&str>, staged: bool) -> 
     Ok(raw_diff(repo, rev, path, staged)?.view())
 }
 
+pub fn diff_range(repo: &str, base: &str, tip: &str, path: Option<&str>) -> Result<Diff> {
+    let git = Git::open(repo)?;
+    let out = git.diff_range_out(base, tip, path)?;
+    Ok(diffparse::parse_diff(&out.stdout, out.truncated).view())
+}
+
 pub(crate) fn raw_diff(
     repo: &str,
     rev: Option<&str>,
@@ -82,6 +88,10 @@ pub(crate) fn raw_diff(
 
 pub fn commit_files(repo: &str, rev: &str) -> Result<Vec<CommitFile>> {
     Git::open(repo)?.commit_files(rev)
+}
+
+pub fn range_files(repo: &str, base: &str, tip: &str) -> Result<Vec<CommitFile>> {
+    Git::open(repo)?.range_files(base, tip)
 }
 
 pub fn list_files(repo: &str, query: &str, limit: u64) -> Result<FileList> {
@@ -200,6 +210,8 @@ impl Git {
             conflicted: false,
             rebase_in_progress: self.path().join(".git").join("rebase-merge").is_dir()
                 || self.path().join(".git").join("rebase-apply").is_dir(),
+            merge_in_progress: self.path().join(".git").join("MERGE_HEAD").is_file(),
+            cherry_pick_in_progress: self.path().join(".git").join("CHERRY_PICK_HEAD").is_file(),
             bisect_in_progress: crate::bisect::in_progress(self.path()),
             gpg_sign: self
                 .run_allow(&["config", "--get", "--type=bool", "commit.gpgsign"], &[0, 1], 8_000)
@@ -608,6 +620,41 @@ impl Git {
             &hash,
         ])?;
         Ok(parse_name_status(&out.stdout))
+    }
+
+    fn range_files(&self, base: &str, tip: &str) -> Result<Vec<CommitFile>> {
+        let left = self.verify_rev(base)?;
+        let right = self.verify_rev(tip)?;
+        let range = format!("{left}...{right}");
+        let out = self.run(&["diff", "--name-status", "-z", &range])?;
+        Ok(parse_name_status(&out.stdout))
+    }
+
+    fn diff_range_out(
+        &self,
+        base: &str,
+        tip: &str,
+        path: Option<&str>,
+    ) -> Result<crate::gitcmd::GitOut> {
+        if let Some(path) = path {
+            crate::gitcmd::check_rel_path(path)?;
+        }
+        let left = self.verify_rev(base)?;
+        let right = self.verify_rev(tip)?;
+        let range = format!("{left}...{right}");
+        let mut args = vec![
+            "diff".to_string(),
+            "--no-ext-diff".into(),
+            "--no-color".into(),
+            "-U3".into(),
+            range,
+        ];
+        if let Some(path) = path {
+            args.push("--".into());
+            args.push(path.to_string());
+        }
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.run_allow(&refs, &[0], 500_000)
     }
 
     fn list_tree(&self, path: &str) -> Result<Vec<TreeEntry>> {

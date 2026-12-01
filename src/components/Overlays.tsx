@@ -20,6 +20,7 @@ import {
   openRepo,
   openTerminal,
   openTimeline,
+  openUpstreamDiff,
   setEditorPlacement,
   setPullMode,
   setToolbarSize,
@@ -264,6 +265,12 @@ function commands(): Action[] {
     { id: "unstage", label: "Unstage all", needsRepo: true, run: () => void unstageAllChanges() },
     { id: "commit", label: "Commit", hint: "Ctrl+Enter", needsRepo: true, run: () => void commitNow() },
     { id: "branch", label: "Create branch", needsRepo: true, run: () => setDialog({ type: "branch" }) },
+    {
+      id: "diff-upstream",
+      label: "Diff vs upstream",
+      needsRepo: true,
+      run: () => void openUpstreamDiff(),
+    },
     { id: "worktree", label: "Add worktree", needsRepo: true, run: () => setDialog({ type: "worktree" }) },
     { id: "tag", label: "Create tag", needsRepo: true, run: () => setDialog({ type: "tag" }) },
     { id: "edit", label: "Edit file", needsRepo: true, run: () => openEditor(state.selectedPath ?? undefined) },
@@ -416,6 +423,9 @@ function Dialogs() {
             </Show>
             <Show when={current().type === "branch"}>
               <BranchForm />
+            </Show>
+            <Show when={current().type === "renameBranch"}>
+              <RenameBranchForm name={renameBranchName(current())} />
             </Show>
             <Show when={current().type === "tag"}>
               <TagForm />
@@ -600,6 +610,44 @@ function BranchForm() {
         </button>
         <button class="btn primary" type="submit">
           Create
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function RenameBranchForm(props: { name: string }) {
+  const [name, setName] = createSignal(props.name);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = name().trim();
+        if (!next || next === props.name) {
+          setDialog(null);
+          return;
+        }
+        setDialog(null);
+        void runOp("Renaming branch", () =>
+          rpc("renameBranch", { repo: state.repo, oldName: props.name, newName: next }),
+        );
+      }}
+    >
+      <h2>Rename branch</h2>
+      <p class="hint">
+        Renames <span class="mono">{props.name}</span>
+        {props.name === state.summary?.branch ? " (current branch)" : ""}.
+      </p>
+      <label>
+        New name
+        <input value={name()} onInput={(event) => setName(event.currentTarget.value)} />
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" onClick={() => setDialog(null)}>
+          Cancel
+        </button>
+        <button class="btn primary" type="submit">
+          Rename
         </button>
       </div>
     </form>
@@ -1387,6 +1435,10 @@ function editorPath(request: { type: string; path?: string }) {
 
 function initPath(request: { type: string; path?: string }) {
   return request.type === "init" ? request.path : undefined;
+}
+
+function renameBranchName(request: { type: string; name?: string }) {
+  return request.type === "renameBranch" ? request.name ?? "" : "";
 }
 
 function rebaseOnto(request: { type: string; onto?: string }) {

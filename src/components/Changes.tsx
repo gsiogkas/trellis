@@ -10,6 +10,7 @@ import {
   openEditor,
   runOp,
   selectPath,
+  selectWorkingCopy,
   setCommitBody,
   setCommitSubject,
   setDialog,
@@ -120,7 +121,7 @@ export function Changes() {
   }
 
   function commitFileMenuItems(file: CommitFile): ContextMenuItem[] {
-    return [
+    const items: ContextMenuItem[] = [
       {
         id: "diff",
         label: "View diff",
@@ -142,6 +143,26 @@ export function Changes() {
         },
       },
     ];
+    const rev = state.selectedCommit;
+    if (rev && !state.compareBase) {
+      items.push({ id: "sep-restore", label: "", separator: true });
+      items.push({
+        id: "restore",
+        label: "Restore this version…",
+        run: () =>
+          ask({
+            title: `Restore ${file.path} from ${rev.slice(0, 7)}?`,
+            body: "Replaces the worktree and index for this path with the selected revision.",
+            label: "Restore",
+            danger: true,
+            run: () =>
+              runOp("Restoring path", () =>
+                rpc("restoreFromRev", { repo: state.repo, rev, paths: [file.path] }),
+              ),
+          }),
+      });
+    }
+    return items;
   }
 
   return (
@@ -198,6 +219,75 @@ export function Changes() {
               }
             >
               Abort
+            </button>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={state.summary?.mergeInProgress && !state.summary?.rebaseInProgress}>
+        <div class="banner rebase-banner">
+          <strong>Merge in progress</strong>
+          <div class="row-actions">
+            <button class="mini" type="button" onClick={() => void runOp("Continuing merge", () => rpc("mergeContinue", { repo: state.repo }))}>
+              Continue
+            </button>
+            <button
+              class="mini"
+              type="button"
+              onClick={() =>
+                ask({
+                  title: "Abort merge?",
+                  body: "Returns the branch to the state before the merge started.",
+                  label: "Abort",
+                  danger: true,
+                  run: () => runOp("Aborting merge", () => rpc("mergeAbort", { repo: state.repo })),
+                })
+              }
+            >
+              Abort
+            </button>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={state.summary?.cherryPickInProgress && !state.summary?.rebaseInProgress}>
+        <div class="banner rebase-banner">
+          <strong>Cherry-pick in progress</strong>
+          <div class="row-actions">
+            <button
+              class="mini"
+              type="button"
+              onClick={() => void runOp("Continuing cherry-pick", () => rpc("cherryPickContinue", { repo: state.repo }))}
+            >
+              Continue
+            </button>
+            <button
+              class="mini"
+              type="button"
+              onClick={() =>
+                ask({
+                  title: "Abort cherry-pick?",
+                  body: "Returns the branch to the state before the cherry-pick started.",
+                  label: "Abort",
+                  danger: true,
+                  run: () => runOp("Aborting cherry-pick", () => rpc("cherryPickAbort", { repo: state.repo })),
+                })
+              }
+            >
+              Abort
+            </button>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={state.compareBase && state.compareTip}>
+        <div class="banner rebase-banner">
+          <strong>
+            Comparing {state.compareBase}…{state.compareTip}
+          </strong>
+          <div class="row-actions">
+            <button class="mini" type="button" onClick={() => selectWorkingCopy()}>
+              Clear
             </button>
           </div>
         </div>

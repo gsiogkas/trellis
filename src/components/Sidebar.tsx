@@ -81,6 +81,11 @@ export function Sidebar() {
           label: "Rebase onto…",
           run: () => setDialog({ type: "rebase", onto: branch.name }),
         },
+        {
+          id: "rename",
+          label: "Rename…",
+          run: () => setDialog({ type: "renameBranch", name: branch.name }),
+        },
         { id: "sep", label: "", separator: true },
         {
           id: "delete",

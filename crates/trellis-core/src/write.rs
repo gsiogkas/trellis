@@ -219,6 +219,53 @@ pub fn delete_branch(repo: &str, name: &str, force: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn rename_branch(repo: &str, old_name: &str, new_name: &str) -> Result<()> {
+    check_ref_name(old_name)?;
+    check_ref_name(new_name)?;
+    if old_name == new_name {
+        return Ok(());
+    }
+    Git::open(repo)?.run(&["branch", "-m", old_name, new_name])?;
+    Ok(())
+}
+
+pub fn restore_from_rev(repo: &str, rev: &str, paths: &[String]) -> Result<()> {
+    let git = Git::open(repo)?;
+    let hash = git.verify_commit(rev)?;
+    let paths = require_paths(paths)?;
+    let mut args = vec![
+        "restore".to_string(),
+        format!("--source={hash}"),
+        "--worktree".into(),
+        "--staged".into(),
+        "--".into(),
+    ];
+    args.extend(paths);
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    git.run(&refs)?;
+    Ok(())
+}
+
+pub fn merge_abort(repo: &str) -> Result<String> {
+    let out = Git::open(repo)?.run(&["merge", "--abort"])?;
+    Ok(combined(&out))
+}
+
+pub fn merge_continue(repo: &str) -> Result<String> {
+    let out = Git::open(repo)?.run(&["merge", "--continue"])?;
+    Ok(combined(&out))
+}
+
+pub fn cherry_pick_abort(repo: &str) -> Result<String> {
+    let out = Git::open(repo)?.run(&["cherry-pick", "--abort"])?;
+    Ok(combined(&out))
+}
+
+pub fn cherry_pick_continue(repo: &str) -> Result<String> {
+    let out = Git::open(repo)?.run(&["cherry-pick", "--continue"])?;
+    Ok(combined(&out))
+}
+
 pub fn detach(repo: &str, rev: &str) -> Result<()> {
     let git = Git::open(repo)?;
     let hash = git.verify_commit(rev)?;
@@ -980,6 +1027,42 @@ mod tests {
         assert_eq!(sides.theirs.as_deref(), Some("feature\n"));
         conflict_resolve(&root, "a.txt", "merged\n").unwrap();
         assert!(!status(&root).unwrap().has_conflicts());
+    }
+
+    #[test]
+    fn renames_a_local_branch() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        create_branch(&root, "feature", None, true).unwrap();
+        assert_eq!(
+            read::summary(&root).unwrap().branch.as_deref(),
+            Some("feature")
+        );
+        rename_branch(&root, "feature", "topic").unwrap();
+        assert_eq!(
+            read::summary(&root).unwrap().branch.as_deref(),
+            Some("topic")
+        );
+        switch_branch(&root, "main").unwrap();
+        delete_branch(&root, "topic", false).unwrap();
+    }
+
+    #[test]
+    fn restores_a_path_from_an_older_revision() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        let first = read::summary(&root).unwrap().head.expect("head");
+        std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
+        repo.commit_all("second");
+        restore_from_rev(&root, &first, &["a.txt".into()]).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(repo.path.join("a.txt")).unwrap(),
+            "one\n"
+        );
     }
 
     #[test]

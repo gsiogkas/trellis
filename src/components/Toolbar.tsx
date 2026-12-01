@@ -7,6 +7,7 @@ import {
   ask,
   draftMessage,
   openTerminal,
+  openUpstreamDiff,
   performRedo,
   performUndo,
   refresh,
@@ -193,6 +194,20 @@ export function Toolbar() {
           title="Create a branch"
           ready
           onClick={() => setDialog({ type: "branch" })}
+        />
+        <ToolBtn
+          icon="history"
+          label="vs Upstream"
+          showLabel={showLabels()}
+          iconSize={iconSize()}
+          title={
+            hasUpstream()
+              ? `Diff ${state.summary?.upstream}…HEAD`
+              : "No upstream configured"
+          }
+          ready={hasUpstream() && ((state.summary?.ahead ?? 0) > 0 || (state.summary?.behind ?? 0) > 0)}
+          disabled={!hasUpstream()}
+          onClick={() => void openUpstreamDiff()}
         />
       </div>
 

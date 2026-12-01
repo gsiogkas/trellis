@@ -112,6 +112,8 @@ export const [state, setState] = createStore({
   filesLoading: false,
   fileHits: null as FileList | null,
   selectedCommit: null as string | null,
+  compareBase: null as string | null,
+  compareTip: null as string | null,
   selectedPath: null as string | null,
   diffStaged: false,
   diff: null as Diff | null,
@@ -227,6 +229,8 @@ export function bindEffects() {
     const repo = state.repo;
     const path = state.selectedPath;
     const rev = state.selectedCommit;
+    const compareBase = state.compareBase;
+    const compareTip = state.compareTip;
     const staged = state.diffStaged;
     const mode = state.centerMode;
     state.diffNonce;
@@ -247,7 +251,7 @@ export function bindEffects() {
     const gen = ++diffGen;
     if (mode === "blame") {
       setState({ blameLoading: true, diffLoading: false, diff: null, imageDiff: null, imageDiffLoading: false });
-      rpc<Blame>("blame", { repo, path, rev })
+      rpc<Blame>("blame", { repo, path, rev: compareTip ?? rev })
         .then((blame) => {
           if (gen === diffGen) setState({ blame, blameLoading: false });
         })
@@ -259,7 +263,11 @@ export function bindEffects() {
       return;
     }
     setState({ diffLoading: true, blame: null, blameLoading: false });
-    rpc<Diff>("diff", { repo, path, rev, staged: rev ? false : staged })
+    const diffReq =
+      compareBase && compareTip
+        ? rpc<Diff>("diffRange", { repo, base: compareBase, tip: compareTip, path })
+        : rpc<Diff>("diff", { repo, path, rev, staged: rev ? false : staged });
+    diffReq
       .then((diff) => {
         if (gen === diffGen) setState({ diff, diffLoading: false });
       })
@@ -268,7 +276,7 @@ export function bindEffects() {
         setState({ diff: null, diffLoading: false });
         toast(errorText(error), "error");
       });
-    if (isImagePath(path)) {
+    if (isImagePath(path) && !(compareBase && compareTip)) {
       setState({ imageDiffLoading: true, imageDiff: null });
       rpc<ImageDiff>("imageDiff", { repo, path, rev, staged: rev ? false : staged })
         .then((imageDiff) => {
@@ -792,12 +800,49 @@ export function selectWorkingCopy() {
   setState({
     workspaceMode: "work",
     selectedCommit: null,
+    compareBase: null,
+    compareTip: null,
     commitFiles: [],
     filesLoading: false,
     selectedPath: null,
     diffStaged: false,
     centerMode: state.centerMode === "terminal" ? "terminal" : "diff",
   });
+}
+
+export function clearCompare() {
+  setState({ compareBase: null, compareTip: null });
+}
+
+export async function openUpstreamDiff() {
+  if (!state.repo || !state.summary?.upstream) {
+    toast("No upstream to compare", "error");
+    return;
+  }
+  const repo = state.repo;
+  const base = state.summary.upstream;
+  const tip = "HEAD";
+  setState({
+    workspaceMode: "history",
+    selectedCommit: null,
+    compareBase: base,
+    compareTip: tip,
+    filesLoading: true,
+    centerMode: "diff",
+  });
+  try {
+    const files = await rpc<CommitFile[]>("rangeFiles", { repo, base, tip });
+    setState({
+      commitFiles: files,
+      filesLoading: false,
+      selectedPath: files[0]?.path ?? null,
+      diffStaged: false,
+    });
+    if (files.length === 0) toast("Already in sync with upstream");
+  } catch (error) {
+    setState({ filesLoading: false, compareBase: null, compareTip: null });
+    toast(errorText(error), "error");
+  }
 }
 
 export async function selectCommit(hash: string) {
@@ -812,6 +857,8 @@ export async function selectCommit(hash: string) {
   setState({
     workspaceMode: "history",
     selectedCommit: hash,
+    compareBase: null,
+    compareTip: null,
     selectedPath: null,
     diffStaged: false,
     commitFiles: [],

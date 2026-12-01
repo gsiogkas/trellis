@@ -1,21 +1,16 @@
 # Trellis
 
-A fast, cross-platform Git client for macOS, Windows, and Linux. Graph-first and dense, in the spirit of Fork, without locking you to one operating system.
+A dense, graph-first Git client in the spirit of Fork. **Linux is the primary platform** — day-to-day development, packaging, and installs are aimed at Arch / CachyOS and other modern Linux desktops.
 
-**Version 0.23.0** is a working client for everyday Git. See [docs/roadmap.md](docs/roadmap.md) for the full feature list and what is still ahead.
+macOS and Windows builds are supported in the Tauri toolchain (howto below). **Public release binaries are TBD** — until then, run from source or install locally on Linux.
 
-## Install
+**Current version:** see [CHANGELOG.md](CHANGELOG.md) / `package.json`. Feature list and roadmap: [docs/roadmap.md](docs/roadmap.md).
 
-Download packaged builds from **https://github.com/cvrlab/trellis/releases** (Assets for your OS). Details: [docs/install.md](docs/install.md).
+## Install on Linux (recommended)
 
-- [Linux (AppImage)](docs/install.md#linux)
-- [macOS](docs/install.md#macos)
-- [Windows](docs/install.md#windows)
-- [Arch / local Linux package](docs/install.md#arch--local-linux-package) — install once, re-run after changes
+You need **Git** on your `PATH` (2.29+). **Git LFS** is optional.
 
-You need Git on your `PATH`; Git LFS is optional.
-
-### Arch / CachyOS (local install you can refresh)
+### Arch / CachyOS — local install you can refresh
 
 ```bash
 git clone https://github.com/cvrlab/trellis.git
@@ -25,13 +20,22 @@ npm run install:local    # → ~/.local; re-run after code changes
 # or: npm run install:arch   # pacman package into /usr
 ```
 
-Then launch `trellis` or use the desktop entry. No need to keep `tauri dev` open for daily use.
+Then launch `trellis` or use the desktop entry. No need to leave `tauri dev` open for daily use. Details: [docs/install.md](docs/install.md#arch--local-linux-package).
 
-## Run from source
+### Build a Linux bundle
 
-Requirements: Node.js 22+, Rust stable, and Git on your `PATH`. A Linux desktop *build* also needs WebKitGTK 4.1.
+```bash
+npm install
+npm run tauri -- build
+```
 
-Desktop (live reload while hacking UI/Rust):
+Artifacts land under `src-tauri/target/release/bundle/` (AppImage / deb when configured).
+
+Packaged GitHub Releases (AppImage downloads) are **TBD**.
+
+## Run from source (Linux)
+
+Requirements: Node.js 22+, Rust stable, Git on `PATH`, and WebKitGTK 4.1 for desktop builds.
 
 ```bash
 npm install
@@ -48,11 +52,35 @@ npm run dev
 
 Open `http://127.0.0.1:1420`, paste a repository folder, and choose **Open**. The API listens on `127.0.0.1:4737`.
 
-Day-to-day use: [docs/usage.md](docs/usage.md). Features and roadmap: [docs/roadmap.md](docs/roadmap.md). Architecture: [docs/architecture.md](docs/architecture.md). Assist: [docs/ai.md](docs/ai.md). Building: [docs/development.md](docs/development.md). Releasing / updates: [docs/releasing.md](docs/releasing.md). Large repos: [docs/large-repos.md](docs/large-repos.md).
+## Windows and macOS (howto)
+
+Trellis is a Tauri 2 app, so the same tree builds on Win/Mac when the host toolchain is present. **Signed public installers are TBD.**
+
+| Host | Build | Notes |
+| --- | --- | --- |
+| Windows | `pwsh -File .\scripts\windows\Build-Msi.ps1` or `npm run tauri build` | VS Build Tools + WebView2 |
+| macOS | `bash scripts/macos/build-dmg.sh` or `npm run tauri build` | Xcode / Apple toolchain; Apple Silicon vs Intel targets as usual |
+
+Dev loop on either OS: `npm install && npm run tauri dev`. Full dependency notes: [docs/development.md](docs/development.md). Installer / AppImage / `.app` layout: [docs/install.md](docs/install.md#windows--macos-howto).
+
+Cross-building from Linux to Win/Mac is not the supported path — build on the target OS (or a matching VM/CI runner).
+
+## Docs
+
+| Doc | What |
+| --- | --- |
+| [docs/usage.md](docs/usage.md) | Day-to-day UI |
+| [docs/roadmap.md](docs/roadmap.md) | Shipped features + roadmap |
+| [docs/architecture.md](docs/architecture.md) | Layout of the crates / UI |
+| [docs/ai.md](docs/ai.md) | Offline assist + optional model |
+| [docs/development.md](docs/development.md) | Build dependencies |
+| [docs/install.md](docs/install.md) | Linux install + Win/Mac howto |
+| [docs/releasing.md](docs/releasing.md) | Maintainer release/signing (**public feed TBD**) |
+| [docs/large-repos.md](docs/large-repos.md) | Large-repo tips |
 
 ## Versioning
 
-Semantic versions, annotated tags (`v0.23.0`). See [CHANGELOG.md](CHANGELOG.md).
+Semantic versions, annotated tags (`v0.30.0`). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

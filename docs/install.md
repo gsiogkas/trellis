@@ -1,88 +1,18 @@
 # Install Trellis
 
-Packaged desktop builds ship for **Linux**, **macOS**, and **Windows**. You need **Git** on your `PATH` (2.29 or newer). **Git LFS** is optional; without it the LFS sidebar reports that LFS is missing.
+**Linux is the primary platform.** The usual path is a local Arch/CachyOS install from this tree (or `tauri build` on any Linux desktop).
 
-Auto-update works only in these packaged apps (Settings → Check for updates). Building from source is covered in [development.md](development.md). Publishing signed installers is covered in [releasing.md](releasing.md).
+**Public GitHub Release assets (AppImage / `.dmg` / NSIS) are TBD.** Until they appear, do not expect downloadable installers on the Releases page — build or install from source instead.
 
-## Where to download
+You need **Git** on your `PATH` (2.29 or newer). **Git LFS** is optional; without it the LFS sidebar reports that LFS is missing.
 
-Release binaries are published on GitHub:
-
-**https://github.com/cvrlab/trellis/releases**
-
-1. Open the latest release (or a specific version tag such as `v0.20.1`).
-2. Under **Assets**, download the file for your OS and CPU (see below).
-3. Do **not** download source archives (`.zip` / `.tar.gz` of the repo) unless you intend to [build from source](#from-source-all-platforms).
-
-| Platform | Typical asset name | Notes |
-| --- | --- | --- |
-| Linux x86_64 | `Trellis_*_amd64.AppImage` | Make executable, then run |
-| macOS Apple Silicon | `Trellis_*.dmg` or `Trellis.app.tar.gz` | Prefer `aarch64` / arm64 builds |
-| macOS Intel | `Trellis_*.dmg` or `Trellis.app.tar.gz` | Prefer `x64` / x86_64 when listed |
-| Windows x64 | `Trellis_*_x64-setup.exe` | NSIS installer; MSI may also appear |
-
-Checksum or signature sidecars (`.sig`) are for the updater and release verification — end users normally only need the installer / AppImage / app bundle itself.
-
-If the Releases page has no assets yet, builds are not published for that tag; use [from source](#from-source-all-platforms) or wait for a release that includes binaries.
-
-## Build installers locally
-
-```powershell
-# Windows NSIS / MSI-style bundle (VS Build Tools + WebView2)
-pwsh -File .\scripts\windows\Build-Msi.ps1
-```
-
-```bash
-# macOS .app / .dmg
-bash scripts/macos/build-dmg.sh
-```
-
-```bash
-# Linux AppImage / deb (from a Linux host)
-npm run tauri -- build
-```
-
-Artifacts land under `src-tauri/target/release/bundle/`.
+Auto-update is wired for packaged apps ([releasing.md](releasing.md)); the public update feed is also **TBD**.
 
 ## Linux
 
-1. Download the AppImage from the [releases page](https://github.com/cvrlab/trellis/releases).
-2. Make it executable and run it (from the directory where you saved the file):
+### Arch / local Linux package
 
-```bash
-chmod +x Trellis_*.AppImage
-./Trellis_*.AppImage
-```
-
-No root install is required. On some distributions you may need FUSE / AppImage runtime support; if the AppImage fails to start, check your distro’s AppImage notes or extract it with `--appimage-extract` as a fallback.
-
-WebKitGTK is bundled for the AppImage path; you do not need a separate desktop WebKit package to *run* the AppImage (you do need it to *build* from source — see [development.md](development.md)).
-
-## macOS
-
-1. Download the macOS build for your chip from the [releases page](https://github.com/cvrlab/trellis/releases) (`aarch64` for Apple Silicon, `x86_64` for Intel when provided).
-2. Open the disk image if present, then drag **Trellis** into Applications (or unpack the `.tar.gz` and move the `.app`).
-3. On first launch, if Gatekeeper blocks an unsigned or ad-hoc signed build: right-click the app → **Open**, or allow it under **System Settings → Privacy & Security**.
-
-Trellis does not require admin rights for a normal Applications install by the current user.
-
-## Windows
-
-1. Download the NSIS installer (`*-setup.exe`) from the [releases page](https://github.com/cvrlab/trellis/releases).
-2. Run it. By default Trellis installs for the **current user** under `%LOCALAPPDATA%` — **no Administrator / UAC prompt**.
-3. Start Trellis from the Start menu shortcut.
-
-A system-wide (`perMachine`) install would need admin rights; Trellis does not use that mode unless the release config is changed.
-
-## After install
-
-- Open a repository folder (Browse in the desktop app, or paste a path).
-- If the folder is not a Git repo, Trellis offers to initialize it.
-- Optional: install [Git LFS](https://git-lfs.com/) for the LFS sidebar (track / lock / pull / push).
-
-## Arch / local Linux package
-
-If you develop on Arch (or CachyOS / EndeavourOS / Manjaro), you can install a normal desktop app and refresh it whenever the tree changes — no need to leave `tauri dev` running.
+If you develop on Arch (or CachyOS / EndeavourOS / Manjaro), install a normal desktop app and refresh it whenever the tree changes — no need to leave `tauri dev` running.
 
 **User install** (recommended for day-to-day; no root):
 
@@ -93,9 +23,9 @@ npm install
 npm run install:local
 ```
 
-That builds a release binary and installs into `~/.local` (`bin/trellis`, a `.desktop` entry, and an icon). Ensure `~/.local/bin` is on your `PATH`, then start **Trellis** from the app menu (search “Trellis”) or run `trellis`.
+That builds a release binary and installs into `~/.local` (`bin/trellis`, a `.desktop` entry, and an icon). Ensure `~/.local/bin` is on your `PATH`, then start **Trellis** from the app menu or run `trellis`.
 
-After you pull or edit code, update the installed app with the same command:
+After you pull or edit code:
 
 ```bash
 npm run install:local
@@ -116,9 +46,71 @@ This runs `makepkg -si` with `packaging/arch/PKGBUILD`. Re-run after changes to 
 
 Runtime dependency: `webkit2gtk-4.1` (and the usual GTK stack). Build deps are listed in the PKGBUILD.
 
-## From source (all platforms)
+### Linux AppImage / deb (local)
 
-Clone the repository anywhere, then build from that directory:
+```bash
+npm install
+npm run tauri -- build
+```
+
+Artifacts land under `src-tauri/target/release/bundle/`. For an AppImage:
+
+```bash
+chmod +x src-tauri/target/release/bundle/appimage/Trellis_*.AppImage
+./src-tauri/target/release/bundle/appimage/Trellis_*.AppImage
+```
+
+WebKitGTK is needed to *build*; a bundled AppImage typically does not need a separate desktop WebKit package to *run*. See [development.md](development.md) for distro packages.
+
+## Windows / macOS howto
+
+Trellis builds with Tauri 2 on Windows and macOS. Use a native host (or VM) with the usual desktop toolchain. **Published installers are TBD** — these steps produce local artifacts only.
+
+### Windows
+
+1. Install [VS Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (C++ workload), [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), Node.js 22+, Rust stable, and Git.
+2. Clone the repo, then either:
+
+```powershell
+npm install
+npm run tauri build
+```
+
+or the helper script:
+
+```powershell
+pwsh -File .\scripts\windows\Build-Msi.ps1
+```
+
+3. Run the NSIS / MSI-style bundle from `src-tauri\target\release\bundle\`. Default layout installs for the **current user** (no admin) when using the standard NSIS config.
+
+Dev loop: `npm run tauri dev`.
+
+### macOS
+
+1. Install Xcode (or CLT), Node.js 22+, Rust stable, and Git.
+2. Clone the repo, then either:
+
+```bash
+npm install
+npm run tauri build
+```
+
+or:
+
+```bash
+bash scripts/macos/build-dmg.sh
+```
+
+3. Open the `.dmg` / `.app` under `src-tauri/target/release/bundle/`. Gatekeeper may require right-click → **Open** for unsigned or ad-hoc signed local builds.
+
+Dev loop: `npm run tauri dev`. Prefer building on the same CPU (Apple Silicon vs Intel) you intend to run.
+
+### Cross-building
+
+Building Windows or macOS artifacts from a Linux host is **not** the supported workflow. Use a Windows or macOS machine / CI runner.
+
+## From source (all platforms)
 
 ```bash
 git clone https://github.com/cvrlab/trellis.git
@@ -127,6 +119,16 @@ npm install
 npm run tauri build
 ```
 
-Artifacts land under `src-tauri/target/release/bundle/` (AppImage, macOS bundle, NSIS/MSI). Dev loop: `npm run tauri dev`. See [development.md](development.md) for OS build dependencies.
+Artifacts: `src-tauri/target/release/bundle/`. Dev: `npm run tauri dev`. OS build dependencies: [development.md](development.md).
 
-On Linux only, prefer `npm run install:local` (above) when you want an installed app instead of an AppImage.
+On Linux, prefer `npm run install:local` when you want an installed app instead of an AppImage.
+
+## After install
+
+- Open a repository folder (Browse in the desktop app, or paste a path).
+- If the folder is not a Git repo, Trellis offers to initialize it.
+- Optional: install [Git LFS](https://git-lfs.com/) for the LFS sidebar (track / lock / pull / push).
+
+## Releases TBD
+
+When public release assets ship, this page will list the download table (AppImage / `.dmg` / NSIS) and checksum notes. Until then, treat GitHub Releases as tags + source only unless assets clearly appear for a given version.

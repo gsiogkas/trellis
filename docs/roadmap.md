@@ -12,11 +12,11 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | Edit | Framed editor with lightweight syntax coloring; modal optional in Settings |
 | Terminal | Non-interactive command runner; Open system terminal / folder / VS Code |
 | Changes | Conflict merge editor, Staged / Unstaged / Untracked, multi-select, summary + body, auto-suggested messages |
-| Refs | Branches, tags, stashes, remotes, worktrees, reflog, submodules; left-panel list filter |
+| Refs | Branches (switch / rename / delete), tags, stashes + WIP snapshots, remotes, worktrees, reflog, submodules; left-panel list filter |
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |
-| Ops | Open / clone / init, fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, undo/redo stack (stage/discard/stash/merge), WIP snapshots, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
+| Ops | Open / clone / init, fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, merge/cherry-pick abort+continue, undo/redo stack (stage/discard/stash/merge), WIP snapshots, restore path from revision, diff vs upstream, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
 | Profiles | Saved Git identity profiles (name/email, local or global) |
 | Keys | Dense shortcuts (commit, commit+push, branch, stash, fetch/push, undo/redo, open external) |
 | Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |
