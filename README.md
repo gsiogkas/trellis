@@ -22,16 +22,26 @@ npm run install:local    # → ~/.local; re-run after code changes
 
 Then launch `trellis` or use the desktop entry. No need to leave `tauri dev` open for daily use. Details: [docs/install.md](docs/install.md#arch--local-linux-package).
 
-### Build a Linux bundle
+### AppImage (portable)
 
 ```bash
 npm install
-npm run tauri -- build
+npm run package:appimage
 ```
 
-Artifacts land under `src-tauri/target/release/bundle/` (AppImage / deb when configured).
+Writes `artifacts/Trellis_*.AppImage` (and the Tauri bundle path). Needs WebKitGTK 4.1 plus AppImage tooling (`patchelf`; Tauri pulls `appimagetool` / linuxdeploy as needed). On Arch / CachyOS: `webkit2gtk-4.1 librsvg patchelf` and a normal build toolchain.
 
-Packaged GitHub Releases (AppImage downloads) are **TBD**.
+### Flatpak (user install)
+
+```bash
+npm install
+npm run package:flatpak          # build + flatpak-builder --user --install
+npm run package:flatpak -- --bundle   # also export artifacts/*.flatpak
+```
+
+Requires `flatpak`, `flatpak-builder`, and Flathub `org.gnome.Platform//47` + Sdk. Host **Git** (and optional `gh` / `git-lfs`) run via shims (`flatpak-spawn --host`). Home directory is visible to open repos. Launch: `flatpak run dev.cvrlab.trellis`.
+
+Public GitHub Release assets remain **TBD**.
 
 ## Run from source (Linux)
 

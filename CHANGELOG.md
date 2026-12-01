@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.1
+
+- Linux packaging: `npm run package:appimage` and `npm run package:flatpak` (host-git shims, home filesystem); docs are Linux-first.
+- Clear stale selections so actions deactivate: toggle-off for commit/file clicks, drop diff line picks when the diff context changes, prune change multi-select on refresh.
+
 ## 0.30.0
 
 - Rename branch from the Branches context menu.

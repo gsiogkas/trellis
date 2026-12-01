@@ -467,6 +467,11 @@ export async function refresh(options: { silent?: boolean } = {}) {
       /* stamp is best-effort for auto-refresh */
     }
     if (state.repo !== repo) return;
+    const livePaths = new Set(snap.status.files.map((file) => file.path));
+    const nextPicks: Record<string, true> = {};
+    for (const path of Object.keys(state.changePicks)) {
+      if (livePaths.has(path) && state.changePicks[path]) nextPicks[path] = true;
+    }
     setState({
       summary: snap.summary,
       status: snap.status,
@@ -476,6 +481,7 @@ export async function refresh(options: { silent?: boolean } = {}) {
       remotes: snap.remotes,
       stashes: snap.stashes,
       selectedPath: selectedStillThere ? state.selectedPath : null,
+      changePicks: nextPicks,
       watchToken,
     });
     if (state.selectedCommit) {
@@ -806,6 +812,7 @@ export function selectWorkingCopy() {
     filesLoading: false,
     selectedPath: null,
     diffStaged: false,
+    changePicks: {},
     centerMode: state.centerMode === "terminal" ? "terminal" : "diff",
   });
 }
@@ -846,6 +853,19 @@ export async function openUpstreamDiff() {
 }
 
 export async function selectCommit(hash: string) {
+  if (state.selectedCommit === hash) {
+    // Clicking the active commit again clears the selection and commit actions.
+    setState({
+      selectedCommit: null,
+      compareBase: null,
+      compareTip: null,
+      commitFiles: [],
+      filesLoading: false,
+      selectedPath: null,
+      ghostBranch: null,
+    });
+    return;
+  }
   // Keep Diff/Blame/Edit/Terminal if the user is already reading a file surface;
   // otherwise prefer the wide Timeline canvas in History.
   const nextMode =
@@ -889,7 +909,21 @@ async function loadCommitFiles(hash: string) {
 }
 
 export function selectPath(path: string, staged: boolean) {
+  if (state.selectedPath === path && state.diffStaged === staged) {
+    // Clicking the active file again clears the selection (Blame/Edit deactivate).
+    setState({ selectedPath: null });
+    return;
+  }
   setState({ selectedPath: path, diffStaged: staged });
+}
+
+export function clearPathSelection() {
+  setState({ selectedPath: null });
+}
+
+export function clearChangePicks() {
+  if (Object.keys(state.changePicks).length === 0) return;
+  setState("changePicks", {});
 }
 
 export async function searchHistory() {

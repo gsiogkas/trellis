@@ -1,0 +1,48 @@
+# Local Flatpak for Trellis. Built from a prebuilt release binary staged by
+# scripts/package-flatpak.sh (does not compile Rust inside the SDK).
+#
+# Git / gh / git-lfs run on the host via flatpak-spawn shims under /app/bin.
+app-id: dev.cvrlab.trellis
+runtime: org.gnome.Platform
+runtime-version: "47"
+sdk: org.gnome.Sdk
+command: trellis
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=home
+  - --talk-name=org.freedesktop.Flatpak
+modules:
+  - name: trellis
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 trellis /app/bin/trellis-bin
+      - install -Dm755 trellis-wrapper.sh /app/bin/trellis
+      - install -Dm755 git-shim.sh /app/bin/git
+      - install -Dm755 gh-shim.sh /app/bin/gh
+      - install -Dm755 git-lfs-shim.sh /app/bin/git-lfs
+      - install -Dm644 dev.cvrlab.trellis.desktop /app/share/applications/dev.cvrlab.trellis.desktop
+      - install -Dm644 trellis.png /app/share/icons/hicolor/128x128/apps/dev.cvrlab.trellis.png
+      - install -Dm644 dev.cvrlab.trellis.metainfo.xml /app/share/metainfo/dev.cvrlab.trellis.metainfo.xml
+    sources:
+      - type: file
+        path: staging/trellis
+        dest-filename: trellis
+      - type: file
+        path: staging/trellis.png
+        dest-filename: trellis.png
+      - type: file
+        path: trellis-wrapper.sh
+      - type: file
+        path: git-shim.sh
+      - type: file
+        path: gh-shim.sh
+      - type: file
+        path: git-lfs-shim.sh
+      - type: file
+        path: dev.cvrlab.trellis.desktop
+      - type: file
+        path: dev.cvrlab.trellis.metainfo.xml

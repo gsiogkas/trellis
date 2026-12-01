@@ -205,8 +205,12 @@ export function Toolbar() {
               ? `Diff ${state.summary?.upstream}…HEAD`
               : "No upstream configured"
           }
-          ready={hasUpstream() && ((state.summary?.ahead ?? 0) > 0 || (state.summary?.behind ?? 0) > 0)}
-          disabled={!hasUpstream()}
+          ready={
+            hasUpstream() && ((state.summary?.ahead ?? 0) > 0 || (state.summary?.behind ?? 0) > 0)
+          }
+          disabled={
+            !hasUpstream() || ((state.summary?.ahead ?? 0) === 0 && (state.summary?.behind ?? 0) === 0)
+          }
           onClick={() => void openUpstreamDiff()}
         />
       </div>

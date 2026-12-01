@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
 import { highlightCode, languageFromPath } from "../highlight";
@@ -17,6 +17,17 @@ export function DiffPane() {
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewHeight, setViewHeight] = createSignal(400);
   const [selected, setSelected] = createSignal<Record<string, true>>({});
+
+  // Drop line picks when the diff context changes so Stage/Unstage actions deactivate.
+  createEffect(() => {
+    state.selectedPath;
+    state.selectedCommit;
+    state.diffStaged;
+    state.diffNonce;
+    state.compareBase;
+    state.compareTip;
+    setSelected({});
+  });
 
   const flat = createMemo(() => {
     const rows: FlatRow[] = [];

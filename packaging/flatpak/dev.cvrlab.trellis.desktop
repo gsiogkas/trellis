@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Trellis
+GenericName=Git client
+Comment=Fast Git client (Linux)
+Exec=trellis
+Icon=dev.cvrlab.trellis
+Terminal=false
+Categories=Development;RevisionControl;
+StartupNotify=true
+StartupWMClass=dev.cvrlab.trellis
+Keywords=git;vcs;

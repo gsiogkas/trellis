@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.cvrlab.trellis</id>
+  <name>Trellis</name>
+  <summary>Dense, graph-first Git client</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer_name>CVRLab</developer_name>
+  <description>
+    <p>
+      Trellis is a dense, graph-first Git client. This Flatpak uses the host
+      Git (and optionally gh / git-lfs) via flatpak-spawn so repositories under
+      your home directory work like a normal desktop install.
+    </p>
+  </description>
+  <launchable type="desktop-id">dev.cvrlab.trellis.desktop</launchable>
+  <url type="homepage">https://github.com/cvrlab/trellis</url>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+</component>

@@ -1,6 +1,6 @@
 {
   "name": "trellis",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "Fast cross-platform Git client",
   "type": "module",
   "scripts": {
@@ -12,6 +12,8 @@
     "server": "cargo run -p trellis-server",
     "install:local": "bash scripts/install-local-linux.sh",
     "install:arch": "bash scripts/makepkg-arch.sh",
+    "package:appimage": "bash scripts/package-appimage.sh",
+    "package:flatpak": "bash scripts/package-flatpak.sh",
     "bench:workflows": "bash scripts/bench-workflows.sh"
   },
   "license": "MIT",

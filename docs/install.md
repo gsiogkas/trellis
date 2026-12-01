@@ -46,21 +46,42 @@ This runs `makepkg -si` with `packaging/arch/PKGBUILD`. Re-run after changes to 
 
 Runtime dependency: `webkit2gtk-4.1` (and the usual GTK stack). Build deps are listed in the PKGBUILD.
 
-### Linux AppImage / deb (local)
+### AppImage (portable, local)
 
 ```bash
 npm install
-npm run tauri -- build
+npm run package:appimage
 ```
 
-Artifacts land under `src-tauri/target/release/bundle/`. For an AppImage:
+Copies the newest `Trellis_*.AppImage` to `artifacts/` (source also under `src-tauri/target/release/bundle/appimage/`). Linux bundle targets are AppImage + deb ([`src-tauri/tauri.linux.conf.json`](../src-tauri/tauri.linux.conf.json)).
+
+Build deps: WebKitGTK 4.1, `librsvg`, `patchelf`, plus whatever AppImage helper Tauri fetches. Arch / CachyOS example: `webkit2gtk-4.1 librsvg patchelf` with `base-devel`, Node, and Rust.
 
 ```bash
-chmod +x src-tauri/target/release/bundle/appimage/Trellis_*.AppImage
-./src-tauri/target/release/bundle/appimage/Trellis_*.AppImage
+chmod +x artifacts/Trellis_*.AppImage
+./artifacts/Trellis_*.AppImage
 ```
 
-WebKitGTK is needed to *build*; a bundled AppImage typically does not need a separate desktop WebKit package to *run*. See [development.md](development.md) for distro packages.
+A bundled AppImage usually does not need a separate desktop WebKit package to *run*.
+
+### Flatpak (user install, local)
+
+```bash
+npm install
+npm run package:flatpak
+# optional single-file bundle:
+npm run package:flatpak -- --bundle
+```
+
+Uses [`packaging/flatpak/dev.cvrlab.trellis.yml`](../packaging/flatpak/dev.cvrlab.trellis.yml): installs a prebuilt Trellis binary into a user Flatpak with GNOME Platform 47. Finish-args grant home filesystem + network; `/app/bin/git` (and `gh` / `git-lfs`) shim to the **host** via `flatpak-spawn --host`.
+
+Needs `flatpak`, `flatpak-builder`, and Flathub runtimes `org.gnome.Platform//47` and `org.gnome.Sdk//47` (the script tries to install them for the user).
+
+```bash
+flatpak run dev.cvrlab.trellis
+```
+
+Flathub publication is out of scope for now (releases TBD).
 
 ## Windows / macOS howto
 

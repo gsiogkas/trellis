@@ -4,6 +4,7 @@ import { relativeTime } from "../format";
 import {
   ask,
   autoDraftMessage,
+  clearChangePicks,
   commitNow,
   discardPaths,
   draftMessage,
@@ -483,7 +484,7 @@ export function Changes() {
             >
               Unstage
             </button>
-            <button class="mini" type="button" onClick={() => setState("changePicks", {})}>
+            <button class="mini" type="button" onClick={() => clearChangePicks()}>
               Clear
             </button>
           </div>

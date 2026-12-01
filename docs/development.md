@@ -50,6 +50,15 @@ npm run install:arch
 
 That runs `makepkg -si` via `packaging/arch/PKGBUILD` and installs into `/usr`. See [install.md](install.md#arch--local-linux-package).
 
+### AppImage / Flatpak packages (Linux)
+
+```bash
+npm run package:appimage   # artifacts/Trellis_*.AppImage
+npm run package:flatpak    # user Flatpak install (host git via shims)
+```
+
+`install:local` stays `--no-bundle` for fast refresh. Packaging details: [install.md](install.md).
+
 ## Tests
 
 ```bash
