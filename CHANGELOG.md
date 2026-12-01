@@ -1,8 +1,14 @@
 # Changelog
 
+## 0.30.2
+
+- Ship local Linux packages: `npm run package:appimage` (AppImage + optional `.deb` under `artifacts/`) and `npm run package:flatpak`; README / install / roadmap updated.
+- CLI path open: `trellis .` opens a Git folder or offers Initialize / Quit.
+- Ribbon auto-compacts on resize; change-list select/deselect masters; Trellis mark / name rationale docs.
+
 ## 0.30.1
 
-- Linux packaging: `npm run package:appimage` and `npm run package:flatpak` (host-git shims, home filesystem); docs are Linux-first.
+- Linux packaging scripts and Flatpak host-git shims; docs are Linux-first.
 - Clear stale selections so actions deactivate: toggle-off for commit/file clicks, drop diff line picks when the diff context changes, prune change multi-select on refresh.
 
 ## 0.30.0

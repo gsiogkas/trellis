@@ -1,6 +1,8 @@
 # Trellis
 
-A dense, graph-first Git client in the spirit of Fork. **Linux is the primary platform** — day-to-day development, packaging, and installs are aimed at Arch / CachyOS and other modern Linux desktops.
+A dense, graph-first Git client with a **modern desktop look**, shaped by best practices from **Fork**, **GitKraken**, **Tower**, and **Tauri** (dense ribbon + working-copy/history modes, timeline-first history, and a lightweight native shell). **Linux is the primary platform** — day-to-day development, packaging, and installs are aimed at Arch / CachyOS and other modern Linux desktops.
+
+**Why “Trellis”?** A garden trellis is a lattice that guides growth without hiding it. The same idea fits a Git UI: a clear frame for branches, history, and working-copy changes so the graph stays readable while you climb through it.
 
 macOS and Windows builds are supported in the Tauri toolchain (howto below). **Public release binaries are TBD** — until then, run from source or install locally on Linux.
 
@@ -20,28 +22,39 @@ npm run install:local    # → ~/.local; re-run after code changes
 # or: npm run install:arch   # pacman package into /usr
 ```
 
-Then launch `trellis` or use the desktop entry. No need to leave `tauri dev` open for daily use. Details: [docs/install.md](docs/install.md#arch--local-linux-package).
+Then launch `trellis` or use the desktop entry. From a folder:
 
-### AppImage (portable)
+```bash
+trellis .                 # open this directory if it is a Git repo
+trellis /path/to/project  # same for any path
+```
+
+If the folder is not a Git repository, Trellis asks whether to **Initialize** (`git init` with `main`) or **Quit**. Details: [docs/install.md](docs/install.md#arch--local-linux-package).
+
+### AppImage / deb (portable)
 
 ```bash
 npm install
 npm run package:appimage
+./artifacts/Trellis_*.AppImage
+./artifacts/Trellis_*.AppImage .    # open cwd if it is a Git repo
 ```
 
-Writes `artifacts/Trellis_*.AppImage` (and the Tauri bundle path). Needs WebKitGTK 4.1 plus AppImage tooling (`patchelf`; Tauri pulls `appimagetool` / linuxdeploy as needed). On Arch / CachyOS: `webkit2gtk-4.1 librsvg patchelf` and a normal build toolchain.
+Artifacts land in `artifacts/` (`Trellis_<ver>_amd64.AppImage`, and `.deb` when available). Full howto: [docs/install.md](docs/install.md#appimage-portable-local).
 
 ### Flatpak (user install)
 
 ```bash
 npm install
-npm run package:flatpak          # build + flatpak-builder --user --install
-npm run package:flatpak -- --bundle   # also export artifacts/*.flatpak
+npm run package:flatpak                 # --user --install
+npm run package:flatpak -- --bundle     # also artifacts/*.flatpak
+flatpak run dev.cvrlab.trellis
+flatpak run dev.cvrlab.trellis .
 ```
 
-Requires `flatpak`, `flatpak-builder`, and Flathub `org.gnome.Platform//47` + Sdk. Host **Git** (and optional `gh` / `git-lfs`) run via shims (`flatpak-spawn --host`). Home directory is visible to open repos. Launch: `flatpak run dev.cvrlab.trellis`.
+Needs Flathub `org.gnome.Platform//47` + Sdk and `flatpak-builder` (or `org.flatpak.Builder`). Host Git via shims. Howto: [docs/install.md](docs/install.md#flatpak-user-install-local).
 
-Public GitHub Release assets remain **TBD**.
+Public GitHub Release / Flathub uploads remain **TBD**.
 
 ## Run from source (Linux)
 

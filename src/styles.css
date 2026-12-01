@@ -140,6 +140,13 @@ code, kbd, .mono { font-family: ui-monospace, "Cascadia Code", "JetBrains Mono",
   padding: 28px;
   box-shadow: var(--shadow);
 }
+.welcome-logo {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 0 12px;
+  border-radius: 16px;
+}
 .mark {
   margin: 0;
   letter-spacing: 0.16em;
@@ -272,9 +279,13 @@ textarea { resize: vertical; min-height: 88px; }
   font-size: 16px;
 }
 .repo-tab-add:hover { color: var(--text); }
+/* Preference classes + effective fit (window-width capped) share --toolbar-h. */
 .app.toolbar-compact { --toolbar-h: 40px; }
 .app.toolbar-comfortable { --toolbar-h: 52px; }
 .app.toolbar-large { --toolbar-h: 72px; }
+html[data-toolbar-fit="compact"] .app { --toolbar-h: 40px; }
+html[data-toolbar-fit="comfortable"] .app { --toolbar-h: 52px; }
+html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
 .toolbar, .statusbar {
   display: flex;
   align-items: center;
@@ -295,15 +306,20 @@ textarea { resize: vertical; min-height: 88px; }
 .toolbar {
   min-height: var(--toolbar-h, 72px);
   padding: 0 8px;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 .toolbar-group {
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: none;
+  flex: 0 0 auto;
 }
-.app.toolbar-large .toolbar-group {
+.toolbar.fit-large .toolbar-group {
   align-items: stretch;
 }
 .toolbar-end { margin-left: auto; }
@@ -314,12 +330,13 @@ textarea { resize: vertical; min-height: 88px; }
   background: var(--line);
   flex: none;
 }
-.app.toolbar-large .toolbar-sep { height: auto; align-self: stretch; margin: 10px 8px; }
+.toolbar.fit-large .toolbar-sep { height: auto; align-self: stretch; margin: 10px 8px; }
 .toolbar-context {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
   padding: 0 4px;
 }
 .toolbar-repo {
@@ -328,7 +345,7 @@ textarea { resize: vertical; min-height: 88px; }
   gap: 8px;
   min-width: 0;
 }
-.app.toolbar-large .toolbar-repo {
+.toolbar.fit-large .toolbar-repo {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
@@ -338,11 +355,12 @@ textarea { resize: vertical; min-height: 88px; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 200px;
+  max-width: min(200px, 28vw);
   font-size: 13px;
   font-weight: 650;
 }
-.app.toolbar-large .toolbar-repo strong { font-size: 14px; }
+.toolbar.fit-large .toolbar-repo strong { font-size: 14px; }
+.toolbar.fit-compact .toolbar-repo .mark { display: none; }
 .tool-btn {
   display: inline-flex;
   align-items: center;
@@ -354,6 +372,7 @@ textarea { resize: vertical; min-height: 88px; }
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
+  flex: 0 0 auto;
 }
 .tool-btn.labeled {
   width: auto;
@@ -362,11 +381,13 @@ textarea { resize: vertical; min-height: 88px; }
   padding: 0 8px;
   gap: 6px;
 }
-.app.toolbar-comfortable .tool-btn.labeled {
+.toolbar.fit-comfortable .tool-btn.labeled {
   flex-direction: row;
   height: 36px;
+  min-width: 44px;
+  padding: 0 6px;
 }
-.app.toolbar-large .tool-btn.labeled {
+.toolbar.fit-large .tool-btn.labeled {
   flex-direction: column;
   min-width: 64px;
   height: 58px;
@@ -401,6 +422,7 @@ textarea { resize: vertical; min-height: 88px; }
   border: 1px solid transparent;
   border-radius: 8px;
   overflow: hidden;
+  flex: 0 0 auto;
 }
 .tool-split.ready {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
@@ -427,7 +449,7 @@ textarea { resize: vertical; min-height: 88px; }
   padding: 0 2px;
   cursor: pointer;
 }
-.app.toolbar-large .tool-split-menu select { max-width: 34px; }
+.toolbar.fit-large .tool-split-menu select { max-width: 34px; }
 
 .branch-pill {
   display: inline-flex;
@@ -714,6 +736,12 @@ textarea { resize: vertical; min-height: 88px; }
   justify-content: space-between;
   padding: 8px 10px 4px;
 }
+.change-section .section-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
 .change-section h3 {
   margin: 0;
   font-size: 12px;
@@ -764,6 +792,21 @@ textarea { resize: vertical; min-height: 88px; }
   border-bottom: 1px solid var(--line);
   background: var(--bg-raised);
   font-size: 12px;
+  color: var(--muted);
+}
+.pick-bar.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+}
+.pick.master {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.pick.master input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
 }
 .commit-label {
   display: flex;

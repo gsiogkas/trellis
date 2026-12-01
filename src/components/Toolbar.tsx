@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { rpc } from "../api";
 import { branchLabel } from "../format";
 import { Icon, type IconName } from "../icons";
@@ -20,7 +20,14 @@ import {
   takeSnapshot,
   toggleTheme,
 } from "../store";
-import type { PullMode } from "../types";
+import type { PullMode, ToolbarSize } from "../types";
+
+/** Cap ribbon density by available width so labeled icons do not pile up. */
+function fitToolbarSize(pref: ToolbarSize, width: number): ToolbarSize {
+  if (width < 860) return "compact";
+  if (width < 1180) return pref === "compact" ? "compact" : "comfortable";
+  return pref;
+}
 
 const PULL_LABELS: Record<PullMode, string> = {
   default: "Pull",
@@ -42,11 +49,46 @@ export function Toolbar() {
   const hasStashes = () => state.stashes.length > 0;
   const canUndo = () => state.undoStack.length > 0 || (state.commits?.length ?? 0) > 0;
   const canRedo = () => state.redoStack.length > 0;
-  const showLabels = () => state.toolbarSize !== "compact";
-  const iconSize = () => (state.toolbarSize === "large" ? 22 : state.toolbarSize === "comfortable" ? 18 : 18);
+  const [fit, setFit] = createSignal<ToolbarSize>(state.toolbarSize);
+  const [ribbonEl, setRibbonEl] = createSignal<HTMLElement | undefined>();
+
+  createEffect(() => {
+    const pref = state.toolbarSize;
+    const el = ribbonEl();
+    if (!el || typeof ResizeObserver === "undefined") {
+      setFit(pref);
+      return;
+    }
+    const update = () => setFit(fitToolbarSize(pref, el.clientWidth));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    onCleanup(() => ro.disconnect());
+  });
+
+  createEffect(() => {
+    document.documentElement.dataset.toolbarFit = fit();
+  });
+
+  onCleanup(() => {
+    delete document.documentElement.dataset.toolbarFit;
+  });
+
+  const showLabels = () => fit() !== "compact";
+  const iconSize = () => (fit() === "large" ? 22 : 18);
 
   return (
-    <header class="toolbar" role="toolbar" aria-label="Repository actions">
+    <header
+      class="toolbar"
+      classList={{
+        "fit-compact": fit() === "compact",
+        "fit-comfortable": fit() === "comfortable",
+        "fit-large": fit() === "large",
+      }}
+      role="toolbar"
+      aria-label="Repository actions"
+      ref={setRibbonEl}
+    >
       <div class="toolbar-group">
         <ToolBtn
           icon="fetch"

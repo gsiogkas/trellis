@@ -33,6 +33,20 @@ export async function pickDirectory(): Promise<string | null> {
   return typeof picked === "string" ? picked : null;
 }
 
+/** Folder from `trellis .` / `trellis /path` when launched as a desktop app. */
+export async function launchPath(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { invoke } = await import("@tauri-apps/api/core");
+  const path = await invoke<string | null>("launch_path");
+  return path && path.trim() ? path : null;
+}
+
+export async function quitApp(): Promise<void> {
+  if (!isTauri()) return;
+  const { exit } = await import("@tauri-apps/plugin-process");
+  await exit(0);
+}
+
 export function errorText(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string") return error;

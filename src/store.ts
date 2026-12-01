@@ -1,6 +1,6 @@
 import { createEffect, createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
-import { errorText, rpc } from "./api";
+import { errorText, quitApp, rpc } from "./api";
 import type {
   AssistResponse,
   AssistSettings,
@@ -326,7 +326,7 @@ export async function loadAssistMeta() {
   }
 }
 
-export async function openRepo(path: string) {
+export async function openRepo(path: string, options: { quitOnCancel?: boolean } = {}) {
   const trimmed = path.trim();
   if (!trimmed) {
     toast("Enter a folder path first", "error");
@@ -406,8 +406,12 @@ export async function openRepo(path: string) {
     if (isNotGitRepoMessage(message)) {
       ask({
         title: "Not a Git repository",
-        body: `${message}\n\nInitialize a new repository here with main as the first branch?`,
+        body: options.quitOnCancel
+          ? `${trimmed} is not a Git repository.\n\nInitialize one here (branch main), or quit?`
+          : `${trimmed} is not a Git repository.\n\nInitialize a new repository here with main as the first branch?`,
         label: "Initialize",
+        cancelLabel: options.quitOnCancel ? "Quit" : "Cancel",
+        onCancel: options.quitOnCancel ? () => void quitApp() : undefined,
         run: async () => {
           setDialog(null);
           setState("busy", "Initializing");
@@ -416,6 +420,7 @@ export async function openRepo(path: string) {
             await openRepo(top);
           } catch (initError) {
             toast(errorText(initError), "error");
+            if (options.quitOnCancel) await quitApp();
           } finally {
             setState("busy", null);
           }
@@ -423,10 +428,16 @@ export async function openRepo(path: string) {
       });
     } else {
       toast(message, "error");
+      if (options.quitOnCancel) await quitApp();
     }
   } finally {
     setState({ loading: false, busy: null });
   }
+}
+
+/** Open a path from `trellis .` / file-manager launch; Quit if the folder is not a repo. */
+export async function openLaunchPath(path: string) {
+  await openRepo(path, { quitOnCancel: true });
 }
 
 function isNotGitRepoMessage(message: string) {
@@ -1108,6 +1119,17 @@ export function toggleChangePick(path: string) {
   const next = { ...state.changePicks };
   if (next[path]) delete next[path];
   else next[path] = true;
+  setState("changePicks", next);
+}
+
+/** Select or clear picks for a path set (section / select-all). */
+export function setChangePicks(paths: string[], selected: boolean) {
+  if (paths.length === 0) return;
+  const next = { ...state.changePicks };
+  for (const path of paths) {
+    if (selected) next[path] = true;
+    else delete next[path];
+  }
   setState("changePicks", next);
 }
 

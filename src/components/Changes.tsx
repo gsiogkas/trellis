@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
 import {
@@ -12,6 +12,7 @@ import {
   runOp,
   selectPath,
   selectWorkingCopy,
+  setChangePicks,
   setCommitBody,
   setCommitSubject,
   setDialog,
@@ -46,6 +47,11 @@ export function Changes() {
   const modelReady = () => state.providers.some((provider) => provider.id === "openai" && provider.available);
   const picks = () => state.changePicks;
   const pickedList = () => Object.keys(picks()).filter((path) => picks()[path]);
+  const allWorkPaths = () => work().map((file) => file.path);
+  const allPicked = () => {
+    const paths = allWorkPaths();
+    return paths.length > 0 && paths.every((path) => !!picks()[path]);
+  };
 
   function changeMenuItems(file: FileChange): ContextMenuItem[] {
     const items: ContextMenuItem[] = [
@@ -460,33 +466,52 @@ export function Changes() {
       </Show>
 
       <Show when={!viewingCommit()}>
-        <Show when={pickedList().length > 0}>
-          <div class="pick-bar">
-            <span>{pickedList().length} selected</span>
-            <button
-              class="mini"
-              type="button"
-              onClick={() =>
-                void stagePaths(pickedList()).then(() => {
-                  setState("changePicks", {});
-                  return autoDraftMessage();
-                })
-              }
-            >
-              Stage
-            </button>
-            <button
-              class="mini"
-              type="button"
-              onClick={() =>
-                void unstagePaths(pickedList()).then(() => setState("changePicks", {}))
-              }
-            >
-              Unstage
-            </button>
-            <button class="mini" type="button" onClick={() => clearChangePicks()}>
-              Clear
-            </button>
+        <Show when={work().length > 0}>
+          <div class="pick-bar" classList={{ active: pickedList().length > 0 }}>
+            <PickMaster
+              paths={allWorkPaths()}
+              title={allPicked() ? "Deselect all changed files" : "Select all changed files"}
+            />
+            <span>
+              {pickedList().length > 0
+                ? `${pickedList().length} selected`
+                : "Select files"}
+            </span>
+            <Show when={pickedList().length > 0}>
+              <button
+                class="mini"
+                type="button"
+                onClick={() =>
+                  void stagePaths(pickedList()).then(() => {
+                    clearChangePicks();
+                    return autoDraftMessage();
+                  })
+                }
+              >
+                Stage
+              </button>
+              <button
+                class="mini"
+                type="button"
+                onClick={() =>
+                  void unstagePaths(pickedList()).then(() => clearChangePicks())
+                }
+              >
+                Unstage
+              </button>
+              <Show when={!allPicked()}>
+                <button
+                  class="mini"
+                  type="button"
+                  onClick={() => setChangePicks(allWorkPaths(), true)}
+                >
+                  Select all
+                </button>
+              </Show>
+              <button class="mini" type="button" onClick={() => clearChangePicks()}>
+                Deselect
+              </button>
+            </Show>
           </div>
         </Show>
 
@@ -635,6 +660,30 @@ export function Changes() {
   );
 }
 
+function PickMaster(props: { paths: string[]; title?: string }) {
+  let input: HTMLInputElement | undefined;
+  const selectedCount = () => props.paths.filter((path) => !!state.changePicks[path]).length;
+  const allOn = () => props.paths.length > 0 && selectedCount() === props.paths.length;
+  createEffect(() => {
+    if (!input) return;
+    const n = selectedCount();
+    input.indeterminate = n > 0 && n < props.paths.length;
+  });
+  return (
+    <label class="pick master" title={props.title ?? (allOn() ? "Deselect all" : "Select all")}>
+      <input
+        ref={(el) => {
+          input = el;
+        }}
+        type="checkbox"
+        checked={allOn()}
+        disabled={props.paths.length === 0}
+        onChange={() => setChangePicks(props.paths, !allOn())}
+      />
+    </label>
+  );
+}
+
 function ChangeSection(props: {
   title: string;
   files: FileChange[];
@@ -644,13 +693,22 @@ function ChangeSection(props: {
   onMenu?: (event: MouseEvent, file: FileChange) => void;
 }) {
   if (props.files.length === 0 && !props.empty) return null;
+  const paths = () => props.files.map((file) => file.path);
   return (
     <section class="change-section">
       <header>
-        <h3>
-          {props.title}
-          <span class="count">{props.files.length}</span>
-        </h3>
+        <div class="section-heading">
+          <Show when={props.files.length > 0}>
+            <PickMaster
+              paths={paths()}
+              title={`Select or deselect all in ${props.title}`}
+            />
+          </Show>
+          <h3>
+            {props.title}
+            <span class="count">{props.files.length}</span>
+          </h3>
+        </div>
         <Show when={props.files.length > 0 && props.onAction && props.actionLabel}>
           <button class="mini" type="button" onClick={() => props.onAction?.(props.files.map((file) => file.path))}>
             {props.actionLabel} all

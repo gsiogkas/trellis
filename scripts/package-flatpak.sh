@@ -41,10 +41,22 @@ if ! command -v flatpak >/dev/null 2>&1; then
   echo "flatpak is not installed." >&2
   exit 1
 fi
-if ! command -v flatpak-builder >/dev/null 2>&1; then
-  echo "flatpak-builder is not installed (Arch: flatpak-builder)." >&2
+
+flatpak_builder() {
+  if command -v flatpak-builder >/dev/null 2>&1; then
+    command flatpak-builder "$@"
+    return
+  fi
+  if flatpak info --user org.flatpak.Builder >/dev/null 2>&1 \
+    || flatpak info org.flatpak.Builder >/dev/null 2>&1; then
+    flatpak run --command=flatpak-builder org.flatpak.Builder "$@"
+    return
+  fi
+  echo "flatpak-builder is not installed." >&2
+  echo "Arch: pacman -S flatpak-builder" >&2
+  echo "Or: flatpak install --user flathub org.flatpak.Builder" >&2
   exit 1
-fi
+}
 
 find_binary() {
   local candidates=(
@@ -114,7 +126,7 @@ ensure_runtime "org.gnome.Platform//${RUNTIME_VER}" || true
 ensure_runtime "org.gnome.Sdk//${RUNTIME_VER}" || true
 
 echo "==> flatpak-builder (user install)…"
-flatpak-builder \
+flatpak_builder \
   --user \
   --install \
   --force-clean \

@@ -15,6 +15,7 @@ import {
   loadAssistMeta,
   loadGitEngine,
   loadRecent,
+  openLaunchPath,
   performRedo,
   performUndo,
   pollWatch,
@@ -30,7 +31,7 @@ import {
   state,
 } from "./store";
 import { loadKeybindings, matchBinding } from "./keybindings";
-import { rpc } from "./api";
+import { launchPath, rpc } from "./api";
 
 export default function App() {
   bindEffects();
@@ -39,6 +40,9 @@ export default function App() {
     void loadRecent();
     void loadAssistMeta();
     void loadGitEngine();
+    void launchPath().then((path) => {
+      if (path) void openLaunchPath(path);
+    });
     document.documentElement.dataset.toolbar = state.toolbarSize;
     let lastFocus = 0;
     const watchTimer = window.setInterval(() => void pollWatch(), 1500);

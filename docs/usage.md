@@ -4,7 +4,14 @@ Install packaged builds with [install.md](install.md). The shell layout (compact
 
 ## Open, clone, or init
 
-On the welcome screen, paste a repository folder and choose **Open**. **Browse** is available in the desktop app. If the folder is not a Git repository, Trellis stays on the welcome screen and offers to **Initialize** it (no crash, previous repo kept if one was already open).
+On the welcome screen, paste a repository folder and choose **Open**. **Browse** is available in the desktop app. If the folder is not a Git repository, Trellis offers to **Initialize** it (branch `main`). From the desktop binary you can also pass a path:
+
+```bash
+trellis .
+trellis /path/to/project
+```
+
+If that folder is a Git repo, Trellis opens it. If not, you get **Initialize** or **Quit**.
 
 **Clone** needs a Git URL and an empty destination folder. **Init** creates a repository with `main` as the first branch.
 

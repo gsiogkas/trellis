@@ -362,13 +362,28 @@ function Confirm() {
   return (
     <Show when={confirm()}>
       {(request) => (
-        <div class="scrim" onClick={() => setConfirm(null)}>
+        <div
+          class="scrim"
+          onClick={() => {
+            const cancel = request().onCancel;
+            setConfirm(null);
+            if (cancel) void cancel();
+          }}
+        >
           <div class="modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
             <h2>{request().title}</h2>
             <p class="confirm-body">{request().body}</p>
             <div class="modal-actions">
-              <button class="btn" type="button" onClick={() => setConfirm(null)}>
-                Cancel
+              <button
+                class="btn"
+                type="button"
+                onClick={() => {
+                  const cancel = request().onCancel;
+                  setConfirm(null);
+                  if (cancel) void cancel();
+                }}
+              >
+                {request().cancelLabel ?? "Cancel"}
               </button>
               <button
                 class={"btn " + (request().danger ? "danger" : "primary")}
@@ -1038,6 +1053,7 @@ function SettingsForm() {
         Toolbar size
         <select
           value={state.toolbarSize}
+          title="Maximum ribbon density; the bar also shrinks automatically when the window is narrow"
           onChange={(event) => {
             const value = event.currentTarget.value;
             setToolbarSize(value === "compact" || value === "comfortable" ? value : "large");

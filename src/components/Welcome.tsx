@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { isTauri, pickDirectory, VERSION } from "../api";
+import logoUrl from "../assets/logo.svg";
 import { openRepo, setDialog, state } from "../store";
 
 export function Welcome() {
@@ -11,6 +12,7 @@ export function Welcome() {
   return (
     <main class="welcome">
       <div class="welcome-card">
+        <img class="welcome-logo" src={logoUrl} width={72} height={72} alt="" />
         <p class="mark">Trellis</p>
         <h1>A graph for the work in front of you.</h1>
         <p class="lede">

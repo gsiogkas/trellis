@@ -420,6 +420,9 @@ export interface ConfirmRequest {
   body: string;
   label: string;
   danger?: boolean;
+  /** Defaults to Cancel. */
+  cancelLabel?: string;
+  onCancel?: () => void | Promise<void>;
   run: () => Promise<void>;
 }
 

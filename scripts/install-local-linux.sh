@@ -29,8 +29,10 @@ for arg in "$@"; do
   esac
 done
 
-ICON_SRC="${ROOT}/src-tauri/icons/128x128.png"
-DESKTOP_NAME="dev.cvrlab.trellis.desktop"
+ICON_ID="dev.cvrlab.trellis"
+DESKTOP_NAME="${ICON_ID}.desktop"
+# Prefer several sizes so menus / docks do not fall back to a stale or generic mark.
+ICON_SIZES=(32 64 128 256 512)
 
 find_binary() {
   # Prefer the newest executable among known Cargo output dirs.
@@ -78,16 +80,35 @@ fi
 
 BIN_DIR="${PREFIX}/bin"
 APP_DIR="${PREFIX}/share/applications"
-ICON_DIR="${PREFIX}/share/icons/hicolor/128x128/apps"
-mkdir -p "$BIN_DIR" "$APP_DIR" "$ICON_DIR"
+ICON_BASE="${PREFIX}/share/icons/hicolor"
+mkdir -p "$BIN_DIR" "$APP_DIR"
 
 echo "==> Installing to ${PREFIX}…"
 echo "    binary: ${BIN_SRC}"
 install -Dm755 "$BIN_SRC" "${BIN_DIR}/trellis"
 
-if [[ -f "$ICON_SRC" ]]; then
-  install -Dm644 "$ICON_SRC" "${ICON_DIR}/trellis.png"
-fi
+install_icon() {
+  local size="$1" src="$2"
+  local dir="${ICON_BASE}/${size}x${size}/apps"
+  mkdir -p "$dir"
+  # App-id name (preferred) plus short name for older menu caches.
+  install -Dm644 "$src" "${dir}/${ICON_ID}.png"
+  install -Dm644 "$src" "${dir}/trellis.png"
+}
+
+for size in "${ICON_SIZES[@]}"; do
+  case "$size" in
+    32) src="${ROOT}/src-tauri/icons/32x32.png" ;;
+    64) src="${ROOT}/src-tauri/icons/64x64.png" ;;
+    128) src="${ROOT}/src-tauri/icons/128x128.png" ;;
+    256) src="${ROOT}/src-tauri/icons/128x128@2x.png" ;;
+    512) src="${ROOT}/src-tauri/icons/icon.png" ;;
+    *) continue ;;
+  esac
+  if [[ -f "$src" ]]; then
+    install_icon "$size" "$src"
+  fi
+done
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 # Absolute Exec so desktop menus find the app even when ~/.local/bin is not in the
@@ -99,13 +120,14 @@ Type=Application
 Name=Trellis
 GenericName=Git client
 Comment=Fast cross-platform Git client
-Exec=${BIN_DIR}/trellis
+Exec=${BIN_DIR}/trellis %F
 TryExec=${BIN_DIR}/trellis
-Icon=trellis
+Icon=${ICON_ID}
 Terminal=false
 Categories=Development;RevisionControl;
 StartupNotify=true
 StartupWMClass=dev.cvrlab.trellis
+MimeType=inode/directory;
 Keywords=git;vcs;
 X-Trellis-Version=${VERSION}
 EOF
@@ -114,8 +136,10 @@ if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "${PREFIX}/share/applications" >/dev/null 2>&1 || true
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t "${PREFIX}/share/icons/hicolor" >/dev/null 2>&1 || true
+  gtk-update-icon-cache -f -t "${ICON_BASE}" >/dev/null 2>&1 || true
 fi
+# Drop any stale short-name-only cache entry that might still point at an old mark.
+rm -f "${PREFIX}/share/icons/hicolor/128x128/apps/trellis.png.bak" 2>/dev/null || true
 
 echo
 echo "Installed Trellis ${VERSION} → ${BIN_DIR}/trellis"

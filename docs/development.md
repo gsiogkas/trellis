@@ -59,6 +59,15 @@ npm run package:flatpak    # user Flatpak install (host git via shims)
 
 `install:local` stays `--no-bundle` for fast refresh. Packaging details: [install.md](install.md).
 
+### App icon
+
+Canonical mark: [`public/logo.svg`](../public/logo.svg) (lattice + branch). Regenerate PNG/ICO/ICNS bundles with:
+
+```bash
+npm run icons:refresh
+npm run install:local   # so the desktop entry / hicolor icons update
+```
+
 ## Tests
 
 ```bash

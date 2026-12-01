@@ -6,30 +6,30 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 
 | Area | What you get |
 | --- | --- |
-| Shell | Compact toolbar, repo tabs, icon-rail sidebar, Working copy / History modes, Diff main pane, status bar |
+| Shell | Configurable ribbon (compact / comfortable / large; auto-fits narrow windows), repo tabs, icon-rail sidebar, Working copy / History modes, Diff main pane, status bar |
 | History | Dense list + wide **Timeline** canvas (WIP, ghost, PR chips, branch columns), all/this branch, filter + search |
 | Diff | Syntax-colored diffs, whole-file toggle, image diffs, hunk/line stage, Timeline / Diff / Blame / Edit / Terminal |
 | Edit | Framed editor with lightweight syntax coloring; modal optional in Settings |
 | Terminal | Non-interactive command runner; Open system terminal / folder / VS Code |
-| Changes | Conflict merge editor, Staged / Unstaged / Untracked, multi-select, summary + body, auto-suggested messages |
+| Changes | Conflict merge editor, Staged / Unstaged / Untracked, multi-select with section / pick-bar masters, summary + body, auto-suggested messages |
 | Refs | Branches (switch / rename / delete), tags, stashes + WIP snapshots, remotes, worktrees, reflog, submodules; left-panel list filter |
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |
-| Ops | Open / clone / init, fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, merge/cherry-pick abort+continue, undo/redo stack (stage/discard/stash/merge), WIP snapshots, restore path from revision, diff vs upstream, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
+| Ops | Open / clone / init, `trellis .` / path CLI (init-or-quit if not a repo), fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, merge/cherry-pick abort+continue, undo/redo stack (stage/discard/stash/merge), WIP snapshots, restore path from revision, diff vs upstream, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
 | Profiles | Saved Git identity profiles (name/email, local or global) |
 | Keys | Dense shortcuts (commit, commit+push, branch, stash, fetch/push, undo/redo, open external) |
 | Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |
-| Desktop | Signed auto-update check/install from the release feed |
+| Desktop | Signed auto-update check/install from the release feed; Trellis window / desktop mark |
 | Engine | System `git` (default); optional in-process **libgit2** when Git is missing or chosen in Settings |
 | Forge | Pull requests via `gh` (list / create / CI checks / graph chips) |
 | Sparse | Sparse-checkout init / patterns / disable |
 | Signing | `commit.gpgsign` + format (GPG/SSH) in Settings and status bar |
 | Keys | Custom keybindings (palette / open / commit / refresh) |
-| Packs | Windows / macOS local installer build scripts |
+| Packs | Linux AppImage / Flatpak / Arch local packages; Windows / macOS local installer build scripts |
 
 ## Roadmap
 
-Near-term candidates (order may change): drag-to-PR on Timeline, inline PR review comments, partial-clone helpers beyond sparse-checkout.
+Near-term candidates (order may change): Flathub / public GitHub Release assets, drag-to-PR on Timeline, inline PR review comments, partial-clone helpers beyond sparse-checkout.
 
 Out of scope unless requested: a wholly new visual language unrelated to density/tokens.

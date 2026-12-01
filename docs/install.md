@@ -53,32 +53,37 @@ npm install
 npm run package:appimage
 ```
 
-Copies the newest `Trellis_*.AppImage` to `artifacts/` (source also under `src-tauri/target/release/bundle/appimage/`). Linux bundle targets are AppImage + deb ([`src-tauri/tauri.linux.conf.json`](../src-tauri/tauri.linux.conf.json)).
+Writes `artifacts/Trellis_<version>_amd64.AppImage` (and a `.deb` when the Tauri deb bundler succeeds). The script prefers Tauri’s AppImage bundler and falls back to `appimagetool` if needed (`APPIMAGE_EXTRACT_AND_RUN=1`, no FUSE required).
 
-Build deps: WebKitGTK 4.1, `librsvg`, `patchelf`, plus whatever AppImage helper Tauri fetches. Arch / CachyOS example: `webkit2gtk-4.1 librsvg patchelf` with `base-devel`, Node, and Rust.
+Build deps: WebKitGTK 4.1, `librsvg`, `patchelf`, curl (for the fallback tool). Arch / CachyOS: `webkit2gtk-4.1 librsvg patchelf` with `base-devel`, Node, and Rust.
 
 ```bash
 chmod +x artifacts/Trellis_*.AppImage
 ./artifacts/Trellis_*.AppImage
+# or open a repo directly:
+./artifacts/Trellis_*.AppImage /path/to/repo
 ```
 
-A bundled AppImage usually does not need a separate desktop WebKit package to *run*.
+A bundled AppImage usually does not need a separate desktop WebKit package to *run*. Public downloadable AppImages on GitHub Releases remain **TBD**.
 
 ### Flatpak (user install, local)
 
 ```bash
 npm install
+# once: flathub + Platform/Sdk (+ optional Builder)
+flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install -y --user flathub org.gnome.Platform//47 org.gnome.Sdk//47
+# Arch: pacman -S flatpak-builder   OR   flatpak install --user flathub org.flatpak.Builder
 npm run package:flatpak
 # optional single-file bundle:
-npm run package:flatpak -- --bundle
+npm run package:flatpak -- --bundle   # → artifacts/Trellis-<version>-x86_64.flatpak
 ```
 
 Uses [`packaging/flatpak/dev.cvrlab.trellis.yml`](../packaging/flatpak/dev.cvrlab.trellis.yml): installs a prebuilt Trellis binary into a user Flatpak with GNOME Platform 47. Finish-args grant home filesystem + network; `/app/bin/git` (and `gh` / `git-lfs`) shim to the **host** via `flatpak-spawn --host`.
 
-Needs `flatpak`, `flatpak-builder`, and Flathub runtimes `org.gnome.Platform//47` and `org.gnome.Sdk//47` (the script tries to install them for the user).
-
 ```bash
 flatpak run dev.cvrlab.trellis
+flatpak run dev.cvrlab.trellis .
 ```
 
 Flathub publication is out of scope for now (releases TBD).
