@@ -607,10 +607,6 @@ impl Git {
         Ok(parts.join("|"))
     }
 
-    fn git_dir(&self) -> Result<PathBuf> {
-        resolve_git_dir(self.path())
-    }
-
     fn worktrees(&self) -> Result<Vec<WorktreeInfo>> {
         let out = self.run(&["worktree", "list", "--porcelain"])?;
         let current = self.path_string();

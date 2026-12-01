@@ -15,14 +15,18 @@ use crate::error::{Error, Result};
 /// from a windowed app without `CREATE_NO_WINDOW` allocates a visible console per
 /// call — opening a repo runs many Git commands and looks like a popup storm.
 pub(crate) fn command(program: impl AsRef<OsStr>) -> Command {
-    let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let mut cmd = Command::new(program);
         cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd
     }
-    cmd
+    #[cfg(not(windows))]
+    {
+        Command::new(program)
+    }
 }
 
 /// Shown after retries when another Git process still holds a lock file.

@@ -38,32 +38,22 @@ pub fn wait_for_git_dir(repo: &str, timeout_ms: u64) -> Result<()> {
     while rx.try_recv().is_ok() {}
 
     let deadline = Instant::now() + timeout;
-    let mut saw_event = false;
     loop {
         let now = Instant::now();
         if now >= deadline {
             break;
         }
-        let wait = if saw_event {
-            Duration::from_millis(100).min(deadline.saturating_duration_since(now))
-        } else {
-            deadline.saturating_duration_since(now)
-        };
-        match rx.recv_timeout(wait) {
+        match rx.recv_timeout(deadline.saturating_duration_since(now)) {
             Ok(()) => {
-                saw_event = true;
                 // Debounce bursts (index.lock create/remove, packed-refs, etc.).
                 while rx.try_recv().is_ok() {}
                 std::thread::sleep(Duration::from_millis(100));
                 while rx.try_recv().is_ok() {}
                 break;
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                if saw_event || Instant::now() >= deadline {
-                    break;
-                }
+            Err(mpsc::RecvTimeoutError::Timeout) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+                break;
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
     // Keep watcher alive until here.
