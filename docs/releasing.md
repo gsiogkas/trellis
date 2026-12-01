@@ -47,6 +47,12 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 
 Public GitHub assets / updater `latest.json` stay TBD until you intentionally publish them (below).
 
+### Verified RCs
+
+| Version | Date | Automated | AppImage | install:local | Flatpak | Notes |
+|---------|------|-----------|----------|---------------|---------|-------|
+| 0.30.3 | 2026-12-01 | `cargo test -p trellis-core` (53 ok), `tsc --noEmit`, `npm run build` | `artifacts/Trellis_0.30.3_amd64.AppImage` via appimagetool fallback (Tauri bundler EACCES in sandbox) | `~/.local/bin/trellis` 0.30.3 | skipped — no `flatpak-builder`; Flathub is system-only here | AppImage + local binary stayed up 8s under `DISPLAY=:0` for a Git path and a plain folder (timeout smoke). Manual ribbon/Timeline/Settings UI still for a human pass. |
+
 ---
 
 Trellis uses the Tauri updater plugin. Signed installers publish a static `latest.json` feed that the desktop app checks from **Settings → Check for updates** or the command palette.

@@ -4,6 +4,7 @@
 
 - Ribbon overflow: non-shrinking controls, density step-down, Sync / Branch / Tools menus when the window is too narrow (no overlapping icons).
 - Typecheck fixes for Timeline undo payloads and snapshot restore; release-candidate checklist in [docs/releasing.md](docs/releasing.md).
+- RC verification recorded for 0.30.3 (core tests, typecheck, Vite build, AppImage + local Linux install smokes).
 
 ## 0.30.2
 
