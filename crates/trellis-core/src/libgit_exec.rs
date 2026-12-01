@@ -825,6 +825,8 @@ fn ok_bytes(code: i32, stdout: Vec<u8>, stderr: &str) -> Result<GitBytes> {
 }
 
 fn map_err(err: git2::Error) -> Error {
+    // Keep the raw message so gitcmd can detect locks and retry before mapping
+    // to the friendly "Git is busy" text.
     Error::msg(err.message())
 }
 

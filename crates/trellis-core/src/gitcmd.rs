@@ -8,6 +8,34 @@ use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
 
+/// Shown after retries when another Git process still holds a lock file.
+pub(crate) const GIT_BUSY_MSG: &str =
+    "Git is busy — another process holds a repository lock. Wait a moment and try again.";
+
+pub(crate) fn is_git_lock_error(message: &str) -> bool {
+    let lower = message.to_lowercase();
+    if lower.contains("git is busy") && lower.contains("lock") {
+        return true;
+    }
+    if lower.contains("another git process seems to be running") {
+        return true;
+    }
+    if lower.contains("resource temporarily unavailable") && lower.contains("lock") {
+        return true;
+    }
+    // Classic: Unable to create '.../.git/index.lock': File exists.
+    if lower.contains(".lock")
+        && (lower.contains("unable to create")
+            || lower.contains("file exists")
+            || lower.contains("permission denied")
+            || lower.contains("already exists"))
+    {
+        return true;
+    }
+    // libgit2 / some builds
+    lower.contains("locked") && (lower.contains("index") || lower.contains("ref") || lower.contains("repository"))
+}
+
 #[derive(Debug)]
 pub(crate) struct GitOut {
     pub code: i32,
@@ -268,6 +296,32 @@ fn exec_bytes_at(
     allow: &[i32],
     max_output: usize,
 ) -> Result<GitBytes> {
+    const LOCK_ATTEMPTS: u32 = 8;
+    let mut attempt = 0u32;
+    loop {
+        attempt += 1;
+        match exec_bytes_at_once(repo, args, input.clone(), timeout, allow, max_output) {
+            Ok(out) => return Ok(out),
+            Err(err) if is_git_lock_error(&err.message) && attempt < LOCK_ATTEMPTS => {
+                // Brief backoff so a concurrent `git` can finish and drop .lock files.
+                thread::sleep(Duration::from_millis(35u64.saturating_mul(attempt as u64)));
+            }
+            Err(err) if is_git_lock_error(&err.message) => {
+                return Err(Error::msg(GIT_BUSY_MSG));
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+fn exec_bytes_at_once(
+    repo: Option<&Path>,
+    args: &[&str],
+    input: Option<Vec<u8>>,
+    timeout: Duration,
+    allow: &[i32],
+    max_output: usize,
+) -> Result<GitBytes> {
     if crate::engine::uses_libgit() {
         return crate::libgit_exec::exec(repo, args, input, allow, max_output);
     }
@@ -371,6 +425,65 @@ fn exec_bytes_at(
     } else {
         detail
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testutil::TestRepo;
+
+    #[test]
+    fn detects_classic_index_lock_stderr() {
+        assert!(is_git_lock_error(
+            "fatal: Unable to create '/tmp/repo/.git/index.lock': File exists.\n\nAnother git process seems to be running in this repository"
+        ));
+        assert!(is_git_lock_error(GIT_BUSY_MSG));
+        assert!(!is_git_lock_error("fatal: not a git repository"));
+    }
+
+    #[test]
+    fn surfaces_busy_message_when_index_lock_persists() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("seed");
+        std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
+        // Write ops need an exclusive index lock; read-only status may skip it.
+        std::fs::write(repo.path.join(".git/index.lock"), "").unwrap();
+        let err = Git::open(&root)
+            .unwrap()
+            .run(&["add", "--", "a.txt"])
+            .expect_err("add should fail while index.lock exists");
+        assert!(
+            is_git_lock_error(&err.message),
+            "unexpected error: {}",
+            err.message
+        );
+        assert!(
+            err.message.contains("Git is busy"),
+            "expected friendly busy text, got: {}",
+            err.message
+        );
+    }
+
+    #[test]
+    fn succeeds_after_lock_is_released() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("seed");
+        std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
+        let lock = repo.path.join(".git/index.lock");
+        std::fs::write(&lock, "").unwrap();
+        let git = Git::open(&root).unwrap();
+        // Drop the lock while retries are in flight.
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(120));
+            let _ = std::fs::remove_file(lock);
+        });
+        let out = git.run(&["add", "--", "a.txt"]).expect("add after unlock");
+        assert_eq!(out.code, 0);
+    }
 }
 
 fn read_capped<R: Read>(mut reader: R, cap: usize, flag: &AtomicBool) -> Vec<u8> {

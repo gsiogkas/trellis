@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.1
+
+- Handle Git lock contention gracefully: retry briefly when `.git/*.lock` is held by another process, then show a clear “Git is busy” toast instead of raw fatal errors; silent auto-refresh skips lock noise.
+
 ## 0.28.0
 
 - Repo tabs for multi-repo switching (persisted).

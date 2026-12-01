@@ -426,6 +426,15 @@ function isNotGitRepoMessage(message: string) {
   return lower.includes("not a git repository") || lower.includes("not a git repo");
 }
 
+function isGitBusyMessage(message: string) {
+  const lower = message.toLowerCase();
+  return (
+    (lower.includes("git is busy") && lower.includes("lock")) ||
+    lower.includes("another git process seems to be running") ||
+    (lower.includes(".lock") && (lower.includes("unable to create") || lower.includes("file exists")))
+  );
+}
+
 export async function refresh(options: { silent?: boolean } = {}) {
   const repo = state.repo;
   if (!repo) return;
@@ -472,7 +481,10 @@ export async function refresh(options: { silent?: boolean } = {}) {
     else setState("bisect", null);
   } catch (error) {
     if (state.repo !== repo) return;
-    if (!options.silent) toast(errorText(error), "error");
+    const message = errorText(error);
+    // Auto-refresh must not spam when another git holds a lock; manual refresh still tells the user.
+    if (options.silent && isGitBusyMessage(message)) return;
+    if (!options.silent) toast(message, "error");
   } finally {
     if (!options.silent && !inherited && state.repo === repo) setState("busy", null);
   }
@@ -520,8 +532,12 @@ export async function runOp(label: string, action: () => Promise<unknown>, undoa
     await refresh();
     setState("diffNonce", state.diffNonce + 1);
   } catch (error) {
-    toast(errorText(error), "error");
-    await refresh().catch(() => undefined);
+    const message = errorText(error);
+    toast(message, "error");
+    // Avoid a follow-up refresh pile-up while another git still holds the lock.
+    if (!isGitBusyMessage(message)) {
+      await refresh({ silent: true }).catch(() => undefined);
+    }
   } finally {
     setState("busy", null);
   }
