@@ -469,7 +469,7 @@ function isGitBusyMessage(message: string) {
   );
 }
 
-export async function refresh(options: { silent?: boolean } = {}) {
+export async function refresh(options: { silent?: boolean; watchToken?: string } = {}) {
   const repo = state.repo;
   if (!repo) return;
   const inherited = state.busy;
@@ -486,11 +486,13 @@ export async function refresh(options: { silent?: boolean } = {}) {
       (state.selectedCommit
         ? state.commitFiles.some((file) => file.path === state.selectedPath)
         : snap.status.files.some((file) => file.path === state.selectedPath));
-    let watchToken = state.watchToken;
-    try {
-      watchToken = (await rpc<WatchStamp>("watchStamp", { repo })).token;
-    } catch {
-      /* stamp is best-effort for auto-refresh */
+    let watchToken = options.watchToken ?? state.watchToken;
+    if (options.watchToken === undefined) {
+      try {
+        watchToken = (await rpc<WatchStamp>("watchStamp", { repo })).token;
+      } catch {
+        /* stamp is best-effort for auto-refresh */
+      }
     }
     if (state.repo !== repo) return;
     const livePaths = new Set(snap.status.files.map((file) => file.path));
@@ -530,6 +532,35 @@ export async function refresh(options: { silent?: boolean } = {}) {
   }
 }
 
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+/** Long-poll `.git` changes (plus periodic worktree stamp) until `stop` is set. */
+export async function runWatchLoop(stop: { stopped: boolean }) {
+  while (!stop.stopped) {
+    const repo = state.repo;
+    if (!repo || state.busy || state.loading || document.hidden) {
+      await sleep(400);
+      continue;
+    }
+    try {
+      const stamp = await rpc<WatchStamp>("watchWait", { repo, timeoutMs: 5000 });
+      if (stop.stopped || state.repo !== repo) continue;
+      if (!state.watchToken) {
+        setState("watchToken", stamp.token);
+        continue;
+      }
+      if (stamp.token !== state.watchToken) {
+        await refresh({ silent: true, watchToken: stamp.token });
+      }
+    } catch {
+      if (stop.stopped) break;
+      await sleep(1500);
+    }
+  }
+}
+
 export async function pollWatch() {
   const repo = state.repo;
   if (!repo || state.busy || state.loading || document.hidden) return;
@@ -541,7 +572,7 @@ export async function pollWatch() {
       return;
     }
     if (stamp.token !== state.watchToken) {
-      await refresh({ silent: true });
+      await refresh({ silent: true, watchToken: stamp.token });
     }
   } catch {
     /* ignore transient poll failures */

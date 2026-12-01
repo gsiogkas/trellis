@@ -63,7 +63,7 @@ The model is only contacted when you press **Ask model**.
 
 ## Auto-refresh
 
-`watchStamp` builds a token from `.git` metadata (HEAD, index, packed-refs, branch tips) plus quiet `diff-index` / `diff-files` exit codes and a hashed directory-only untracked listing. The UI polls that token; a full `workspace` snapshot runs only when the token changes. That keeps large trees from paying for a full log on every tick.
+`watchStamp` builds a token from `.git` metadata mtimes (HEAD, index, packed-refs, branch tips) plus an in-process libgit2 dirtiness fingerprint (index / worktree / untracked). No `git` subprocesses on this path. The UI long-polls via `watchWait` (filesystem notify on `.git`, ~5s timeout fallback for worktree-only edits); a full `workspace` snapshot runs only when the token changes. System Git availability / version are probed once per process and cached so ordinary commands do not pay for repeated `git --version` spawns.
 
 ## Releases and roadmap
 

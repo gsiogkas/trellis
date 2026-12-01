@@ -26,6 +26,18 @@ struct RepoArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct WatchWaitArgs {
+    repo: String,
+    #[serde(default = "watch_timeout_default")]
+    timeout_ms: u64,
+}
+
+fn watch_timeout_default() -> u64 {
+    5_000
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct LogArgs {
     repo: String,
     #[serde(default)]
@@ -689,6 +701,10 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             json!(null)
         }
         "watchStamp" => json!(read::watch_stamp(&decode::<RepoArgs>(args)?.repo)?),
+        "watchWait" => {
+            let args = decode::<WatchWaitArgs>(args)?;
+            json!(read::watch_wait(&args.repo, args.timeout_ms)?)
+        }
         "blame" => {
             let args = decode::<BlameArgs>(args)?;
             json!(read::blame(&args.repo, &args.path, args.rev.as_deref())?)

@@ -141,4 +141,4 @@ In the packaged desktop app, **Settings → Check for updates** (or the command 
 
 ## Auto-refresh
 
-While a repository is open, Trellis polls a cheap fingerprint of HEAD, the index, and worktree dirtiness about every 1.5 seconds. When that fingerprint changes (an edit in another editor, a terminal commit, a fetch), the workspace reloads without a full busy banner. **Refresh** and returning focus to the window still force a reload.
+While a repository is open, Trellis watches `.git` and recomputes a cheap fingerprint of HEAD, the index, and worktree dirtiness (about every 5 seconds if nothing touches `.git`). When that fingerprint changes (an edit in another editor, a terminal commit, a fetch), the workspace reloads without a full busy banner. **Refresh** and returning focus to the window still force a reload.

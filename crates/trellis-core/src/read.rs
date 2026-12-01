@@ -15,8 +15,14 @@ pub fn discover(path: &str) -> Result<String> {
 
 pub fn watch_stamp(repo: &str) -> Result<WatchStamp> {
     Ok(WatchStamp {
-        token: Git::open(repo)?.watch_token()?,
+        token: Git::at_known_root(repo)?.watch_token()?,
     })
+}
+
+/// Wait for `.git` filesystem activity (or `timeout_ms`), then return a fresh stamp.
+pub fn watch_wait(repo: &str, timeout_ms: u64) -> Result<WatchStamp> {
+    crate::watch::wait_for_git_dir(repo, timeout_ms)?;
+    watch_stamp(repo)
 }
 
 pub fn blame(repo: &str, path: &str, rev: Option<&str>) -> Result<Blame> {
@@ -525,40 +531,73 @@ impl Git {
     }
 
     fn watch_token(&self) -> Result<String> {
-        let git_dir = self.git_dir()?;
+        // Fingerprint via filesystem + in-process libgit2 — no `git` subprocesses.
+        let git_dir = resolve_git_dir(self.path())?;
         let mut parts = Vec::with_capacity(8);
         for name in ["HEAD", "index", "packed-refs", "FETCH_HEAD", "ORIG_HEAD"] {
             parts.push(file_stamp(&git_dir.join(name)));
         }
         parts.push(dir_stamp(&git_dir.join("refs/heads")));
         parts.push(dir_stamp(&git_dir.join("refs/tags")));
-        if self.has_head()? {
-            let index_clean =
-                self.run_allow(&["diff-index", "--quiet", "HEAD", "--"], &[0, 1], 4_096)?;
-            parts.push(format!("i{}", index_clean.code));
+
+        let repo = git2::Repository::open(self.path()).map_err(|err| {
+            Error::msg(format!("Could not open repository for watch fingerprint: {err}"))
+        })?;
+        let has_head = repo.head().is_ok();
+        let mut opts = git2::StatusOptions::new();
+        opts.include_untracked(true)
+            .recurse_untracked_dirs(true)
+            .include_ignored(false)
+            .include_unmodified(false);
+        let statuses = repo.statuses(Some(&mut opts)).map_err(|err| {
+            Error::msg(format!("Could not read status for watch fingerprint: {err}"))
+        })?;
+
+        let mut index_dirty = false;
+        let mut work_dirty = false;
+        let mut untracked: Vec<String> = Vec::new();
+        for entry in statuses.iter() {
+            let status = entry.status();
+            if status.is_index_new()
+                || status.is_index_modified()
+                || status.is_index_deleted()
+                || status.is_index_renamed()
+                || status.is_index_typechange()
+            {
+                index_dirty = true;
+            }
+            if status.is_wt_modified()
+                || status.is_wt_deleted()
+                || status.is_wt_typechange()
+                || status.is_wt_renamed()
+            {
+                work_dirty = true;
+            }
+            if status.is_wt_new() {
+                if let Some(path) = entry.path() {
+                    // Collapse to top-level directory when possible (like `ls-files --directory`).
+                    let key = path
+                        .split_once('/')
+                        .map(|(dir, _)| format!("{dir}/"))
+                        .unwrap_or_else(|| path.to_string());
+                    if !untracked.iter().any(|p| p == &key) {
+                        untracked.push(key);
+                    }
+                }
+            }
+        }
+
+        if has_head {
+            parts.push(format!("i{}", if index_dirty { 1 } else { 0 }));
         } else {
             parts.push("i-".into());
         }
-        let work_clean = self.run_allow(&["diff-files", "--quiet", "--"], &[0, 1], 4_096)?;
-        parts.push(format!("w{}", work_clean.code));
-        // Directory-only untracked listing stays cheap on huge trees.
-        let untracked = self.run_allow(
-            &[
-                "ls-files",
-                "--others",
-                "--exclude-standard",
-                "--directory",
-                "-z",
-            ],
-            &[0],
-            2_000_000,
-        )?;
+        parts.push(format!("w{}", if work_dirty { 1 } else { 0 }));
+
+        untracked.sort();
         let mut count = 0u32;
         let mut hash = 0u64;
-        for path in untracked.stdout.split('\0') {
-            if path.is_empty() {
-                continue;
-            }
+        for path in &untracked {
             count += 1;
             for byte in path.as_bytes() {
                 hash = hash.wrapping_mul(31).wrapping_add(u64::from(*byte));
@@ -569,14 +608,7 @@ impl Git {
     }
 
     fn git_dir(&self) -> Result<PathBuf> {
-        let out = self.run(&["rev-parse", "--git-dir"])?;
-        let raw = out.stdout.trim();
-        let path = PathBuf::from(raw);
-        if path.is_absolute() {
-            Ok(path)
-        } else {
-            Ok(self.path().join(path))
-        }
+        resolve_git_dir(self.path())
     }
 
     fn worktrees(&self) -> Result<Vec<WorktreeInfo>> {
@@ -1207,6 +1239,42 @@ summary second line
 \ttwo
 ";
     parse_blame("a.txt", Some("HEAD"), sample, false)
+}
+
+fn resolve_git_dir(workdir: &Path) -> Result<PathBuf> {
+    let dot = workdir.join(".git");
+    if dot.is_dir() {
+        return Ok(dot);
+    }
+    if dot.is_file() {
+        let text = fs::read_to_string(&dot).map_err(|err| {
+            Error::msg(format!("Could not read gitfile at {}:\n{err}", dot.display()))
+        })?;
+        for line in text.lines() {
+            let line = line.trim();
+            let Some(rest) = line
+                .strip_prefix("gitdir:")
+                .or_else(|| line.strip_prefix("gitdir: "))
+            else {
+                continue;
+            };
+            let raw = rest.trim();
+            let path = PathBuf::from(raw);
+            return Ok(if path.is_absolute() {
+                path
+            } else {
+                workdir.join(path)
+            });
+        }
+        return Err(Error::msg(format!(
+            "Could not parse gitdir from {}.",
+            dot.display()
+        )));
+    }
+    Err(Error::msg(format!(
+        "This folder is not a Git repository:\n{}",
+        workdir.display()
+    )))
 }
 
 fn file_stamp(path: &Path) -> String {

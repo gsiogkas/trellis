@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.5
+
+- Faster Git hot paths (especially Windows): cache system `git --version` probes; compute `watchStamp` in-process via libgit2; skip `rev-parse` on known repo roots; long-poll `.git` with notify (`watchWait`) instead of spawning Git every 1.5s.
+
 ## 0.30.4
 
 - Shell scales with the window: denser below ~1600×860, roomier on Full HD, a bit more air at 1440p+. Default desktop window is 1600×900; list/timeline rows and pane defaults follow.

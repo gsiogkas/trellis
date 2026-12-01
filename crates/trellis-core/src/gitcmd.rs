@@ -114,6 +114,30 @@ impl Git {
         })
     }
 
+    /// Open a path that is already the repository worktree root (skips `rev-parse`).
+    ///
+    /// Used by hot paths like `watchStamp` where the UI already holds the toplevel.
+    pub(crate) fn at_known_root(path: &str) -> Result<Self> {
+        if path.trim().is_empty() {
+            return Err(Error::msg("Choose a repository folder."));
+        }
+        let root = PathBuf::from(path);
+        if !root.exists() {
+            return Err(Error::msg(format!("That path does not exist:\n{path}")));
+        }
+        if !root.is_dir() {
+            return Err(Error::msg(format!("That path is not a folder:\n{path}")));
+        }
+        crate::engine::require_ready()?;
+        let git_meta = root.join(".git");
+        if !git_meta.exists() {
+            return Err(Error::msg(format!(
+                "This folder is not a Git repository:\n{path}"
+            )));
+        }
+        Ok(Self { repo: root })
+    }
+
     pub(crate) fn path(&self) -> &Path {
         &self.repo
     }

@@ -18,9 +18,9 @@ import {
   openLaunchPath,
   performRedo,
   performUndo,
-  pollWatch,
   probeServer,
   refresh,
+  runWatchLoop,
   runOp,
   setContextWidth,
   setDialog,
@@ -47,7 +47,8 @@ export default function App() {
     document.documentElement.dataset.toolbar = state.toolbarSize;
     const unbindFit = bindUiFit();
     let lastFocus = 0;
-    const watchTimer = window.setInterval(() => void pollWatch(), 1500);
+    const watchStop = { stopped: false };
+    void runWatchLoop(watchStop);
     const bindings = loadKeybindings();
     const typing = (event: KeyboardEvent) => {
       const tag = (event.target as HTMLElement | null)?.tagName;
@@ -153,8 +154,8 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     window.addEventListener("focus", onFocus);
     onCleanup(() => {
+      watchStop.stopped = true;
       unbindFit();
-      window.clearInterval(watchTimer);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("focus", onFocus);
     });

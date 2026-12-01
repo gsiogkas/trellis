@@ -23,6 +23,7 @@ mod rpc;
 mod shell;
 mod sparse;
 mod submodules;
+mod watch;
 mod write;
 
 #[cfg(test)]
@@ -56,7 +57,8 @@ pub use submodules::{status as submodule_status, update as submodule_update};
 pub use model::*;
 pub use read::{
     blame, branches, commit_files, diff, diff_range, discover, list_files, list_tree, log_commits,
-    range_files, reflog, remotes, stashes, status, summary, tags, watch_stamp, workspace, worktrees,
+    range_files, reflog, remotes, stashes, status, summary, tags, watch_stamp, watch_wait,
+    workspace, worktrees,
 };
 pub use recent::{recent_repos, remember};
 pub use rpc::rpc;
