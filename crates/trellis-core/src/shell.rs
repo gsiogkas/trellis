@@ -1,5 +1,5 @@
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -28,11 +28,11 @@ pub fn run_in_repo(repo: &str, command: &str) -> Result<ShellResult> {
     let cwd = git.path().to_path_buf();
 
     let mut cmd = if cfg!(windows) {
-        let mut c = Command::new("cmd");
+        let mut c = crate::gitcmd::command("cmd");
         c.arg("/C").arg(command);
         c
     } else {
-        let mut c = Command::new("sh");
+        let mut c = crate::gitcmd::command("sh");
         c.arg("-c").arg(command);
         c
     };
@@ -104,15 +104,15 @@ pub fn open_path(path: &str) -> Result<String> {
         return Err(Error::msg("path is required"));
     }
     let mut cmd = if cfg!(target_os = "macos") {
-        let mut c = Command::new("open");
+        let mut c = crate::gitcmd::command("open");
         c.arg(path);
         c
     } else if cfg!(windows) {
-        let mut c = Command::new("explorer");
+        let mut c = crate::gitcmd::command("explorer");
         c.arg(path);
         c
     } else {
-        let mut c = Command::new("xdg-open");
+        let mut c = crate::gitcmd::command("xdg-open");
         c.arg(path);
         c
     };
@@ -138,28 +138,28 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
     let mut cmd = match tool {
         "folder" => return open_path(path),
         "code" | "vscode" => {
-            let mut c = Command::new("code");
+            let mut c = crate::gitcmd::command("code");
             c.arg(path);
             c
         }
         "code-insiders" => {
-            let mut c = Command::new("code-insiders");
+            let mut c = crate::gitcmd::command("code-insiders");
             c.arg(path);
             c
         }
         "terminal" => {
             if cfg!(target_os = "macos") {
-                let mut c = Command::new("open");
+                let mut c = crate::gitcmd::command("open");
                 c.args(["-a", "Terminal", path]);
                 c
             } else if cfg!(windows) {
-                let mut c = Command::new("cmd");
+                let mut c = crate::gitcmd::command("cmd");
                 c.args(["/C", "start", "cmd", "/K", "cd", "/D", path]);
                 c
             } else {
                 // Prefer common Linux terminals; fall back to xdg-open on the folder.
                 for candidate in ["kitty", "alacritty", "wezterm", "gnome-terminal", "konsole", "xfce4-terminal", "xterm"] {
-                    let mut c = Command::new(candidate);
+                    let mut c = crate::gitcmd::command(candidate);
                     match candidate {
                         "gnome-terminal" | "xfce4-terminal" => {
                             c.args(["--working-directory", path]);
@@ -181,7 +181,7 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
             }
         }
         other => {
-            let mut c = Command::new(other);
+            let mut c = crate::gitcmd::command(other);
             c.arg(path);
             c
         }

@@ -20,8 +20,7 @@ import {
 import type { CommitRow } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { GraphMark } from "./GraphMark";
-
-const ROW = 36;
+import { historyRowH } from "../uiScale";
 
 export function History() {
   const [scrollTop, setScrollTop] = createSignal(0);
@@ -44,8 +43,9 @@ export function History() {
         commit.hash.startsWith(query),
     );
   };
-  const start = () => Math.max(0, Math.floor(scrollTop() / ROW) - 8);
-  const end = () => Math.min(rows().length, start() + Math.ceil(viewHeight() / ROW) + 18);
+  const rowH = () => historyRowH();
+  const start = () => Math.max(0, Math.floor(scrollTop() / rowH()) - 8);
+  const end = () => Math.min(rows().length, start() + Math.ceil(viewHeight() / rowH()) + 18);
 
   onMount(() => {
     const element = scroller;
@@ -289,8 +289,8 @@ export function History() {
             }
           }}
         >
-          <div style={{ height: `${rows().length * ROW}px`, position: "relative" }}>
-            <div style={{ transform: `translateY(${start() * ROW}px)` }}>
+          <div style={{ height: `${rows().length * rowH()}px`, position: "relative" }}>
+            <div style={{ transform: `translateY(${start() * rowH()}px)` }}>
               <For each={rows().slice(start(), end())}>
                 {(commit) => {
                   const highlight = () => state.highlightRef;
@@ -316,7 +316,7 @@ export function History() {
                         lit: !!highlight() && lit(),
                       }}
                       type="button"
-                      style={{ height: `${ROW}px` }}
+                      style={{ height: `${rowH()}px` }}
                       onClick={() => void selectCommit(commit.hash)}
                       onContextMenu={(event) => {
                         event.preventDefault();

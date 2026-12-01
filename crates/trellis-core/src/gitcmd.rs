@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -7,6 +8,22 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
+
+/// Build a child process that does not flash a console window from the Trellis GUI.
+///
+/// On Windows, `git.exe` / `cmd.exe` are console subsystem binaries. Spawning them
+/// from a windowed app without `CREATE_NO_WINDOW` allocates a visible console per
+/// call — opening a repo runs many Git commands and looks like a popup storm.
+pub(crate) fn command(program: impl AsRef<OsStr>) -> Command {
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
 
 /// Shown after retries when another Git process still holds a lock file.
 pub(crate) const GIT_BUSY_MSG: &str =
@@ -325,7 +342,7 @@ fn exec_bytes_at_once(
     if crate::engine::uses_libgit() {
         return crate::libgit_exec::exec(repo, args, input, allow, max_output);
     }
-    let mut cmd = Command::new("git");
+    let mut cmd = command("git");
     cmd.arg("--no-pager");
     if let Some(repo) = repo {
         cmd.arg("-C").arg(repo);

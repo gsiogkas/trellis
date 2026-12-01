@@ -18,7 +18,8 @@ Selecting a commit switches to History; selecting Working copy switches back. Co
 
 ## Density and lists
 
-- File tree and change lists stay **dense** (~22px), one line each, horizontal flex so names stay visible.
+- File tree and change lists stay **dense** (~22px at laptop sizes, ~24px on Full HD, ~26px at 1440p+), one line each, horizontal flex so names stay visible.
+- Chrome follows the viewport (`dense` / `roomy` / `wide`): type, ribbon, rail, and virtualized History/Timeline rows scale together. Default window 1600×900.
 - Prefer status **letters** in change lists over decorative per-row glyphs.
 - Edit opens via **double-click** or **right-click**, not a permanent per-row Edit button.
 - Diff/blame lines stay borderless (reset button UA chrome).
@@ -30,8 +31,8 @@ Selecting a commit switches to History; selecting Working copy switches back. Co
 
 ## Themes and icons
 
-- Tokens on `:root` / `[data-theme]`.
-- Toolbar icons ~18px; sidebar rail ~14px; tree ~12px.
+- Tokens on `:root` / `[data-theme]` / `[data-ui-fit]`.
+- Toolbar icons ~18–24px with ribbon density and viewport fit; sidebar rail ~14px; tree ~12–13px.
 
 ## Process
 

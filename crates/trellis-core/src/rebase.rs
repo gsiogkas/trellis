@@ -80,7 +80,7 @@ pub fn start(repo: &str, onto: &str, steps: &[RebaseStep]) -> Result<String> {
     fs::write(&todo_path, todo)?;
     write_sequence_editor(&editor_path, &todo_path)?;
 
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::gitcmd::command("git");
     cmd.arg("--no-pager")
         .arg("-C")
         .arg(git.path())
@@ -124,7 +124,7 @@ fn run_control(repo: &str, args: &[&str]) -> Result<String> {
     if !state(repo)?.in_progress {
         return Err(Error::msg("no rebase is in progress"));
     }
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::gitcmd::command("git");
     cmd.arg("--no-pager")
         .arg("-C")
         .arg(git.path())

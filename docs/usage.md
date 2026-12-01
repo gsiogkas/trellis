@@ -1,6 +1,6 @@
 # Using Trellis
 
-Install packaged builds with [install.md](install.md). The shell layout (compact toolbar, Working copy / History modes, dense lists, framed editor) is described in [design.md](design.md). Shipped features and the roadmap are in [roadmap.md](roadmap.md).
+Install packaged builds with [install.md](install.md). The shell layout (compact toolbar, Working copy / History modes, dense lists that breathe a little on Full HD, framed editor) is described in [design.md](design.md). Shipped features and the roadmap are in [roadmap.md](roadmap.md).
 
 ## Open, clone, or init
 
@@ -81,7 +81,7 @@ The top toolbar is the main action strip. Size is **Settings → Toolbar size** 
 - Repo name and branch pill (opens Branches); **New branch**; **vs Upstream** when ahead/behind
 - **Open**, **Folder**, **Editor**, **Terminal**, **Commands**, **Insight**, **Theme**, **Refresh**, **Undo**, **Redo**
 
-Drag the vertical grips between the sidebar, Working copy/History column, and Diff to resize panes. In History, drag the grip above the commit detail to resize that block.
+Drag the vertical grips between the sidebar, Working copy/History column, and Diff to resize panes. In History, drag the grip above the commit detail to resize that block. On a Full HD (or larger) window the type, lists, and Timeline cards scale up a step so the same layout is less cramped; a shorter or narrower window stays dense.
 
 **Insight** briefs the branch, recent history, and dirtiness. See [AI assistance](ai.md). Shortcuts and work profiles live under **Commands** / **Settings**.
 

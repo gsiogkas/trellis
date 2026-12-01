@@ -33,6 +33,7 @@ import type {
   WorkProfile,
   WorktreeInfo,
 } from "./types";
+import { defaultContextWidth, defaultSidebarWidth } from "./uiScale";
 
 export const THEMES = ["dark", "light", "slate", "forest"] as const;
 export type ThemeId = (typeof THEMES)[number];
@@ -93,6 +94,20 @@ function loadPx(key: string, fallback: number, min: number, max: number): number
   return Math.min(max, Math.max(min, Math.round(raw)));
 }
 
+function loadSidebarWidth(): number {
+  const saved = localStorage.getItem("trellis-sidebar-width");
+  const fallback = defaultSidebarWidth();
+  if (saved === null || saved === "260") return fallback;
+  return loadPx("trellis-sidebar-width", fallback, 160, 560);
+}
+
+function loadContextWidth(): number {
+  const saved = localStorage.getItem("trellis-context-width");
+  const fallback = defaultContextWidth();
+  if (saved === null || saved === "340") return fallback;
+  return loadPx("trellis-context-width", fallback, 220, 640);
+}
+
 export const [state, setState] = createStore({
   repo: null as string | null,
   summary: null as Snapshot["summary"] | null,
@@ -126,8 +141,8 @@ export const [state, setState] = createStore({
   editorPlacement: loadEditorPlacement() as EditorPlacement,
   toolbarSize: loadToolbarSize() as ToolbarSize,
   pullMode: loadPullMode() as PullMode,
-  sidebarWidth: loadPx("trellis-sidebar-width", 260, 160, 480),
-  contextWidth: loadPx("trellis-context-width", 340, 220, 560),
+  sidebarWidth: loadSidebarWidth(),
+  contextWidth: loadContextWidth(),
   historyDetailRatio: loadPx("trellis-history-detail", 38, 20, 60) / 100,
   highlightRef: null as string | null,
   ghostBranch: null as string | null,
@@ -1165,11 +1180,11 @@ export function setToolbarSize(size: ToolbarSize) {
 }
 
 export function setSidebarWidth(px: number) {
-  setState("sidebarWidth", Math.min(480, Math.max(160, Math.round(px))));
+  setState("sidebarWidth", Math.min(560, Math.max(160, Math.round(px))));
 }
 
 export function setContextWidth(px: number) {
-  setState("contextWidth", Math.min(560, Math.max(220, Math.round(px))));
+  setState("contextWidth", Math.min(640, Math.max(220, Math.round(px))));
 }
 
 export function setHistoryDetailRatio(ratio: number) {

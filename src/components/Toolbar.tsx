@@ -21,6 +21,7 @@ import {
   toggleTheme,
 } from "../store";
 import type { PullMode, ToolbarSize } from "../types";
+import { uiFit } from "../uiScale";
 
 type RibbonMode = "ribbon" | "menus";
 
@@ -53,7 +54,10 @@ export function Toolbar() {
   const [trackEl, setTrackEl] = createSignal<HTMLElement | undefined>();
 
   const showLabels = () => fit() !== "compact";
-  const iconSize = () => (fit() === "large" ? 22 : fit() === "comfortable" ? 18 : 16);
+  const iconSize = () => {
+    const extra = uiFit() === "wide" ? 2 : uiFit() === "roomy" ? 1 : 0;
+    return (fit() === "large" ? 22 : fit() === "comfortable" ? 18 : 16) + extra;
+  };
 
   createEffect(() => {
     const pref = state.toolbarSize;

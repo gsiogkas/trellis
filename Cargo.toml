@@ -3,7 +3,7 @@ resolver = "3"
 members = ["src-tauri", "crates/trellis-core", "crates/trellis-server"]
 
 [workspace.package]
-version = "0.30.3"
+version = "0.30.4"
 edition = "2024"
 license = "MIT"
 authors = ["CVRLab"]

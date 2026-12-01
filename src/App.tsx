@@ -32,6 +32,7 @@ import {
 } from "./store";
 import { loadKeybindings, matchBinding } from "./keybindings";
 import { launchPath, rpc } from "./api";
+import { bindUiFit } from "./uiScale";
 
 export default function App() {
   bindEffects();
@@ -44,6 +45,7 @@ export default function App() {
       if (path) void openLaunchPath(path);
     });
     document.documentElement.dataset.toolbar = state.toolbarSize;
+    const unbindFit = bindUiFit();
     let lastFocus = 0;
     const watchTimer = window.setInterval(() => void pollWatch(), 1500);
     const bindings = loadKeybindings();
@@ -151,6 +153,7 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     window.addEventListener("focus", onFocus);
     onCleanup(() => {
+      unbindFit();
       window.clearInterval(watchTimer);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("focus", onFocus);

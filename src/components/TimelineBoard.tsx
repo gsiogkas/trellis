@@ -17,9 +17,9 @@ import {
 } from "../store";
 import type { CommitRow } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
+import { timelineRowH } from "../uiScale";
 
 const LANE_COLORS = ["#3fbf7f", "#e0b15a", "#7eb6ff", "#d59bff", "#f07178", "#5ec8c5", "#d6c85a", "#9aa6b2"];
-const ROW = 108;
 
 function refMatches(commit: CommitRow, name: string | null): boolean {
   if (!name) return false;
@@ -48,9 +48,10 @@ export function TimelineBoard() {
   const commits = () => state.commits;
   const wipCount = () => state.status?.files.length ?? 0;
   const hasWip = () => wipCount() > 0;
-  const wipOffset = () => (hasWip() ? ROW : 0);
-  const start = () => Math.max(0, Math.floor(Math.max(0, scrollTop() - wipOffset()) / ROW) - 4);
-  const end = () => Math.min(commits().length, start() + Math.ceil(viewHeight() / ROW) + 10);
+  const rowH = () => timelineRowH();
+  const wipOffset = () => (hasWip() ? rowH() : 0);
+  const start = () => Math.max(0, Math.floor(Math.max(0, scrollTop() - wipOffset()) / rowH()) - 4);
+  const end = () => Math.min(commits().length, start() + Math.ceil(viewHeight() / rowH()) + 10);
   const maxLanes = createMemo(() =>
     Math.max(1, ...commits().slice(0, 400).map((c) => c.graph?.columns ?? 1)),
   );
@@ -325,7 +326,7 @@ export function TimelineBoard() {
           <article
             class="timeline-card timeline-wip"
             classList={{ selected: state.selectedCommit === null }}
-            style={{ "--accent": "var(--wood)", "--delay": "0ms", height: `${ROW - 12}px` }}
+            style={{ "--accent": "var(--wood)", "--delay": "0ms", height: `${rowH() - 12}px` }}
             onClick={() => {
               selectWorkingCopy();
               setWorkspaceMode("work");
@@ -367,8 +368,8 @@ export function TimelineBoard() {
             </div>
           </article>
         </Show>
-        <div class="timeline-track" style={{ height: `${commits().length * ROW}px` }}>
-          <div class="timeline-window" style={{ transform: `translateY(${start() * ROW}px)` }}>
+        <div class="timeline-track" style={{ height: `${commits().length * rowH()}px` }}>
+          <div class="timeline-window" style={{ transform: `translateY(${start() * rowH()}px)` }}>
             <For each={commits().slice(start(), end())}>
               {(commit, index) => {
                 const absolute = () => start() + index();
@@ -390,7 +391,7 @@ export function TimelineBoard() {
                     style={{
                       "--accent": accent(),
                       "--delay": `${(absolute() % 12) * 28}ms`,
-                      height: `${ROW - 12}px`,
+                      height: `${rowH() - 12}px`,
                     }}
                     draggable={true}
                     onDragStart={(event) =>
@@ -555,15 +556,15 @@ function Avatar(props: { name: string; email: string; accent: string }) {
 
 function Rail(props: { row: CommitRow["graph"]; lanes: number }) {
   const laneWidth = 16;
-  const height = ROW - 12;
-  const mid = height / 2;
+  const height = () => timelineRowH() - 12;
+  const mid = () => height() / 2;
   const cols = () => Math.max(props.lanes, props.row?.columns ?? 1, (props.row?.lane ?? 0) + 1);
   const x = (lane: number) => 10 + lane * laneWidth + laneWidth / 2;
   const color = (index: number) => LANE_COLORS[Math.abs(index) % LANE_COLORS.length];
   const width = () => 10 + cols() * laneWidth + 10;
 
   return (
-    <svg class="timeline-rail" width={width()} height={height} aria-hidden="true">
+    <svg class="timeline-rail" width={width()} height={height()} aria-hidden="true">
       <For each={[...Array(cols()).keys()]}>
         {(lane) => {
           const top = () => props.row?.top?.[lane] ?? null;
@@ -575,7 +576,7 @@ function Rail(props: { row: CommitRow["graph"]; lanes: number }) {
                   x1={x(lane)}
                   y1={0}
                   x2={x(lane)}
-                  y2={mid}
+                  y2={mid()}
                   stroke={color(top() as number)}
                   stroke-width="2.4"
                   stroke-linecap="round"
@@ -584,9 +585,9 @@ function Rail(props: { row: CommitRow["graph"]; lanes: number }) {
               <Show when={bottom() != null}>
                 <line
                   x1={x(lane)}
-                  y1={mid}
+                  y1={mid()}
                   x2={x(lane)}
-                  y2={height}
+                  y2={height()}
                   stroke={color(bottom() as number)}
                   stroke-width="2.4"
                   stroke-linecap="round"
@@ -599,7 +600,7 @@ function Rail(props: { row: CommitRow["graph"]; lanes: number }) {
       <For each={props.row?.forks ?? []}>
         {(fork) => (
           <path
-            d={`M ${x(fork.from)} ${mid} C ${x(fork.from)} ${mid + 18}, ${x(fork.to)} ${mid + 16}, ${x(fork.to)} ${height}`}
+            d={`M ${x(fork.from)} ${mid()} C ${x(fork.from)} ${mid() + 18}, ${x(fork.to)} ${mid() + 16}, ${x(fork.to)} ${height()}`}
             fill="none"
             stroke={color(fork.color)}
             stroke-width="2.4"
@@ -610,7 +611,7 @@ function Rail(props: { row: CommitRow["graph"]; lanes: number }) {
       <circle
         class="timeline-node"
         cx={x(props.row?.lane ?? 0)}
-        cy={mid}
+        cy={mid()}
         r="6"
         fill={color(props.row?.color ?? 0)}
       />

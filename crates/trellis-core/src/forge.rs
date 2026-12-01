@@ -1,6 +1,6 @@
 //! Lightweight GitHub PR surface via the `gh` CLI when installed.
 
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -192,7 +192,7 @@ pub fn create_pr(
 }
 
 fn run_gh(args: &[&str], cwd: Option<&str>) -> Result<String> {
-    let mut cmd = Command::new("gh");
+    let mut cmd = crate::gitcmd::command("gh");
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

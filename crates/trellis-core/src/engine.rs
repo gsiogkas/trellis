@@ -3,7 +3,6 @@
 //! Libgit is optional and non-default. When system Git is missing, the UI
 //! offers Install Git vs Use libgit.
 
-use std::process::Command;
 use std::sync::RwLock;
 
 use serde::{Deserialize, Serialize};
@@ -130,7 +129,7 @@ fn active_preferred() -> String {
 }
 
 pub fn system_git_available() -> bool {
-    Command::new("git")
+    crate::gitcmd::command("git")
         .arg("--version")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -140,7 +139,7 @@ pub fn system_git_available() -> bool {
 }
 
 fn system_git_version() -> Option<String> {
-    let out = Command::new("git").arg("--version").output().ok()?;
+    let out = crate::gitcmd::command("git").arg("--version").output().ok()?;
     if !out.status.success() {
         return None;
     }

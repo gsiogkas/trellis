@@ -13,7 +13,7 @@ Follow `docs/design.md`. Chrome is unlocked for intuitive rearrangements; keep d
 - Keep main columns **resizable** via splitters; persist widths.
 - Keep **Working copy** vs **History** as explicit workspace modes; main pane is Timeline / Diff / Blame / Edit / Terminal (Timeline is the wide history canvas).
 - Keep the left **icon rail** + body for Files / Branches / … (not wrapping pill tabs).
-- Keep file tree and changes lists **dense** (~22px rows) with **visible names** (horizontal flex — never column-stack in fixed-height rows).
+- Keep file tree and changes lists **dense** (~22px rows, a step taller on Full HD+) with **visible names** (horizontal flex — never column-stack in fixed-height rows).
 - Open the editor via double-click / context menu; prefer the main frame, modal only when configured.
 - Keep diff/blame rows borderless (no thick separators from button UA styles).
 - Prefer incremental feature UI that matches existing density and tokens.

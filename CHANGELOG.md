@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.4
+
+- Shell scales with the window: denser below ~1600×860, roomier on Full HD, a bit more air at 1440p+. Default desktop window is 1600×900; list/timeline rows and pane defaults follow.
+- Windows: hide the extra console window Git used to flash on every command (opening a repo no longer storms consoles).
+
 ## 0.30.3
 
 - Ribbon overflow: non-shrinking controls, density step-down, Sync / Branch / Tools menus when the window is too narrow (no overlapping icons).
