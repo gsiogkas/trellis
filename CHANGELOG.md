@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.3
+
+- Ribbon overflow: non-shrinking controls, density step-down, Sync / Branch / Tools menus when the window is too narrow (no overlapping icons).
+- Typecheck fixes for Timeline undo payloads and snapshot restore; release-candidate checklist in [docs/releasing.md](docs/releasing.md).
+
 ## 0.30.2
 
 - Ship local Linux packages: `npm run package:appimage` (AppImage + optional `.deb` under `artifacts/`) and `npm run package:flatpak`; README / install / roadmap updated.

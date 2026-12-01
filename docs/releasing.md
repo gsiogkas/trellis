@@ -4,6 +4,51 @@ How users install is in [install.md](install.md). **Public GitHub Release assets
 
 This page is for maintainers who cut signed releases when publishing resumes.
 
+## Release candidate checklist
+
+Run this before tagging a public or internal RC (e.g. `v0.30.3`):
+
+### Automated
+
+```bash
+cargo test -p trellis-core
+npx tsc --noEmit --project tsconfig.json
+npm run build
+```
+
+Optional benches: `npm run bench:workflows` (see [benchmarks.md](benchmarks.md)).
+
+### Linux packages
+
+```bash
+npm run package:appimage          # → artifacts/Trellis_*_amd64.AppImage (+ .deb when available)
+npm run install:local             # refresh ~/.local desktop install
+# if Flathub + flatpak-builder are available:
+npm run package:flatpak
+npm run package:flatpak -- --bundle
+```
+
+Smoke the AppImage: `./artifacts/Trellis_*.AppImage` and `./artifacts/Trellis_*.AppImage .` in a Git repo and in a plain folder (Initialize / Quit).
+
+### Manual UI smoke
+
+1. Open a dirty repo: stage / unstage / commit, line stage in Diff.
+2. Narrow the window to minimum width: ribbon must not overlap — expect compact icons or **Sync / Branch / Tools** menus.
+3. History / Timeline: select commit, cherry-pick or drag-merge once; Undo works.
+4. `trellis /path/to/non-git` → Initialize or Quit; Quit exits.
+5. Settings → toolbar size large/comfortable/compact still respects preference when the window is wide.
+
+### Tag
+
+```bash
+# versions aligned: Cargo.toml, package.json, src-tauri/tauri.conf.json, CHANGELOG.md
+git tag -a vX.Y.Z -m "vX.Y.Z"
+```
+
+Public GitHub assets / updater `latest.json` stay TBD until you intentionally publish them (below).
+
+---
+
 Trellis uses the Tauri updater plugin. Signed installers publish a static `latest.json` feed that the desktop app checks from **Settings → Check for updates** or the command palette.
 
 ## Signing keys

@@ -78,6 +78,8 @@ npm run build
 
 Core tests create temporary repositories and do not touch your global Git config. They set `user.name` only inside those temp repos.
 
+For a full release-candidate pass (packages + manual UI smoke), see [releasing.md](releasing.md#release-candidate-checklist).
+
 ## Large-repo / workflow bench
 
 ```bash

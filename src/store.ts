@@ -794,9 +794,7 @@ export async function takeSnapshot(note?: string) {
 export async function restoreSnapshot(index: number) {
   if (!state.repo) return;
   const repo = state.repo;
-  await runOp("Restoring snapshot", () => rpc("stashApply", { repo, index }), {
-    label: "Restore snapshot",
-  });
+  await runOp("Restoring snapshot", () => rpc("stashApply", { repo, index }));
 }
 
 export function setWorkspaceMode(mode: WorkspaceMode) {

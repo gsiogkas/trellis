@@ -116,12 +116,16 @@ export function TimelineBoard() {
           : `Merge always applies onto HEAD (current branch), not the drop target.`,
         label: "Merge",
         run: () =>
-          runOp("Merging", () => rpc("merge", { repo: state.repo, rev: branch, ffOnly: false }), {
-            label: `Merge ${branch}`,
-            undo: before
-              ? () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" })
+          runOp(
+            "Merging",
+            () => rpc("merge", { repo: state.repo, rev: branch, ffOnly: false }),
+            before
+              ? {
+                  label: `Merge ${branch}`,
+                  undo: () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" }),
+                }
               : undefined,
-          }),
+          ),
       });
       return;
     }
@@ -137,12 +141,16 @@ export function TimelineBoard() {
         body: "Soft-resets the tip and amends it into the previous commit.",
         label: "Squash",
         run: () =>
-          runOp("Squashing", () => rpc("squashLast", { repo: state.repo }), {
-            label: "Squash",
-            undo: before
-              ? () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" })
+          runOp(
+            "Squashing",
+            () => rpc("squashLast", { repo: state.repo }),
+            before
+              ? {
+                  label: "Squash",
+                  undo: () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" }),
+                }
               : undefined,
-          }),
+          ),
       });
       return;
     }
@@ -163,12 +171,16 @@ export function TimelineBoard() {
       body: `${source.short} — ${source.subject}`,
       label: "Cherry-pick",
       run: () =>
-        runOp("Cherry-picking", () => rpc("cherryPick", { repo: state.repo, rev: source.hash }), {
-          label: "Cherry-pick",
-          undo: before
-            ? () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" })
+        runOp(
+          "Cherry-picking",
+          () => rpc("cherryPick", { repo: state.repo, rev: source.hash }),
+          before
+            ? {
+                label: "Cherry-pick",
+                undo: () => rpc("resetTo", { repo: state.repo, rev: before, mode: "hard" }),
+              }
             : undefined,
-        }),
+        ),
     });
   }
 

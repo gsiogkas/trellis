@@ -286,6 +286,7 @@ textarea { resize: vertical; min-height: 88px; }
 html[data-toolbar-fit="compact"] .app { --toolbar-h: 40px; }
 html[data-toolbar-fit="comfortable"] .app { --toolbar-h: 52px; }
 html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
+.toolbar.mode-menus { --toolbar-h: 40px; min-height: 40px; }
 .toolbar, .statusbar {
   display: flex;
   align-items: center;
@@ -304,46 +305,70 @@ html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
 .statusbar span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .toolbar {
+  --tool-size: 32px;
+  --tool-gap: 2px;
+  position: relative;
   min-height: var(--toolbar-h, 72px);
   padding: 0 8px;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.toolbar.fit-compact { --tool-size: 28px; }
+.toolbar-track {
+  display: flex;
+  align-items: center;
   gap: 6px;
+  width: 100%;
   min-width: 0;
   flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
 }
+/* Keep the ribbon laid out (for overflow measurement) but invisible while menus show. */
+.toolbar.mode-menus .toolbar-track {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+.toolbar.mode-menus .toolbar-menus { display: flex; }
+.toolbar:not(.mode-menus) .toolbar-menus { display: none; }
 .toolbar-group {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--tool-gap);
   flex: 0 0 auto;
 }
 .toolbar.fit-large .toolbar-group {
   align-items: stretch;
 }
-.toolbar-end { margin-left: auto; }
+.toolbar-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 40px;
+}
 .toolbar-sep {
   width: 1px;
   height: 20px;
   margin: 0 4px;
   background: var(--line);
-  flex: none;
+  flex: 0 0 auto;
 }
 .toolbar.fit-large .toolbar-sep { height: auto; align-self: stretch; margin: 10px 8px; }
 .toolbar-context {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   padding: 0 4px;
 }
 .toolbar-repo {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  min-width: 0;
+  flex: 0 0 auto;
+  max-width: 140px;
 }
 .toolbar.fit-large .toolbar-repo {
   flex-direction: column;
@@ -355,18 +380,28 @@ html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: min(200px, 28vw);
+  display: block;
+  max-width: 140px;
   font-size: 13px;
   font-weight: 650;
 }
 .toolbar.fit-large .toolbar-repo strong { font-size: 14px; }
-.toolbar.fit-compact .toolbar-repo .mark { display: none; }
+.toolbar.fit-compact .toolbar-repo .mark,
+.toolbar.fit-comfortable .toolbar-repo .mark { display: none; }
+.toolbar-repo.menus {
+  max-width: min(220px, 40vw);
+  margin-right: auto;
+}
+.toolbar-repo.menus strong {
+  max-width: min(220px, 40vw);
+  font-size: 13px;
+}
 .tool-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--tool-size);
+  height: var(--tool-size);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -383,7 +418,7 @@ html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
 }
 .toolbar.fit-comfortable .tool-btn.labeled {
   flex-direction: row;
-  height: 36px;
+  height: 34px;
   min-width: 44px;
   padding: 0 6px;
 }
@@ -395,12 +430,14 @@ html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
   gap: 4px;
   border-radius: 8px;
 }
-.tool-btn span {
+.tool-btn .tool-label {
+  display: none;
   font-size: 11px;
   line-height: 1.1;
   color: inherit;
   white-space: nowrap;
 }
+.tool-btn.labeled .tool-label { display: inline; }
 .tool-btn:hover { background: var(--bg-sunken); color: var(--text); }
 .tool-btn.ready {
   color: var(--accent);
@@ -423,6 +460,7 @@ html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
   border-radius: 8px;
   overflow: hidden;
   flex: 0 0 auto;
+  flex-shrink: 0;
 }
 .tool-split.ready {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
@@ -451,13 +489,81 @@ html[data-toolbar-fit="large"] .app { --toolbar-h: 72px; }
 }
 .toolbar.fit-large .tool-split-menu select { max-width: 34px; }
 
+.toolbar-menus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.tool-menu {
+  position: relative;
+  flex: none;
+}
+.tool-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.tool-menu-btn:hover { background: var(--bg-sunken); }
+.tool-menu.open .tool-menu-btn {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}
+.tool-menu-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 180px;
+  max-width: min(280px, 70vw);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tool-menu-pop button {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.tool-menu-pop button:hover:not(:disabled) { background: var(--selection); }
+.tool-menu-pop button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .branch-pill {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  max-width: 240px;
-  height: 32px;
+  max-width: 148px;
+  height: var(--tool-size);
   padding: 0 10px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.branch-pill > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .branch-pill .count { color: var(--info); }
 .branch-pill .icon { color: var(--accent); }
