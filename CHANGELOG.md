@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0-alpha.2
+
+- Windows CI: force `core.autocrlf=false` in test repos; drive interactive rebase via shell `cp` with forward-slash paths; compare worktree paths after canonicalize.
+
 ## 0.31.0-alpha.1
 
 - First public **alpha** tag: GitHub Actions builds portable **Linux AppImage** (+ `.deb` when available) and **Windows** NSIS + portable zip and attaches them to the release for `v*` tags. See [docs/releasing.md](docs/releasing.md#github-actions-portable-releases).

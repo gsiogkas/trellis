@@ -21,6 +21,8 @@ impl TestRepo {
         repo.git(&["init", "-b", "main"]);
         repo.git(&["config", "user.email", "test@trellis.local"]);
         repo.git(&["config", "user.name", "Trellis Test"]);
+        // Keep LF in the worktree so assertions match Unix CI (Windows defaults to autocrlf=true).
+        repo.git(&["config", "core.autocrlf", "false"]);
         repo
     }
 

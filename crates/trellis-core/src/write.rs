@@ -966,13 +966,14 @@ mod tests {
         add_worktree(&root, &path, Some("feature-wt"), true, None).unwrap();
         let trees = read::worktrees(&root).unwrap();
         assert!(
-            trees
-                .iter()
-                .any(|tree| tree.path == path && tree.branch.as_deref() == Some("feature-wt"))
+            trees.iter().any(|tree| {
+                tree.branch.as_deref() == Some("feature-wt") && paths_match(&tree.path, &path)
+            }),
+            "missing feature-wt worktree; got {trees:?}"
         );
         remove_worktree(&root, &path, true).unwrap();
         let trees = read::worktrees(&root).unwrap();
-        assert!(!trees.iter().any(|tree| tree.path == path));
+        assert!(!trees.iter().any(|tree| paths_match(&tree.path, &path)));
         let _ = std::fs::remove_dir_all(&sibling);
     }
 
@@ -1142,5 +1143,17 @@ mod tests {
             Some("feature")
         );
         assert_eq!(containing_branch(&root, &head).unwrap().as_deref(), Some("main"));
+    }
+
+    fn paths_match(a: &str, b: &str) -> bool {
+        let left = std::path::Path::new(a);
+        let right = std::path::Path::new(b);
+        match (std::fs::canonicalize(left), std::fs::canonicalize(right)) {
+            (Ok(x), Ok(y)) => x == y,
+            _ => {
+                let norm = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_ascii_lowercase();
+                norm(a) == norm(b)
+            }
+        }
     }
 }

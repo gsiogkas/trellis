@@ -72,20 +72,17 @@ pub fn start(repo: &str, onto: &str, steps: &[RebaseStep]) -> Result<String> {
     let todo = build_todo(steps)?;
     let work = temp_dir()?;
     let todo_path = work.join("todo");
-    let editor_path = work.join(if cfg!(windows) {
-        "editor.cmd"
-    } else {
-        "editor.sh"
-    });
     fs::write(&todo_path, todo)?;
-    write_sequence_editor(&editor_path, &todo_path)?;
+    // Git for Windows often launches the sequence editor via sh, which treats `\` as
+    // escapes. Prefer a shell `cp` with forward-slash paths over a .cmd wrapper.
+    let sequence_editor = format!("cp {}", shell_path(&todo_path));
 
     let mut cmd = crate::gitcmd::command("git");
     cmd.arg("--no-pager")
         .arg("-C")
         .arg(git.path())
         .args(["rebase", "-i", "--no-autosquash", "--", &base])
-        .env("GIT_SEQUENCE_EDITOR", &editor_path)
+        .env("GIT_SEQUENCE_EDITOR", &sequence_editor)
         .env("GIT_EDITOR", "true")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_REFLOG_ACTION", "rebase");
@@ -171,25 +168,9 @@ fn build_todo(steps: &[RebaseStep]) -> Result<String> {
     Ok(lines.join("\n"))
 }
 
-fn write_sequence_editor(editor: &Path, todo: &Path) -> Result<()> {
-    if cfg!(windows) {
-        let body = format!(
-            "@echo off\r\ncopy /Y \"{}\" \"%~1\" >NUL\r\n",
-            todo.display()
-        );
-        fs::write(editor, body)?;
-    } else {
-        let body = format!("#!/bin/sh\ncp '{}' \"$1\"\n", todo.display());
-        fs::write(editor, body)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = fs::metadata(editor)?.permissions();
-            perms.set_mode(0o755);
-            fs::set_permissions(editor, perms)?;
-        }
-    }
-    Ok(())
+fn shell_path(path: &Path) -> String {
+    let text = path.display().to_string().replace('\\', "/");
+    format!("'{text}'")
 }
 
 fn temp_dir() -> Result<PathBuf> {
