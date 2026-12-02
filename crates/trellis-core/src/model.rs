@@ -109,6 +109,38 @@ pub struct Branch {
     pub upstream: Option<String>,
     pub current: bool,
     pub at: String,
+    /// Remote-tracking ref (`refs/remotes/...`), not a local branch.
+    #[serde(default)]
+    pub is_remote: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoStats {
+    pub commits: u64,
+    pub merges: u64,
+    pub contributors: u64,
+    pub branches: u64,
+    pub remote_branches: u64,
+    pub tags: u64,
+    pub first_commit_at: Option<String>,
+    pub last_commit_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HeatmapDay {
+    pub date: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitHeatmap {
+    pub days: Vec<HeatmapDay>,
+    pub max: u32,
+    pub from: String,
+    pub to: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

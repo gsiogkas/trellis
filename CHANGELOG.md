@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.6
+
+- Fix Branches / Tags sidebar lists: `for-each-ref` does not expand `%x1f`, so every row was dropped; use a real separator and include remote-tracking branches.
+- Stats sidebar: commit / merge / contributor / branch / tag counts plus a GitHub-style year commit heatmap.
+
 ## 0.30.5
 
 - Faster Git hot paths (especially Windows): cache system `git --version` probes; compute `watchStamp` in-process via libgit2; skip `rev-parse` on known repo roots; long-poll `.git` with notify (`watchWait`) instead of spawning Git every 1.5s.

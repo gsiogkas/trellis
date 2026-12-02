@@ -7,6 +7,7 @@ import {
   isSnapshotStash,
   loadLfs,
   loadReflog,
+  loadRepoStats,
   loadSubmodules,
   loadWorktrees,
   openRepo,
@@ -24,6 +25,7 @@ import {
 import type { Branch, ReflogEntry, SidebarTab, Stash, TagInfo, WorktreeInfo } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { FileExplorer } from "./FileExplorer";
+import { CommitHeatmapView } from "./CommitHeatmap";
 
 type SideMenu =
   | { kind: "branch"; x: number; y: number; branch: Branch }
@@ -40,6 +42,7 @@ const TABS: { id: SidebarTab; label: string; icon: IconName }[] = [
   { id: "tags", label: "Tags", icon: "tag" },
   { id: "stashes", label: "Stashes", icon: "stash" },
   { id: "remotes", label: "Remotes", icon: "remote" },
+  { id: "stats", label: "Stats", icon: "stats" },
   { id: "lfs", label: "LFS", icon: "image" },
   { id: "submodules", label: "Submodules", icon: "modules" },
   { id: "worktrees", label: "Worktrees", icon: "worktree" },
@@ -54,6 +57,7 @@ export function Sidebar() {
     if (state.sidebar === "worktrees") void loadWorktrees();
     if (state.sidebar === "lfs") void loadLfs();
     if (state.sidebar === "submodules") void loadSubmodules();
+    if (state.sidebar === "stats") void loadRepoStats();
   });
 
   function menuItems(item: SideMenu): ContextMenuItem[] {
@@ -316,6 +320,7 @@ export function Sidebar() {
   const count = (id: SidebarTab) => {
     if (id === "branches") return state.branches.length || undefined;
     if (id === "tags") return state.tags.length || undefined;
+    if (id === "stats") return state.repoStats?.commits || undefined;
     if (id === "stashes") return state.stashes.length || undefined;
     if (id === "remotes") return state.remotes.length || undefined;
     if (id === "worktrees") return state.worktrees.length || undefined;
@@ -345,6 +350,11 @@ export function Sidebar() {
               aria-label={tab.label}
               onClick={() => {
                 setState({ sidebar: tab.id, sidebarFilter: "" });
+                if (tab.id === "reflog") void loadReflog();
+                if (tab.id === "worktrees") void loadWorktrees();
+                if (tab.id === "lfs") void loadLfs();
+                if (tab.id === "submodules") void loadSubmodules();
+                if (tab.id === "stats") void loadRepoStats();
                 if (tab.id === "reflog") void loadReflog();
                 if (tab.id === "worktrees") void loadWorktrees();
                 if (tab.id === "lfs") void loadLfs();
@@ -388,11 +398,15 @@ export function Sidebar() {
           <ul class="side-list">
             <For each={state.branches.filter((branch) => matchesFilter(branch.name, state.sidebarFilter))}>
               {(branch) => (
-                <li classList={{ current: branch.current }}>
+                <li classList={{ current: branch.current, remote: !!branch.isRemote }}>
                   <button
                     type="button"
                     disabled={branch.current}
                     onClick={() => {
+                      if (branch.isRemote) {
+                        void selectCommit(branch.hash);
+                        return;
+                      }
                       const previous = state.summary?.branch;
                       const target = branch.name;
                       void runOp(
@@ -411,13 +425,13 @@ export function Sidebar() {
                     onMouseLeave={() => setState("highlightRef", null)}
                     onContextMenu={(event) => {
                       event.preventDefault();
-                      setMenu({ kind: "branch", x: event.clientX, y: event.clientY, branch });
+                      if (!branch.isRemote) setMenu({ kind: "branch", x: event.clientX, y: event.clientY, branch });
                     }}
                   >
                     <strong>{branch.name}</strong>
-                    <span>{branch.upstream ?? branch.short}</span>
+                    <span>{branch.isRemote ? branch.short : (branch.upstream ?? branch.short)}</span>
                   </button>
-                  <Show when={!branch.current}>
+                  <Show when={!branch.current && !branch.isRemote}>
                     <button
                       class="mini"
                       type="button"
@@ -438,6 +452,9 @@ export function Sidebar() {
               )}
             </For>
           </ul>
+          <Show when={state.branches.length === 0}>
+            <p class="hint">No branches yet.</p>
+          </Show>
         </Show>
         <Show when={state.sidebar === "tags"}>
           <div class="side-tools">
@@ -484,6 +501,55 @@ export function Sidebar() {
           <Show when={state.tags.length === 0}>
             <p class="hint">No tags yet.</p>
           </Show>
+        </Show>
+        <Show when={state.sidebar === "stats"}>
+          <div class="repo-stats">
+            <Show
+              when={state.repoStats}
+              fallback={<p class="hint">Loading repository stats…</p>}
+            >
+              {(stats) => (
+                <>
+                  <div class="stat-grid">
+                    <div class="stat-card">
+                      <strong>{stats().commits.toLocaleString()}</strong>
+                      <span>Commits</span>
+                    </div>
+                    <div class="stat-card">
+                      <strong>{stats().merges.toLocaleString()}</strong>
+                      <span>Merges</span>
+                    </div>
+                    <div class="stat-card">
+                      <strong>{stats().contributors.toLocaleString()}</strong>
+                      <span>Contributors</span>
+                    </div>
+                    <div class="stat-card">
+                      <strong>{stats().branches.toLocaleString()}</strong>
+                      <span>Branches</span>
+                    </div>
+                    <div class="stat-card">
+                      <strong>{stats().remoteBranches.toLocaleString()}</strong>
+                      <span>Remote branches</span>
+                    </div>
+                    <div class="stat-card">
+                      <strong>{stats().tags.toLocaleString()}</strong>
+                      <span>Tags</span>
+                    </div>
+                  </div>
+                  <Show when={stats().firstCommitAt || stats().lastCommitAt}>
+                    <p class="stat-range hint">
+                      <Show when={stats().firstCommitAt}>{(at) => <>First {at().slice(0, 10)}</>}</Show>
+                      <Show when={stats().firstCommitAt && stats().lastCommitAt}> · </Show>
+                      <Show when={stats().lastCommitAt}>{(at) => <>Latest {at().slice(0, 10)}</>}</Show>
+                    </p>
+                  </Show>
+                </>
+              )}
+            </Show>
+            <Show when={state.commitHeatmap}>
+              {(heat) => <CommitHeatmapView heat={heat()} />}
+            </Show>
+          </div>
         </Show>
         <Show when={state.sidebar === "stashes"}>
           <div class="side-tools">

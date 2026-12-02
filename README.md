@@ -1,6 +1,14 @@
 # Trellis
 
+<p align="center">
+  <img src="branding/logo.svg" alt="Trellis" width="96" height="96">
+</p>
+
 A dense, graph-first Git client with a **modern desktop look**, shaped by best practices from **Fork**, **GitKraken**, **Tower**, and **Tauri** (dense ribbon that still breathes on Full HD, working-copy/history modes, timeline-first history, and a lightweight native shell). **Linux is the primary platform** — day-to-day development, packaging, and installs are aimed at Arch / CachyOS and other modern Linux desktops.
+
+<p align="center">
+  <img src="branding/screenshot.png" alt="Trellis History Timeline" width="100%">
+</p>
 
 **Why “Trellis”?** A garden trellis is a lattice that guides growth without hiding it. The same idea fits a Git UI: a clear frame for branches, history, and working-copy changes so the graph stays readable while you climb through it.
 

@@ -12,7 +12,7 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | Edit | Framed editor with lightweight syntax coloring; modal optional in Settings |
 | Terminal | Non-interactive command runner; Open system terminal / folder / VS Code |
 | Changes | Conflict merge editor, Staged / Unstaged / Untracked, multi-select with section / pick-bar masters, summary + body, auto-suggested messages |
-| Refs | Branches (switch / rename / delete), tags, stashes + WIP snapshots, remotes, worktrees, reflog, submodules; left-panel list filter |
+| Refs | Branches (local + remote-tracking; switch / rename / delete), tags, stashes + WIP snapshots, remotes, worktrees, reflog, submodules; Stats (counts + commit heatmap); left-panel list filter |
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |

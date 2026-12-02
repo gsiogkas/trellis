@@ -11,3 +11,4 @@ src-tauri/gen
 !.cursor/rules/**
 .claude
 *.local
+.tmp-shot/

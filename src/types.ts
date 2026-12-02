@@ -122,6 +122,30 @@ export interface Branch {
   upstream: string | null;
   current: boolean;
   at: string;
+  isRemote?: boolean;
+}
+
+export interface RepoStats {
+  commits: number;
+  merges: number;
+  contributors: number;
+  branches: number;
+  remoteBranches: number;
+  tags: number;
+  firstCommitAt: string | null;
+  lastCommitAt: string | null;
+}
+
+export interface HeatmapDay {
+  date: string;
+  count: number;
+}
+
+export interface CommitHeatmap {
+  days: HeatmapDay[];
+  max: number;
+  from: string;
+  to: string;
 }
 
 export interface TagInfo {
@@ -413,7 +437,8 @@ export type SidebarTab =
   | "reflog"
   | "worktrees"
   | "lfs"
-  | "submodules";
+  | "submodules"
+  | "stats";
 
 export interface ConfirmRequest {
   title: string;

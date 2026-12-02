@@ -59,6 +59,14 @@ pub fn tags(repo: &str) -> Result<Vec<TagInfo>> {
     Git::open(repo)?.tags()
 }
 
+pub fn repo_stats(repo: &str) -> Result<RepoStats> {
+    Git::open(repo)?.repo_stats()
+}
+
+pub fn commit_heatmap(repo: &str) -> Result<CommitHeatmap> {
+    Git::open(repo)?.commit_heatmap()
+}
+
 pub fn remotes(repo: &str) -> Result<Vec<Remote>> {
     Git::open(repo)?.remotes()
 }
@@ -303,41 +311,55 @@ impl Git {
     }
 
     fn branches(&self) -> Result<Vec<Branch>> {
-        let out = self.run(&[
-            "for-each-ref",
-            "--format=%(refname:short)%x1f%(objectname)%x1f%(upstream:short)%x1f%(HEAD)%x1f%(committerdate:iso-strict)",
-            "refs/heads",
-        ])?;
+        // for-each-ref does not expand log-style %x1f escapes — embed the separator byte.
+        let fmt = format!(
+            "--format=%(refname:short){s}%(objectname){s}%(upstream:short){s}%(HEAD){s}%(committerdate:iso-strict)",
+            s = '\u{1f}'
+        );
+        let local = self.run(&["for-each-ref", &fmt, "refs/heads"])?;
+        let remote = self.run(&["for-each-ref", &fmt, "refs/remotes"])?;
         let mut branches = Vec::new();
-        for line in out.stdout.lines() {
-            if line.trim().is_empty() {
-                continue;
+        for (stdout, is_remote) in [(&local.stdout, false), (&remote.stdout, true)] {
+            for line in stdout.lines() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                let fields: Vec<&str> = line.split('\u{1f}').collect();
+                if fields.len() < 5 {
+                    continue;
+                }
+                let name = fields[0].to_string();
+                // Skip remote symbolic HEAD (e.g. origin/HEAD).
+                if is_remote && (name.ends_with("/HEAD") || name == "HEAD") {
+                    continue;
+                }
+                let hash = fields[1].to_string();
+                branches.push(Branch {
+                    name,
+                    short: short_hash(&hash),
+                    hash,
+                    upstream: non_empty(fields[2]),
+                    current: !is_remote && fields[3].contains('*'),
+                    at: fields[4].to_string(),
+                    is_remote,
+                });
             }
-            let fields: Vec<&str> = line.split('\u{1f}').collect();
-            if fields.len() < 5 {
-                continue;
-            }
-            let hash = fields[1].to_string();
-            branches.push(Branch {
-                name: fields[0].to_string(),
-                short: short_hash(&hash),
-                hash,
-                upstream: non_empty(fields[2]),
-                current: fields[3].contains('*'),
-                at: fields[4].to_string(),
-            });
         }
-        branches.sort_by(|a, b| b.current.cmp(&a.current).then_with(|| a.name.cmp(&b.name)));
+        branches.sort_by(|a, b| {
+            b.current
+                .cmp(&a.current)
+                .then_with(|| a.is_remote.cmp(&b.is_remote))
+                .then_with(|| a.name.cmp(&b.name))
+        });
         Ok(branches)
     }
 
     fn tags(&self) -> Result<Vec<TagInfo>> {
-        let out = self.run(&[
-            "for-each-ref",
-            "--sort=-creatordate",
-            "--format=%(refname:short)%x1f%(objectname)%x1f%(creatordate:iso-strict)",
-            "refs/tags",
-        ])?;
+        let fmt = format!(
+            "--format=%(refname:short){s}%(objectname){s}%(creatordate:iso-strict)",
+            s = '\u{1f}'
+        );
+        let out = self.run(&["for-each-ref", "--sort=-creatordate", &fmt, "refs/tags"])?;
         let mut tags = Vec::new();
         for line in out.stdout.lines() {
             if line.trim().is_empty() {
@@ -356,6 +378,124 @@ impl Git {
             });
         }
         Ok(tags)
+    }
+
+    fn repo_stats(&self) -> Result<RepoStats> {
+        let commits = self.count_revs(&["rev-list", "--all", "--count"])?;
+        let merges = self.count_revs(&["rev-list", "--all", "--merges", "--count"])?;
+        let contributors = {
+            let out = self.run_allow(&["shortlog", "-s", "-n", "--all"], &[0], 4_000_000)?;
+            out.stdout.lines().filter(|l| !l.trim().is_empty()).count() as u64
+        };
+        let branches = self.count_refs("refs/heads")?;
+        let remote_branches = self.count_refs("refs/remotes")?;
+        let tags = self.count_refs("refs/tags")?;
+        let last_commit_at = self
+            .run_allow(&["log", "--all", "-1", "--format=%cI"], &[0, 128], 8_000)?
+            .stdout
+            .lines()
+            .next()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        // Root commit date without walking the whole history in reverse.
+        let first_commit_at = {
+            let roots = self.run_allow(
+                &["rev-list", "--max-parents=0", "--all"],
+                &[0, 128],
+                1_000_000,
+            )?;
+            let mut oldest: Option<String> = None;
+            for hash in roots.stdout.lines().map(str::trim).filter(|h| !h.is_empty()).take(64) {
+                let at = self
+                    .run_allow(&["log", "-1", "--format=%cI", hash], &[0, 128], 8_000)?
+                    .stdout
+                    .lines()
+                    .next()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
+                match (&oldest, at) {
+                    (None, Some(v)) => oldest = Some(v),
+                    (Some(a), Some(b)) if b < *a => oldest = Some(b),
+                    _ => {}
+                }
+            }
+            oldest
+        };
+        Ok(RepoStats {
+            commits,
+            merges,
+            contributors,
+            branches,
+            remote_branches,
+            tags,
+            first_commit_at,
+            last_commit_at,
+        })
+    }
+
+    fn count_refs(&self, pattern: &str) -> Result<u64> {
+        let out = self.run(&["for-each-ref", "--format=%(refname)", pattern])?;
+        Ok(out
+            .stdout
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.ends_with("/HEAD"))
+            .count() as u64)
+    }
+
+    fn count_revs(&self, args: &[&str]) -> Result<u64> {
+        let out = self.run_allow(args, &[0, 128], 64_000)?;
+        if out.code != 0 {
+            return Ok(0);
+        }
+        Ok(out.stdout.trim().parse::<u64>().unwrap_or(0))
+    }
+
+    fn commit_heatmap(&self) -> Result<CommitHeatmap> {
+        // GitHub-style: about one year of daily commit counts (author date).
+        let out = self.run_allow(
+            &[
+                "log",
+                "--all",
+                "--format=%ad",
+                "--date=short",
+                "--since=1 year ago",
+            ],
+            &[0, 128],
+            8_000_000,
+        )?;
+        let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+        for line in out.stdout.lines() {
+            let day = line.trim();
+            if day.len() >= 10 {
+                *counts.entry(day[..10].to_string()).or_insert(0) += 1;
+            }
+        }
+        let today = chrono_today();
+        let from = days_before(&today, 364);
+        let mut days = Vec::with_capacity(400);
+        let mut max = 0u32;
+        let mut cursor = from.clone();
+        loop {
+            let count = counts.get(&cursor).copied().unwrap_or(0);
+            max = max.max(count);
+            days.push(HeatmapDay {
+                date: cursor.clone(),
+                count,
+            });
+            if cursor >= today {
+                break;
+            }
+            cursor = next_day(&cursor);
+        }
+        Ok(CommitHeatmap {
+            days,
+            max,
+            from,
+            to: today,
+        })
     }
 
     fn remotes(&self) -> Result<Vec<Remote>> {
@@ -1220,6 +1360,49 @@ fn civil_from_days(days: i64) -> (i32, u32, u32) {
     (y, m, d)
 }
 
+fn days_from_civil(y: i32, m: u32, d: u32) -> i64 {
+    // Howard Hinnant days_from_civil.
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u32;
+    let doy = (153 * if m > 2 { m - 3 } else { m + 9 } + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    (era as i64) * 146_097 + doe as i64 - 719_468
+}
+
+fn chrono_today() -> String {
+    let secs = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn parse_ymd(date: &str) -> Option<(i32, u32, u32)> {
+    let mut parts = date.split('-');
+    let y = parts.next()?.parse().ok()?;
+    let m = parts.next()?.parse().ok()?;
+    let d = parts.next()?.parse().ok()?;
+    Some((y, m, d))
+}
+
+fn days_before(date: &str, n: i64) -> String {
+    let Some((y, m, d)) = parse_ymd(date) else {
+        return date.to_string();
+    };
+    let (y, m, d) = civil_from_days(days_from_civil(y, m, d) - n);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn next_day(date: &str) -> String {
+    let Some((y, m, d)) = parse_ymd(date) else {
+        return date.to_string();
+    };
+    let (y, m, d) = civil_from_days(days_from_civil(y, m, d) + 1);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 #[cfg(test)]
 fn parse_blame_fixture() -> Blame {
     let sample = "\
@@ -1464,6 +1647,37 @@ detached
         std::fs::write(repo.path.join("new-dir/x.txt"), "x\n").unwrap();
         let with_untracked = watch_stamp(&root).unwrap().token;
         assert_ne!(staged, with_untracked);
+    }
+
+    #[test]
+    fn branches_and_tags_parse_for_each_ref_separators() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        repo.git(&["branch", "topic"]);
+        repo.git(&["tag", "v1.0"]);
+        let root = repo.root();
+        let branches = branches(&root).unwrap();
+        assert!(
+            branches.iter().any(|b| b.name == "main" && b.current && !b.is_remote),
+            "expected current main: {branches:?}"
+        );
+        assert!(
+            branches.iter().any(|b| b.name == "topic" && !b.is_remote),
+            "expected topic branch: {branches:?}"
+        );
+        let tags = tags(&root).unwrap();
+        assert_eq!(tags.len(), 1);
+        assert_eq!(tags[0].name, "v1.0");
+        assert!(!tags[0].hash.is_empty());
+        let stats = repo_stats(&root).unwrap();
+        assert!(stats.commits >= 1);
+        assert_eq!(stats.branches, 2);
+        assert_eq!(stats.tags, 1);
+        assert!(stats.contributors >= 1);
+        let heat = commit_heatmap(&root).unwrap();
+        assert!(!heat.days.is_empty());
+        assert!(heat.days.iter().any(|d| d.count > 0));
     }
 
     #[test]

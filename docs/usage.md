@@ -59,6 +59,10 @@ From the file explorer, the **Edit** tab in the main pane, or the command palett
 
 **Terminal** in the main pane runs a non-interactive shell command in the repository folder and shows stdout/stderr (60s timeout; output capped). The toolbar **Folder** / **Editor** / **Terminal** buttons open the repo in the file manager, VS Code, or a system terminal. Use those for interactive prompts and REPLs.
 
+## Stats
+
+The **Stats** sidebar shows repository totals (commits, merges, contributors, local/remote branches, tags) and a year-long commit heatmap (author dates, all refs).
+
 ## Branches, tags, stashes, remotes
 
 Pick a view from the left rail.

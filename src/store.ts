@@ -25,6 +25,8 @@ import type {
   PullRequest,
   RecentRepo,
   ReflogEntry,
+  RepoStats,
+  CommitHeatmap,
   RepoTab,
   SidebarTab,
   Snapshot,
@@ -119,6 +121,8 @@ export const [state, setState] = createStore({
   stashes: [] as Snapshot["stashes"],
   reflog: [] as ReflogEntry[],
   worktrees: [] as WorktreeInfo[],
+  repoStats: null as RepoStats | null,
+  commitHeatmap: null as CommitHeatmap | null,
   lfs: null as LfsStatus | null,
   bisect: null as BisectState | null,
   submodules: null as SubmoduleStatus | null,
@@ -384,6 +388,8 @@ export async function openRepo(path: string, options: { quitOnCancel?: boolean }
       bisect: null,
       submodules: null,
       worktrees: [],
+      repoStats: null,
+      commitHeatmap: null,
       reflog: [],
       watchToken: "",
       changePicks: {},
@@ -411,6 +417,7 @@ export async function openRepo(path: string, options: { quitOnCancel?: boolean }
     if (state.sidebar === "submodules") await loadSubmodules();
     if (state.sidebar === "worktrees") await loadWorktrees();
     if (state.sidebar === "reflog") await loadReflog();
+    if (state.sidebar === "stats") await loadRepoStats();
     setDialog(null);
   } catch (error) {
     setState({
@@ -519,6 +526,7 @@ export async function refresh(options: { silent?: boolean; watchToken?: string }
     if (state.sidebar === "reflog") await loadReflog();
     if (state.sidebar === "worktrees") await loadWorktrees();
     if (state.sidebar === "submodules") await loadSubmodules();
+    if (state.sidebar === "stats") await loadRepoStats();
     if (snap.summary.bisectInProgress) await loadBisect();
     else setState("bisect", null);
   } catch (error) {
@@ -1043,6 +1051,20 @@ export async function loadSubmodules() {
   if (!state.repo) return;
   try {
     setState("submodules", await rpc<SubmoduleStatus>("submoduleStatus", { repo: state.repo }));
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
+}
+
+export async function loadRepoStats() {
+  if (!state.repo) return;
+  try {
+    const [stats, heatmap] = await Promise.all([
+      rpc<RepoStats>("repoStats", { repo: state.repo }),
+      rpc<CommitHeatmap>("commitHeatmap", { repo: state.repo }),
+    ]);
+    if (!state.repo) return;
+    setState({ repoStats: stats, commitHeatmap: heatmap });
   } catch (error) {
     toast(errorText(error), "error");
   }

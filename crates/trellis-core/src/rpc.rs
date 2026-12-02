@@ -557,6 +557,8 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         }
         "branches" => json!(read::branches(&decode::<RepoArgs>(args)?.repo)?),
         "tags" => json!(read::tags(&decode::<RepoArgs>(args)?.repo)?),
+        "repoStats" => json!(read::repo_stats(&decode::<RepoArgs>(args)?.repo)?),
+        "commitHeatmap" => json!(read::commit_heatmap(&decode::<RepoArgs>(args)?.repo)?),
         "remotes" => json!(read::remotes(&decode::<RepoArgs>(args)?.repo)?),
         "stashes" => json!(read::stashes(&decode::<RepoArgs>(args)?.repo)?),
         "reflog" => {

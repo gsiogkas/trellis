@@ -37,6 +37,7 @@ const paths = {
   deleted: "M5 12h14",
   renamed: "M17 8l4 4-4 4M3 12h18",
   history: "M3 12a9 9 0 1 0 9-9M3 5v5h5M12 7v5l3 3",
+  stats: "M4 19V9m6 10V5m6 14v-6m6 6V3",
   commit: "M12 3v18M5 8h14M5 16h14",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm10 2-4.3-4.3",
   refresh: "M21 12a9 9 0 1 1-2.6-6.3M21 3v6h-6",
