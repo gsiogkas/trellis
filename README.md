@@ -12,7 +12,7 @@ A dense, graph-first Git client with a **modern desktop look**, shaped by best p
 
 **Why “Trellis”?** A garden trellis is a lattice that guides growth without hiding it. The same idea fits a Git UI: a clear frame for branches, history, and working-copy changes so the graph stays readable while you climb through it.
 
-macOS and Windows builds are supported in the Tauri toolchain (howto below). **Version tags** (`v*`) publish portable **Linux AppImage**, **Windows** NSIS + zip, and **macOS** `.dmg` / `.app` (Apple Silicon + Intel) via GitHub Actions — see [Releases](https://github.com/cvrlab/trellis/releases) after you push a tag, or install from source on Linux.
+macOS and Windows builds are supported in the Tauri toolchain (howto below). **Version tags** (`v*`) publish portable **Linux AppImage**, **Windows** NSIS + zip, and **macOS** `.dmg` / `.app` (Apple Silicon + Intel) via GitHub Actions — see [Releases](https://github.com/gsiogkas/trellis/releases) after you push a tag, or install from source on Linux.
 
 **Current version:** see [CHANGELOG.md](CHANGELOG.md) / `package.json`. Feature list and roadmap: [docs/roadmap.md](docs/roadmap.md).
 
@@ -23,7 +23,7 @@ You need **Git** on your `PATH` (2.29+). **Git LFS** is optional.
 ### Arch / CachyOS — local install you can refresh
 
 ```bash
-git clone https://github.com/cvrlab/trellis.git
+git clone https://github.com/gsiogkas/trellis.git
 cd trellis
 npm install
 npm run install:local    # → ~/.local; re-run after code changes
@@ -56,8 +56,8 @@ Artifacts land in `artifacts/` (`Trellis_<ver>_amd64.AppImage`, and `.deb` when 
 npm install
 npm run package:flatpak                 # --user --install
 npm run package:flatpak -- --bundle     # also artifacts/*.flatpak
-flatpak run dev.cvrlab.trellis
-flatpak run dev.cvrlab.trellis .
+flatpak run dev.gsiogkas.trellis
+flatpak run dev.gsiogkas.trellis .
 ```
 
 Needs Flathub `org.gnome.Platform//47` + Sdk and `flatpak-builder` (or `org.flatpak.Builder`). Host Git via shims. Howto: [docs/install.md](docs/install.md#flatpak-user-install-local).
