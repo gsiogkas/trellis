@@ -63,8 +63,12 @@ pub fn repo_stats(repo: &str) -> Result<RepoStats> {
     Git::open(repo)?.repo_stats()
 }
 
-pub fn commit_heatmap(repo: &str) -> Result<CommitHeatmap> {
-    Git::open(repo)?.commit_heatmap()
+pub fn commit_heatmap(repo: &str, years: u32) -> Result<CommitHeatmap> {
+    Git::open(repo)?.commit_heatmap(years)
+}
+
+pub fn commits_on_day(repo: &str, date: &str, limit: u64) -> Result<Vec<DayCommit>> {
+    Git::open(repo)?.commits_on_day(date, limit)
 }
 
 pub fn remotes(repo: &str) -> Result<Vec<Remote>> {
@@ -453,18 +457,23 @@ impl Git {
         Ok(out.stdout.trim().parse::<u64>().unwrap_or(0))
     }
 
-    fn commit_heatmap(&self) -> Result<CommitHeatmap> {
-        // GitHub-style: about one year of daily commit counts (author date).
+    fn commit_heatmap(&self, years: u32) -> Result<CommitHeatmap> {
+        // GitHub-style daily counts by author date. Clamp to keep huge histories usable.
+        let years = years.clamp(1, 10);
+        let span_days = (years as i64) * 365 - 1;
+        let today = chrono_today();
+        let from = days_before(&today, span_days);
+        let since = format!("{from} 00:00:00");
         let out = self.run_allow(
             &[
                 "log",
                 "--all",
                 "--format=%ad",
                 "--date=short",
-                "--since=1 year ago",
+                &format!("--since={since}"),
             ],
             &[0, 128],
-            8_000_000,
+            16_000_000,
         )?;
         let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
         for line in out.stdout.lines() {
@@ -473,9 +482,7 @@ impl Git {
                 *counts.entry(day[..10].to_string()).or_insert(0) += 1;
             }
         }
-        let today = chrono_today();
-        let from = days_before(&today, 364);
-        let mut days = Vec::with_capacity(400);
+        let mut days = Vec::with_capacity((span_days as usize) + 8);
         let mut max = 0u32;
         let mut cursor = from.clone();
         loop {
@@ -495,7 +502,57 @@ impl Git {
             max,
             from,
             to: today,
+            years,
         })
+    }
+
+    fn commits_on_day(&self, date: &str, limit: u64) -> Result<Vec<DayCommit>> {
+        let date = date.trim();
+        if date.len() < 10 || parse_ymd(date).is_none() {
+            return Err(Error::msg("date must be YYYY-MM-DD"));
+        }
+        let day = &date[..10];
+        let until = next_day(day);
+        let limit = clamp_limit(limit, 20, 100);
+        let n = limit.to_string();
+        let since = format!("{day} 00:00:00");
+        let until_s = format!("{until} 00:00:00");
+        let fmt = format!(
+            "--pretty=format:%H{s}%an{s}%aI{s}%s",
+            s = '\u{1f}'
+        );
+        let out = self.run_allow(
+            &[
+                "log",
+                "--all",
+                &fmt,
+                &format!("--since={since}"),
+                &format!("--until={until_s}"),
+                "-n",
+                &n,
+            ],
+            &[0, 128],
+            2_000_000,
+        )?;
+        let mut rows = Vec::new();
+        for line in out.stdout.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let fields: Vec<&str> = line.split('\u{1f}').collect();
+            if fields.len() < 4 {
+                continue;
+            }
+            let hash = fields[0].to_string();
+            rows.push(DayCommit {
+                short: short_hash(&hash),
+                hash,
+                author: fields[1].to_string(),
+                at: fields[2].to_string(),
+                subject: fields[3].to_string(),
+            });
+        }
+        Ok(rows)
     }
 
     fn remotes(&self) -> Result<Vec<Remote>> {
@@ -1675,9 +1732,17 @@ detached
         assert_eq!(stats.branches, 2);
         assert_eq!(stats.tags, 1);
         assert!(stats.contributors >= 1);
-        let heat = commit_heatmap(&root).unwrap();
+        let heat = commit_heatmap(&root, 1).unwrap();
         assert!(!heat.days.is_empty());
+        assert_eq!(heat.years, 1);
         assert!(heat.days.iter().any(|d| d.count > 0));
+        let on_day = heat.days.iter().find(|d| d.count > 0).unwrap();
+        let day_commits = commits_on_day(&root, &on_day.date, 10).unwrap();
+        assert!(!day_commits.is_empty());
+        assert!(!day_commits[0].subject.is_empty());
+        let multi = commit_heatmap(&root, 3).unwrap();
+        assert_eq!(multi.years, 3);
+        assert!(multi.days.len() > heat.days.len());
     }
 
     #[test]

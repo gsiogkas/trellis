@@ -21,6 +21,7 @@ import {
   openTerminal,
   openTimeline,
   openUpstreamDiff,
+  setBeginnerTips,
   setEditorPlacement,
   setPullMode,
   setToolbarSize,
@@ -1064,6 +1065,15 @@ function SettingsForm() {
           <option value="large">Large ribbon (labeled icons)</option>
         </select>
       </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={state.beginnerTips}
+          onChange={(event) => setBeginnerTips(event.currentTarget.checked)}
+        />
+        Show beginner tips (?)
+      </label>
+      <p class="hint">Click the ? marks near key actions for short guidance and common pitfalls.</p>
       <label>
         Open files in
         <select

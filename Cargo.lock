@@ -5073,7 +5073,7 @@ dependencies = [
 
 [[package]]
 name = "trellis"
-version = "0.30.6"
+version = "0.30.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -5088,7 +5088,7 @@ dependencies = [
 
 [[package]]
 name = "trellis-core"
-version = "0.30.6"
+version = "0.30.7"
 dependencies = [
  "dirs 6.0.0",
  "git2",
@@ -5100,7 +5100,7 @@ dependencies = [
 
 [[package]]
 name = "trellis-server"
-version = "0.30.6"
+version = "0.30.7"
 dependencies = [
  "axum",
  "serde",

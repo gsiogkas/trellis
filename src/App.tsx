@@ -33,6 +33,7 @@ import {
 import { loadKeybindings, matchBinding } from "./keybindings";
 import { launchPath, rpc } from "./api";
 import { bindUiFit } from "./uiScale";
+import { Tip } from "./components/Tip";
 
 export default function App() {
   bindEffects();
@@ -220,6 +221,11 @@ export default function App() {
               >
                 History
               </button>
+              <Tip
+                class="workspace-tip"
+                title="Working copy vs History"
+                body="Working copy is your unfinished edits (stage → commit). History is past commits — safe to browse. Discard in Working copy removes uncommitted work unless you Snapshot/Stash first. Avoid force-pushing shared History branches."
+              />
             </div>
             <Show when={state.workspaceMode === "work"}>
               <Changes />

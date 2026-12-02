@@ -146,6 +146,15 @@ export interface CommitHeatmap {
   max: number;
   from: string;
   to: string;
+  years: number;
+}
+
+export interface DayCommit {
+  hash: string;
+  short: string;
+  subject: string;
+  author: string;
+  at: string;
 }
 
 export interface TagInfo {

@@ -16,6 +16,7 @@ import {
   selectCommit,
   selectPath,
   setDialog,
+  setHeatmapYears,
   setState,
   stashWorkingCopy,
   state,
@@ -26,6 +27,7 @@ import type { Branch, ReflogEntry, SidebarTab, Stash, TagInfo, WorktreeInfo } fr
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { FileExplorer } from "./FileExplorer";
 import { CommitHeatmapView } from "./CommitHeatmap";
+import { Tip } from "./Tip";
 
 type SideMenu =
   | { kind: "branch"; x: number; y: number; branch: Branch }
@@ -394,6 +396,10 @@ export function Sidebar() {
             <button class="btn" type="button" onClick={() => setDialog({ type: "branch" })}>
               New branch
             </button>
+            <Tip
+              title="Branches"
+              body="Local branches can be switched or deleted. Remote-tracking names (origin/…) are read-only here — click one to open that commit. Creating a local branch from a remote is safest before you commit."
+            />
           </div>
           <ul class="side-list">
             <For each={state.branches.filter((branch) => matchesFilter(branch.name, state.sidebarFilter))}>
@@ -504,6 +510,13 @@ export function Sidebar() {
         </Show>
         <Show when={state.sidebar === "stats"}>
           <div class="repo-stats">
+            <div class="side-heading">
+              <strong>Repository</strong>
+              <Tip
+                title="Repository stats"
+                body="Counts cover all refs (local branches, remotes, tags). Merges are commits with 2+ parents. Contributors come from git shortlog. Huge repos may take a moment to tally."
+              />
+            </div>
             <Show
               when={state.repoStats}
               fallback={<p class="hint">Loading repository stats…</p>}
@@ -547,7 +560,13 @@ export function Sidebar() {
               )}
             </Show>
             <Show when={state.commitHeatmap}>
-              {(heat) => <CommitHeatmapView heat={heat()} />}
+              {(heat) => (
+                <CommitHeatmapView
+                  heat={heat()}
+                  years={state.heatmapYears}
+                  onYears={(years) => setHeatmapYears(years)}
+                />
+              )}
             </Show>
           </div>
         </Show>

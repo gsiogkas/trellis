@@ -141,6 +141,17 @@ pub struct CommitHeatmap {
     pub max: u32,
     pub from: String,
     pub to: String,
+    pub years: u32,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DayCommit {
+    pub hash: String,
+    pub short: String,
+    pub subject: String,
+    pub author: String,
+    pub at: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

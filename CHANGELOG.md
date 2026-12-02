@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.7
+
+- Stats heatmap: choose 1–10 years of history; hover a day for commit previews; click to list/open commits (subject / author / hash).
+- Beginner tips: clickable **?** guides near key actions (Working copy / History, Stage & commit, Branches, Stats); toggle in Settings.
+
 ## 0.30.6
 
 - Fix Branches / Tags sidebar lists: `for-each-ref` does not expand `%x1f`, so every row was dropped; use a real separator and include remote-tracking branches.

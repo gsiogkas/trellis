@@ -57,6 +57,16 @@ function loadToolbarSize(): ToolbarSize {
   return (TOOLBAR_SIZES as readonly string[]).includes(saved ?? "") ? (saved as ToolbarSize) : "large";
 }
 
+function loadBeginnerTips(): boolean {
+  const saved = localStorage.getItem("trellis-beginner-tips");
+  return saved !== "0" && saved !== "false" && saved !== "off";
+}
+
+function loadHeatmapYears(): number {
+  const n = Number(localStorage.getItem("trellis-heatmap-years") || "1");
+  return [1, 2, 3, 5, 10].includes(n) ? n : 1;
+}
+
 function loadPullMode(): PullMode {
   const saved = localStorage.getItem("trellis-pull-mode");
   return (PULL_MODES as readonly string[]).includes(saved ?? "") ? (saved as PullMode) : "default";
@@ -144,6 +154,8 @@ export const [state, setState] = createStore({
   workspaceMode: "work" as WorkspaceMode,
   editorPlacement: loadEditorPlacement() as EditorPlacement,
   toolbarSize: loadToolbarSize() as ToolbarSize,
+  beginnerTips: loadBeginnerTips(),
+  heatmapYears: loadHeatmapYears(),
   pullMode: loadPullMode() as PullMode,
   sidebarWidth: loadSidebarWidth(),
   contextWidth: loadContextWidth(),
@@ -213,6 +225,15 @@ export function bindEffects() {
   createEffect(() => {
     localStorage.setItem("trellis-toolbar-size", state.toolbarSize);
     document.documentElement.dataset.toolbar = state.toolbarSize;
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-beginner-tips", state.beginnerTips ? "1" : "0");
+    document.documentElement.dataset.tips = state.beginnerTips ? "on" : "off";
+  });
+
+  createEffect(() => {
+    localStorage.setItem("trellis-heatmap-years", String(state.heatmapYears));
   });
 
   createEffect(() => {
@@ -1056,15 +1077,16 @@ export async function loadSubmodules() {
   }
 }
 
-export async function loadRepoStats() {
+export async function loadRepoStats(years?: number) {
   if (!state.repo) return;
+  const span = years ?? state.heatmapYears;
   try {
     const [stats, heatmap] = await Promise.all([
       rpc<RepoStats>("repoStats", { repo: state.repo }),
-      rpc<CommitHeatmap>("commitHeatmap", { repo: state.repo }),
+      rpc<CommitHeatmap>("commitHeatmap", { repo: state.repo, years: span }),
     ]);
     if (!state.repo) return;
-    setState({ repoStats: stats, commitHeatmap: heatmap });
+    setState({ repoStats: stats, commitHeatmap: heatmap, heatmapYears: span });
   } catch (error) {
     toast(errorText(error), "error");
   }
@@ -1230,6 +1252,16 @@ export function setEditorPlacement(placement: EditorPlacement) {
 
 export function setToolbarSize(size: ToolbarSize) {
   setState("toolbarSize", size);
+}
+
+export function setBeginnerTips(on: boolean) {
+  setState("beginnerTips", on);
+}
+
+export function setHeatmapYears(years: number) {
+  const span = [1, 2, 3, 5, 10].includes(years) ? years : 1;
+  setState("heatmapYears", span);
+  if (state.sidebar === "stats" && state.repo) void loadRepoStats(span);
 }
 
 export function setSidebarWidth(px: number) {

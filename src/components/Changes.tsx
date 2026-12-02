@@ -27,6 +27,7 @@ import {
 } from "../store";
 import type { CommitFile, FileChange } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
+import { Tip } from "./Tip";
 
 export function Changes() {
   const [menu, setMenu] = createSignal<
@@ -175,7 +176,13 @@ export function Changes() {
   return (
     <aside class="changes">
       <header>
-        <h2>{viewingCommit() ? "Commit" : "Stage & commit"}</h2>
+        <h2>
+          {viewingCommit() ? "Commit" : "Stage & commit"}
+          <Tip
+            title="Stage & commit"
+            body="Stage selects what goes into the next commit. Discard deletes unstaged edits (use Snapshot/Stash first if unsure). Keep the subject short; details go in the body. Prefer Commit over Amend/force options until you know the branch is private."
+          />
+        </h2>
         <Show when={!viewingCommit()}>
           <div class="row-actions">
             <button

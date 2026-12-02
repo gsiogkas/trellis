@@ -38,6 +38,27 @@ fn watch_timeout_default() -> u64 {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct HeatmapArgs {
+    repo: String,
+    #[serde(default = "heatmap_years_default")]
+    years: u32,
+}
+
+fn heatmap_years_default() -> u32 {
+    1
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DayCommitsArgs {
+    repo: String,
+    date: String,
+    #[serde(default)]
+    limit: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct LogArgs {
     repo: String,
     #[serde(default)]
@@ -558,7 +579,14 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "branches" => json!(read::branches(&decode::<RepoArgs>(args)?.repo)?),
         "tags" => json!(read::tags(&decode::<RepoArgs>(args)?.repo)?),
         "repoStats" => json!(read::repo_stats(&decode::<RepoArgs>(args)?.repo)?),
-        "commitHeatmap" => json!(read::commit_heatmap(&decode::<RepoArgs>(args)?.repo)?),
+        "commitHeatmap" => {
+            let args = decode::<HeatmapArgs>(args)?;
+            json!(read::commit_heatmap(&args.repo, args.years)?)
+        }
+        "commitsOnDay" => {
+            let args = decode::<DayCommitsArgs>(args)?;
+            json!(read::commits_on_day(&args.repo, &args.date, args.limit)?)
+        }
         "remotes" => json!(read::remotes(&decode::<RepoArgs>(args)?.repo)?),
         "stashes" => json!(read::stashes(&decode::<RepoArgs>(args)?.repo)?),
         "reflog" => {

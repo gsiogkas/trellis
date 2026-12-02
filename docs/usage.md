@@ -61,7 +61,11 @@ From the file explorer, the **Edit** tab in the main pane, or the command palett
 
 ## Stats
 
-The **Stats** sidebar shows repository totals (commits, merges, contributors, local/remote branches, tags) and a year-long commit heatmap (author dates, all refs).
+The **Stats** sidebar shows repository totals (commits, merges, contributors, local/remote branches, tags) and a commit heatmap (author dates, all refs). Choose **1–10 years** of history, hover a day for a short commit preview, then click to list and open commits.
+
+## Beginner tips
+
+Settings → **Show beginner tips (?)** (on by default) places clickable **?** marks near Working copy / History, Stage & commit, Branches, and Stats. Each tip calls out the action and common pitfalls; turn the setting off when you no longer want them.
 
 ## Branches, tags, stashes, remotes
 
