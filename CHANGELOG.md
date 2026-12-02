@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0-alpha.3
+
+- Release CI: add **macOS** `.dmg` / `.app` for Apple Silicon and Intel alongside Linux AppImage and Windows NSIS/portable.
+- Docs updated for three-platform portable releases; manual Release runs can pick a platform subset (tag pushes still build all).
+
 ## 0.31.0-alpha.2
 
 - Windows CI: force `core.autocrlf=false` in test repos; drive interactive rebase via shell `cp` with forward-slash paths; compare worktree paths after canonicalize.

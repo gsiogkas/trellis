@@ -2,7 +2,7 @@
 
 **Linux is the primary platform.** The usual path is a local Arch/CachyOS install from this tree (or `tauri build` on any Linux desktop).
 
-**GitHub Release assets** for version tags (`v*`): portable **Linux AppImage** (+ `.deb` when available) and **Windows** NSIS installer + portable zip are built by CI ([releasing.md](releasing.md#github-actions-portable-releases)). macOS artifacts are not in that workflow yet — build locally. Developers can still install from source (`npm run install:local` on Linux).
+**GitHub Release assets** for version tags (`v*`): portable **Linux AppImage** (+ `.deb` when available), **Windows** NSIS + portable zip, and **macOS** `.dmg` / `.app` (Apple Silicon + Intel) are built by CI ([releasing.md](releasing.md#github-actions-portable-releases)). Developers can still install from source (`npm run install:local` on Linux).
 
 You need **Git** on your `PATH` (2.29 or newer). **Git LFS** is optional; without it the LFS sidebar reports that LFS is missing.
 
@@ -90,7 +90,7 @@ Flathub publication is out of scope for now (releases TBD).
 
 ## Windows / macOS howto
 
-Trellis builds with Tauri 2 on Windows and macOS. Use a native host (or VM) with the usual desktop toolchain. CI publishes Windows NSIS + portable zip on version tags; these steps still produce local artifacts when you need them.
+Trellis builds with Tauri 2 on Windows and macOS. Use a native host (or VM) with the usual desktop toolchain. CI publishes Windows NSIS + portable zip and macOS `.dmg` / `.app` on version tags; these steps still produce local artifacts when you need them.
 
 ### Windows
 
@@ -157,7 +157,7 @@ On Linux, prefer `npm run install:local` when you want an installed app instead 
 
 ## GitHub Releases
 
-Pushing an annotated version tag (`v0.31.0-alpha.1`, …) runs the Release workflow and attaches:
+Pushing an annotated version tag (`v0.31.0-alpha.3`, …) runs the Release workflow and attaches:
 
 | Asset | Platform | Notes |
 | --- | --- | --- |
@@ -165,5 +165,6 @@ Pushing an annotated version tag (`v0.31.0-alpha.1`, …) runs the Release workf
 | `Trellis_*.deb` | Linux x86_64 | When the bundler produces one |
 | `Trellis_*-setup.exe` | Windows x64 | NSIS (current-user style) |
 | `Trellis_*_x64_portable.zip` | Windows x64 | Unzip and run `trellis.exe` (WebView2 required) |
+| `Trellis_*.dmg` / `.app` | macOS aarch64 + x86_64 | Unsigned CI builds; if Gatekeeper blocks, right-click → **Open** |
 
 Alpha / beta / rc versions are marked as GitHub prereleases. Details: [releasing.md](releasing.md#github-actions-portable-releases).

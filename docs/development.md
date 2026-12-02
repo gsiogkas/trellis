@@ -101,4 +101,4 @@ docs/                Usage and architecture
 
 ## Versioning
 
-`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.31.0-alpha.1`). Pushing a version tag runs CI portable Linux/Windows release uploads ([releasing.md](releasing.md#github-actions-portable-releases)). Shell UX guidelines live in [design.md](design.md) (chrome unlocked). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Updater signing is optional and documented in [releasing.md](releasing.md).
+`Cargo.toml` (`workspace.package.version`), `package.json`, and `src-tauri/tauri.conf.json` stay on the same version. Annotated tags use a `v` prefix (`v0.31.0-alpha.3`). Pushing a version tag runs CI portable Linux/Windows/macOS release uploads ([releasing.md](releasing.md#github-actions-portable-releases)). Shell UX guidelines live in [design.md](design.md) (chrome unlocked). Features vs roadmap live in [roadmap.md](roadmap.md). Record user-visible changes in `CHANGELOG.md`. Updater signing is optional and documented in [releasing.md](releasing.md).

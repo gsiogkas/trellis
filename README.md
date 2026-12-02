@@ -12,7 +12,7 @@ A dense, graph-first Git client with a **modern desktop look**, shaped by best p
 
 **Why “Trellis”?** A garden trellis is a lattice that guides growth without hiding it. The same idea fits a Git UI: a clear frame for branches, history, and working-copy changes so the graph stays readable while you climb through it.
 
-macOS and Windows builds are supported in the Tauri toolchain (howto below). **Version tags** (`v*`) publish portable **Linux AppImage** and **Windows** NSIS + zip assets via GitHub Actions — see [Releases](https://github.com/cvrlab/trellis/releases) after you push a tag, or install from source on Linux.
+macOS and Windows builds are supported in the Tauri toolchain (howto below). **Version tags** (`v*`) publish portable **Linux AppImage**, **Windows** NSIS + zip, and **macOS** `.dmg` / `.app` (Apple Silicon + Intel) via GitHub Actions — see [Releases](https://github.com/cvrlab/trellis/releases) after you push a tag, or install from source on Linux.
 
 **Current version:** see [CHANGELOG.md](CHANGELOG.md) / `package.json`. Feature list and roadmap: [docs/roadmap.md](docs/roadmap.md).
 
@@ -62,7 +62,7 @@ flatpak run dev.cvrlab.trellis .
 
 Needs Flathub `org.gnome.Platform//47` + Sdk and `flatpak-builder` (or `org.flatpak.Builder`). Host Git via shims. Howto: [docs/install.md](docs/install.md#flatpak-user-install-local).
 
-Flathub publication remains **TBD**. Tagged GitHub Releases attach AppImage / Windows portables via CI ([docs/releasing.md](docs/releasing.md#github-actions-portable-releases)).
+Flathub publication remains **TBD**. Tagged GitHub Releases attach AppImage / Windows / macOS portables via CI ([docs/releasing.md](docs/releasing.md#github-actions-portable-releases)).
 
 ## Run from source (Linux)
 
@@ -85,7 +85,7 @@ Open `http://127.0.0.1:1420`, paste a repository folder, and choose **Open**. Th
 
 ## Windows and macOS (howto)
 
-Trellis is a Tauri 2 app, so the same tree builds on Win/Mac when the host toolchain is present. Windows portable/NSIS builds also ship from CI on version tags; macOS is still local/manual.
+Trellis is a Tauri 2 app, so the same tree builds on Win/Mac when the host toolchain is present. Windows and macOS installers also ship from CI on version tags (macOS builds are unsigned).
 
 | Host | Build | Notes |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ Cross-building from Linux to Win/Mac is not the supported path — build on the 
 
 ## Versioning
 
-Semantic versions, annotated tags (`v0.31.0-alpha.1`, `v0.31.0`, …). See [CHANGELOG.md](CHANGELOG.md).
+Semantic versions, annotated tags (`v0.31.0-alpha.3`, `v0.31.0`, …). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

@@ -1,15 +1,17 @@
 # Build portable desktop assets and attach them to the GitHub Release for a version tag.
 #
-# Trigger: push of an annotated version tag (v0.31.0-alpha.1, v0.31.0, …).
+# Trigger: push of an annotated version tag (v0.31.0-alpha.3, v0.31.0, …).
 # Tag name must match package.json / Cargo workspace / tauri.conf.json version
 # (with a leading "v").
 #
 # Artifacts:
-#   Linux  — AppImage (+ .deb when the bundler produces one)
+#   Linux   — AppImage (+ .deb when the bundler produces one)
 #   Windows — NSIS setup.exe + portable zip of trellis.exe
+#   macOS   — .dmg (+ .app) for Apple Silicon and Intel
 #
 # Updater signatures are off in CI (see .github/tauri-ci.json). Optional later:
 # set TAURI_SIGNING_PRIVATE_KEY (+ password) and drop the --config override.
+# macOS builds are unsigned (ad-hoc); Gatekeeper may require right-click → Open.
 name: Release
 
 on:
@@ -17,6 +19,19 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Which portable builds to run (tag pushes always build all)"
+        type: choice
+        default: all
+        options:
+          - all
+          - linux
+          - windows
+          - macos
+          - linux-windows
+          - linux-macos
+          - windows-macos
 
 permissions:
   contents: write
@@ -33,8 +48,29 @@ jobs:
         include:
           - platform: ubuntu-22.04
             args: --bundles appimage,deb --config .github/tauri-ci.json
+            rust_targets: ""
+            family: linux
           - platform: windows-latest
             args: --bundles nsis --config .github/tauri-ci.json
+            rust_targets: ""
+            family: windows
+          - platform: macos-latest
+            args: --bundles app,dmg --target aarch64-apple-darwin --config .github/tauri-ci.json
+            rust_targets: aarch64-apple-darwin
+            family: macos
+          - platform: macos-latest
+            args: --bundles app,dmg --target x86_64-apple-darwin --config .github/tauri-ci.json
+            rust_targets: x86_64-apple-darwin
+            family: macos
+
+    # Tag pushes always build every family. Manual runs can narrow via workflow_dispatch.platforms.
+    if: >
+      github.event_name == 'push' ||
+      inputs.platforms == 'all' ||
+      inputs.platforms == matrix.family ||
+      (inputs.platforms == 'linux-windows' && (matrix.family == 'linux' || matrix.family == 'windows')) ||
+      (inputs.platforms == 'linux-macos' && (matrix.family == 'linux' || matrix.family == 'macos')) ||
+      (inputs.platforms == 'windows-macos' && (matrix.family == 'windows' || matrix.family == 'macos'))
 
     runs-on: ${{ matrix.platform }}
 
@@ -58,6 +94,8 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -100,6 +138,7 @@ jobs:
 
             - **Linux:** AppImage (and `.deb` when available)
             - **Windows:** NSIS installer + portable zip
+            - **macOS:** `.dmg` / `.app` for Apple Silicon (`aarch64`) and Intel (`x86_64`) — unsigned; if Gatekeeper blocks, right-click → **Open**
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/CHANGELOG.md) and [docs/install.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/docs/install.md).
           releaseDraft: false
