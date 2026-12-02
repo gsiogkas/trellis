@@ -19,19 +19,6 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      platforms:
-        description: "Which portable builds to run (tag pushes always build all)"
-        type: choice
-        default: all
-        options:
-          - all
-          - linux
-          - windows
-          - macos
-          - linux-windows
-          - linux-macos
-          - windows-macos
 
 permissions:
   contents: write
@@ -49,28 +36,15 @@ jobs:
           - platform: ubuntu-22.04
             args: --bundles appimage,deb --config .github/tauri-ci.json
             rust_targets: ""
-            family: linux
           - platform: windows-latest
             args: --bundles nsis --config .github/tauri-ci.json
             rust_targets: ""
-            family: windows
           - platform: macos-latest
             args: --bundles app,dmg --target aarch64-apple-darwin --config .github/tauri-ci.json
             rust_targets: aarch64-apple-darwin
-            family: macos
           - platform: macos-latest
             args: --bundles app,dmg --target x86_64-apple-darwin --config .github/tauri-ci.json
             rust_targets: x86_64-apple-darwin
-            family: macos
-
-    # Tag pushes always build every family. Manual runs can narrow via workflow_dispatch.platforms.
-    if: >
-      github.event_name == 'push' ||
-      inputs.platforms == 'all' ||
-      inputs.platforms == matrix.family ||
-      (inputs.platforms == 'linux-windows' && (matrix.family == 'linux' || matrix.family == 'windows')) ||
-      (inputs.platforms == 'linux-macos' && (matrix.family == 'linux' || matrix.family == 'macos')) ||
-      (inputs.platforms == 'windows-macos' && (matrix.family == 'windows' || matrix.family == 'macos'))
 
     runs-on: ${{ matrix.platform }}
 

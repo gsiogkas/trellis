@@ -33,9 +33,7 @@ Repo Settings → Actions → General → Workflow permissions must allow **Read
 
 ### Manual dispatch
 
-**Actions → Release → Run workflow** builds from the selected ref and tags/releases as `v` + `package.json` version (useful if a tag push was missed).
-
-**Platform selection:** pushing a `v*` tag always builds Linux + Windows + macOS. There is no automatic “skip unchanged platforms” on tags (the release assets must match that version). For a manual re-run you can pick `linux` / `windows` / `macos` / pairs / `all` in the workflow dispatch dropdown to save CI minutes.
+**Actions → Release → Run workflow** builds from the selected ref and tags/releases as `v` + `package.json` version (useful if a tag push was missed). Tag pushes and manual runs both build Linux + Windows + macOS; there is no automatic “skip unchanged platforms” (release assets must match that version).
 
 ## Release candidate checklist
 
