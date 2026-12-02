@@ -1,12 +1,42 @@
 # Releasing desktop builds
 
-How users install is in [install.md](install.md). **Public GitHub Release assets and the update feed are TBD** — Linux-first local installs (`npm run install:local`) are the supported path until then.
+How users install is in [install.md](install.md).
 
-This page is for maintainers who cut signed releases when publishing resumes.
+**Alpha and later version tags** (`v0.31.0-alpha.1`, `v0.31.0`, …) trigger GitHub Actions to attach portable Linux and Windows builds to the GitHub Release for that tag. Signed auto-update `latest.json` publishing is still optional (needs the updater private key in repo secrets).
+
+Linux-first local installs (`npm run install:local`) remain the day-to-day path for developers.
+
+## GitHub Actions portable releases
+
+Workflow: [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+
+### Cut an alpha (or stable) release
+
+1. Align versions in `Cargo.toml` (`workspace.package.version`), `package.json`, `src-tauri/tauri.conf.json`, and `CHANGELOG.md`.
+2. Run the automated checks below.
+3. Commit, then create an annotated tag whose name matches the version with a `v` prefix:
+
+```bash
+git tag -a v0.31.0-alpha.1 -m "v0.31.0-alpha.1"
+git push origin main
+git push origin v0.31.0-alpha.1
+```
+
+4. The **Release** workflow builds on `ubuntu-22.04` and `windows-latest`, creates/updates the GitHub Release for that tag (prerelease when the version contains `alpha` / `beta` / `rc`), and uploads:
+   - Linux: AppImage (+ `.deb` when produced)
+   - Windows: NSIS setup + `Trellis_<ver>_x64_portable.zip` (`trellis.exe`)
+
+CI disables updater signatures via [`.github/tauri-ci.json`](../.github/tauri-ci.json) so releases work without `TAURI_SIGNING_PRIVATE_KEY`. When you are ready for the in-app updater feed, add the signing secrets and drop the `--config .github/tauri-ci.json` override (see Signing keys below).
+
+Repo Settings → Actions → General → Workflow permissions must allow **Read and write** so the job can create the release.
+
+### Manual dispatch
+
+**Actions → Release → Run workflow** builds from the selected ref and tags/releases as `v` + `package.json` version (useful if a tag push was missed).
 
 ## Release candidate checklist
 
-Run this before tagging a public or internal RC (e.g. `v0.30.3`):
+Run this before tagging a public or internal RC / alpha (e.g. `v0.31.0-alpha.1`):
 
 ### Automated
 
@@ -43,9 +73,10 @@ Smoke the AppImage: `./artifacts/Trellis_*.AppImage` and `./artifacts/Trellis_*.
 ```bash
 # versions aligned: Cargo.toml, package.json, src-tauri/tauri.conf.json, CHANGELOG.md
 git tag -a vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z   # triggers portable Linux + Windows release assets
 ```
 
-Public GitHub assets / updater `latest.json` stay TBD until you intentionally publish them (below).
+Updater `latest.json` on the release feed stays opt-in until signing secrets are configured (below).
 
 ### Verified RCs
 

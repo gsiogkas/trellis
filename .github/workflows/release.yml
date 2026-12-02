@@ -1,0 +1,129 @@
+# Build portable desktop assets and attach them to the GitHub Release for a version tag.
+#
+# Trigger: push of an annotated version tag (v0.31.0-alpha.1, v0.31.0, …).
+# Tag name must match package.json / Cargo workspace / tauri.conf.json version
+# (with a leading "v").
+#
+# Artifacts:
+#   Linux  — AppImage (+ .deb when the bundler produces one)
+#   Windows — NSIS setup.exe + portable zip of trellis.exe
+#
+# Updater signatures are off in CI (see .github/tauri-ci.json). Optional later:
+# set TAURI_SIGNING_PRIVATE_KEY (+ password) and drop the --config override.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: --bundles appimage,deb --config .github/tauri-ci.json
+          - platform: windows-latest
+            args: --bundles nsis --config .github/tauri-ci.json
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            ./ -> target
+            ./src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Core tests
+        run: cargo test -p trellis-core
+
+      - name: Read app version
+        id: ver
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "${VERSION}" == *alpha* || "${VERSION}" == *beta* || "${VERSION}" == *rc* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and upload release assets
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ steps.ver.outputs.tag }}
+          releaseName: Trellis ${{ steps.ver.outputs.tag }}
+          releaseBody: |
+            Portable builds for this tag (CI).
+
+            - **Linux:** AppImage (and `.deb` when available)
+            - **Windows:** NSIS installer + portable zip
+
+            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/CHANGELOG.md) and [docs/install.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/docs/install.md).
+          releaseDraft: false
+          prerelease: ${{ steps.ver.outputs.prerelease == 'true' }}
+          args: ${{ matrix.args }}
+          updaterJsonPreferNsis: true
+
+      - name: Package Windows portable zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $candidates = @(
+            "target\release\trellis.exe",
+            "src-tauri\target\release\trellis.exe"
+          )
+          $exe = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $exe) { throw "trellis.exe not found after build" }
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          $zip = "artifacts\Trellis_${env:VERSION}_x64_portable.zip"
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -LiteralPath $exe -DestinationPath $zip -Force
+          gh release upload $env:TAG $zip --clobber
+          Write-Host "Uploaded $zip"

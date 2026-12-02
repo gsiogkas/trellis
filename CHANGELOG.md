@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0-alpha.1
+
+- First public **alpha** tag: GitHub Actions builds portable **Linux AppImage** (+ `.deb` when available) and **Windows** NSIS + portable zip and attaches them to the release for `v*` tags. See [docs/releasing.md](docs/releasing.md#github-actions-portable-releases).
+
 ## 0.30.7
 
 - Stats heatmap: choose 1–10 years of history; hover a day for commit previews; click to list/open commits (subject / author / hash).

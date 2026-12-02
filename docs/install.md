@@ -2,11 +2,11 @@
 
 **Linux is the primary platform.** The usual path is a local Arch/CachyOS install from this tree (or `tauri build` on any Linux desktop).
 
-**Public GitHub Release assets (AppImage / `.dmg` / NSIS) are TBD.** Until they appear, do not expect downloadable installers on the Releases page — build or install from source instead.
+**GitHub Release assets** for version tags (`v*`): portable **Linux AppImage** (+ `.deb` when available) and **Windows** NSIS installer + portable zip are built by CI ([releasing.md](releasing.md#github-actions-portable-releases)). macOS artifacts are not in that workflow yet — build locally. Developers can still install from source (`npm run install:local` on Linux).
 
 You need **Git** on your `PATH` (2.29 or newer). **Git LFS** is optional; without it the LFS sidebar reports that LFS is missing.
 
-Auto-update is wired for packaged apps ([releasing.md](releasing.md)); the public update feed is also **TBD**.
+Auto-update is wired for packaged apps ([releasing.md](releasing.md)); publishing a signed `latest.json` feed remains optional until updater signing secrets are set in CI.
 
 ## Linux
 
@@ -64,7 +64,7 @@ chmod +x artifacts/Trellis_*.AppImage
 ./artifacts/Trellis_*.AppImage /path/to/repo
 ```
 
-A bundled AppImage usually does not need a separate desktop WebKit package to *run*. Public downloadable AppImages on GitHub Releases remain **TBD**.
+A bundled AppImage usually does not need a separate desktop WebKit package to *run*. Tagged releases also publish AppImages via CI ([releasing.md](releasing.md#github-actions-portable-releases)).
 
 ### Flatpak (user install, local)
 
@@ -90,7 +90,7 @@ Flathub publication is out of scope for now (releases TBD).
 
 ## Windows / macOS howto
 
-Trellis builds with Tauri 2 on Windows and macOS. Use a native host (or VM) with the usual desktop toolchain. **Published installers are TBD** — these steps produce local artifacts only.
+Trellis builds with Tauri 2 on Windows and macOS. Use a native host (or VM) with the usual desktop toolchain. CI publishes Windows NSIS + portable zip on version tags; these steps still produce local artifacts when you need them.
 
 ### Windows
 
@@ -155,6 +155,15 @@ On Linux, prefer `npm run install:local` when you want an installed app instead 
 - If the folder is not a Git repo, Trellis offers to initialize it.
 - Optional: install [Git LFS](https://git-lfs.com/) for the LFS sidebar (track / lock / pull / push).
 
-## Releases TBD
+## GitHub Releases
 
-When public release assets ship, this page will list the download table (AppImage / `.dmg` / NSIS) and checksum notes. Until then, treat GitHub Releases as tags + source only unless assets clearly appear for a given version.
+Pushing an annotated version tag (`v0.31.0-alpha.1`, …) runs the Release workflow and attaches:
+
+| Asset | Platform | Notes |
+| --- | --- | --- |
+| `Trellis_*.AppImage` | Linux x86_64 | Portable; needs Git on `PATH` |
+| `Trellis_*.deb` | Linux x86_64 | When the bundler produces one |
+| `Trellis_*-setup.exe` | Windows x64 | NSIS (current-user style) |
+| `Trellis_*_x64_portable.zip` | Windows x64 | Unzip and run `trellis.exe` (WebView2 required) |
+
+Alpha / beta / rc versions are marked as GitHub prereleases. Details: [releasing.md](releasing.md#github-actions-portable-releases).
