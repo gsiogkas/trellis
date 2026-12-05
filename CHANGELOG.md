@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0-alpha.4
+
+- Release notes / README / install docs: Linux-centric disclaimer, macOS Gatekeeper “damaged” caveat (`xattr -cr`), and invite to test, file issues, or contribute.
+- Fix Release workflow validation (drop invalid job `if` / matrix filter) so tag builds can run.
+
 ## 0.31.0-alpha.3
 
 - Release CI: add **macOS** `.dmg` / `.app` for Apple Silicon and Intel alongside Linux AppImage and Windows NSIS/portable.

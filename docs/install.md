@@ -128,7 +128,7 @@ or:
 bash scripts/macos/build-dmg.sh
 ```
 
-3. Open the `.dmg` / `.app` under `src-tauri/target/release/bundle/`. Gatekeeper may require right-click → **Open** for unsigned or ad-hoc signed local builds.
+3. Open the `.dmg` / `.app` under `src-tauri/target/release/bundle/`. Local unsigned builds can hit the same Gatekeeper “damaged” dialog as CI downloads — see [macOS Gatekeeper](#macos-gatekeeper-unsigned-downloads).
 
 Dev loop: `npm run tauri dev`. Prefer building on the same CPU (Apple Silicon vs Intel) you intend to run.
 
@@ -157,14 +157,36 @@ On Linux, prefer `npm run install:local` when you want an installed app instead 
 
 ## GitHub Releases
 
-Pushing an annotated version tag (`v0.31.0-alpha.3`, …) runs the Release workflow and attaches:
+Pushing an annotated version tag (`v0.31.0-alpha.4`, …) runs the Release workflow and attaches:
 
 | Asset | Platform | Notes |
 | --- | --- | --- |
-| `Trellis_*.AppImage` | Linux x86_64 | Portable; needs Git on `PATH` |
+| `Trellis_*.AppImage` | Linux x86_64 | Preferred / best-tested portable; needs Git on `PATH` |
 | `Trellis_*.deb` | Linux x86_64 | When the bundler produces one |
-| `Trellis_*-setup.exe` | Windows x64 | NSIS (current-user style) |
+| `Trellis_*-setup.exe` | Windows x64 | NSIS (current-user style); community-tested |
 | `Trellis_*_x64_portable.zip` | Windows x64 | Unzip and run `trellis.exe` (WebView2 required) |
-| `Trellis_*.dmg` / `.app` | macOS aarch64 + x86_64 | Unsigned CI builds; if Gatekeeper blocks, right-click → **Open** |
+| `Trellis_*.dmg` / `.app` | macOS aarch64 + x86_64 | Unsigned CI builds — see [macOS Gatekeeper](#macos-gatekeeper-unsigned-downloads) |
 
-Alpha / beta / rc versions are marked as GitHub prereleases. Details: [releasing.md](releasing.md#github-actions-portable-releases).
+**Disclaimer:** Trellis is developed **Linux-first**. Linux AppImage / local install get the most day-to-day exercise. Windows and macOS binaries from CI are for early testers; report breakage. macOS downloads are not Apple-signed — Gatekeeper “damaged” is expected until Developer ID + notarization exist.
+
+**Try it / contribute:** download a [release](https://github.com/gsiogkas/trellis/releases), prefer Linux if you can, file issues or PRs on GitHub. Alpha / beta / rc tags are marked as GitHub prereleases. Details: [releasing.md](releasing.md#github-actions-portable-releases).
+
+### macOS Gatekeeper (unsigned downloads)
+
+CI macOS builds are **not** Apple-signed or notarized. After a browser download (Safari especially), macOS often shows **“Trellis” is damaged and can’t be opened** instead of the older “unidentified developer” dialog. That is quarantine + unsigned binary, not a corrupt file. Prefer `Trellis_*_aarch64.dmg` on Apple Silicon and `Trellis_*_x64.dmg` on Intel.
+
+Clear quarantine, then open:
+
+```bash
+# after mounting the .dmg and copying Trellis.app somewhere (e.g. ~/Applications)
+xattr -cr /path/to/Trellis.app
+open /path/to/Trellis.app
+```
+
+If you still have the `.dmg` only:
+
+```bash
+xattr -cr ~/Downloads/Trellis_*.dmg
+```
+
+Right-click → **Open** sometimes works for “unidentified developer”; it often does **not** clear the “damaged” path — use `xattr -cr` instead. Proper Developer ID signing + notarization is the long-term fix.

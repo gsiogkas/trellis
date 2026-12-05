@@ -2,9 +2,9 @@
 
 How users install is in [install.md](install.md).
 
-**Alpha and later version tags** (`v0.31.0-alpha.3`, `v0.31.0`, …) trigger GitHub Actions to attach portable **Linux**, **Windows**, and **macOS** builds to the GitHub Release for that tag. Signed auto-update `latest.json` publishing is still optional (needs the updater private key in repo secrets).
+**Alpha and later version tags** (`v0.31.0-alpha.4`, `v0.31.0`, …) trigger GitHub Actions to attach portable **Linux**, **Windows**, and **macOS** builds to the GitHub Release for that tag. Signed auto-update `latest.json` publishing is still optional (needs the updater private key in repo secrets).
 
-Linux-first local installs (`npm run install:local`) remain the day-to-day path for developers.
+Development is **Linux-centric**: `npm run install:local` and AppImage are the day-to-day path. Release notes should remind testers that Windows/macOS are secondary, macOS CI builds are unsigned (Gatekeeper “damaged” → `xattr -cr`), and that issues / PRs are welcome.
 
 ## GitHub Actions portable releases
 
@@ -17,15 +17,15 @@ Workflow: [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 3. Commit, then create an annotated tag whose name matches the version with a `v` prefix:
 
 ```bash
-git tag -a v0.31.0-alpha.3 -m "v0.31.0-alpha.3"
+git tag -a v0.31.0-alpha.4 -m "v0.31.0-alpha.4"
 git push origin main
-git push origin v0.31.0-alpha.3
+git push origin v0.31.0-alpha.4
 ```
 
 4. The **Release** workflow builds on `ubuntu-22.04`, `windows-latest`, and `macos-latest` (Apple Silicon + Intel targets), creates/updates the GitHub Release for that tag (prerelease when the version contains `alpha` / `beta` / `rc`), and uploads:
-   - Linux: AppImage (+ `.deb` when produced)
+   - Linux: AppImage (+ `.deb` when produced) — preferred test target
    - Windows: NSIS setup + `Trellis_<ver>_x64_portable.zip` (`trellis.exe`)
-   - macOS: `.dmg` / `.app` for `aarch64-apple-darwin` and `x86_64-apple-darwin` (unsigned; Gatekeeper may need right-click → Open)
+   - macOS: `.dmg` / `.app` for `aarch64-apple-darwin` and `x86_64-apple-darwin` (unsigned / not notarized; “damaged” → `xattr -cr`, see [install.md](install.md#macos-gatekeeper-unsigned-downloads))
 
 CI disables updater signatures via [`.github/tauri-ci.json`](../.github/tauri-ci.json) so releases work without `TAURI_SIGNING_PRIVATE_KEY`. When you are ready for the in-app updater feed, add the signing secrets and drop the `--config .github/tauri-ci.json` override (see Signing keys below).
 
@@ -37,7 +37,7 @@ Repo Settings → Actions → General → Workflow permissions must allow **Read
 
 ## Release candidate checklist
 
-Run this before tagging a public or internal RC / alpha (e.g. `v0.31.0-alpha.3`):
+Run this before tagging a public or internal RC / alpha (e.g. `v0.31.0-alpha.4`):
 
 ### Automated
 

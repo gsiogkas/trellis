@@ -110,9 +110,13 @@ jobs:
           releaseBody: |
             Portable builds for this tag (CI).
 
-            - **Linux:** AppImage (and `.deb` when available)
+            **Linux-centric:** Trellis is developed and best tested on Linux. Please prefer the AppImage (or `.deb`) for day-to-day trials. Windows and macOS builds are early-tester artifacts — expect sharper edges.
+
+            - **Linux:** AppImage (and `.deb` when available) — recommended
             - **Windows:** NSIS installer + portable zip
-            - **macOS:** `.dmg` / `.app` for Apple Silicon (`aarch64`) and Intel (`x86_64`) — unsigned; if Gatekeeper blocks, right-click → **Open**
+            - **macOS:** `.dmg` / `.app` for Apple Silicon (`aarch64`) and Intel (`x86_64`) — **unsigned / not notarized**. If macOS says the app is **damaged**, that is Gatekeeper quarantine, not a corrupt download: `xattr -cr /path/to/Trellis.app` then open it ([install.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/docs/install.md#macos-gatekeeper-unsigned-downloads)).
+
+            **Help wanted:** try a build, [open an issue](https://github.com/${{ github.repository }}/issues), or send a PR.
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/CHANGELOG.md) and [docs/install.md](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/docs/install.md).
           releaseDraft: false

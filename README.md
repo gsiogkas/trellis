@@ -12,7 +12,11 @@ A dense, graph-first Git client with a **modern desktop look**, shaped by best p
 
 **Why “Trellis”?** A garden trellis is a lattice that guides growth without hiding it. The same idea fits a Git UI: a clear frame for branches, history, and working-copy changes so the graph stays readable while you climb through it.
 
-macOS and Windows builds are supported in the Tauri toolchain (howto below). **Version tags** (`v*`) publish portable **Linux AppImage**, **Windows** NSIS + zip, and **macOS** `.dmg` / `.app` (Apple Silicon + Intel) via GitHub Actions — see [Releases](https://github.com/gsiogkas/trellis/releases) after you push a tag, or install from source on Linux.
+macOS and Windows builds are supported in the Tauri toolchain (howto below). **Version tags** (`v*`) publish portable **Linux AppImage**, **Windows** NSIS + zip, and **macOS** `.dmg` / `.app` (Apple Silicon + Intel) via GitHub Actions — see [Releases](https://github.com/gsiogkas/trellis/releases).
+
+**Linux-centric development.** Day-to-day work, packaging, and the best-tested path are on Linux. Windows and macOS CI artifacts are welcome for testers, but expect sharper edges there — especially **macOS**, where CI builds are **unsigned / not notarized** and Gatekeeper may say the app is “damaged” (clear quarantine with `xattr -cr`; details in [docs/install.md](docs/install.md#macos-gatekeeper-unsigned-downloads)).
+
+**Help wanted.** Try a [release](https://github.com/gsiogkas/trellis/releases) on Linux (preferred) or Windows/macOS, [open an issue](https://github.com/gsiogkas/trellis/issues) with what you hit, or send a PR. See [docs/development.md](docs/development.md).
 
 **Current version:** see [CHANGELOG.md](CHANGELOG.md) / `package.json`. Feature list and roadmap: [docs/roadmap.md](docs/roadmap.md).
 
@@ -111,7 +115,7 @@ Cross-building from Linux to Win/Mac is not the supported path — build on the 
 
 ## Versioning
 
-Semantic versions, annotated tags (`v0.31.0-alpha.3`, `v0.31.0`, …). See [CHANGELOG.md](CHANGELOG.md).
+Semantic versions, annotated tags (`v0.31.0-alpha.4`, `v0.31.0`, …). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
