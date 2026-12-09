@@ -156,17 +156,33 @@ function colorCode(text: string, language: string): string {
   return out.join("");
 }
 
-function colorJson(text: string): string {
-  return text.replace(
-    /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
-    (match, str, colon, lit) => {
-      if (str && colon) return `${span("key", str)}${colon}`;
-      if (str) return span("string", str);
-      if (lit) return span("keyword", lit);
-      return span("number", match);
-    },
-  );
+/**
+ * Renders each match of `pattern` with `render` and HTML-escapes everything
+ * between them. Every colorer goes through here (or `span`/`escapeHtml`), so
+ * file text never reaches `innerHTML` unescaped. `pattern` must be global.
+ */
+function paint(text: string, pattern: RegExp, render: (match: RegExpMatchArray) => string): string {
+  const out: string[] = [];
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    const at = match.index ?? 0;
+    if (match[0].length === 0) continue;
+    out.push(escapeHtml(text.slice(last, at)));
+    out.push(render(match));
+    last = at + match[0].length;
+  }
+  out.push(escapeHtml(text.slice(last)));
+  return out.join("");
 }
+
+const JSON_TOKENS = /("(?:\\.|[^"\\])*")(?=\s*:)|("(?:\\.|[^"\\])*")|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+
+function colorJson(text: string): string {
+  return paint(text, JSON_TOKENS, (m) => span(m[1] ? "key" : m[2] ? "string" : m[3] ? "keyword" : "number", m[0]));
+}
+
+const MD_CODE = /`[^`]+`/g;
+const MD_LIST = /^\s*(?:[-*+]|\d+\.)\s/;
 
 function colorMarkdown(text: string): string {
   return text
@@ -174,32 +190,29 @@ function colorMarkdown(text: string): string {
     .map((line) => {
       if (/^#{1,6}\s/.test(line)) return span("keyword", line);
       if (/^>\s?/.test(line)) return span("comment", line);
-      if (/^(\s*[-*+]|\s*\d+\.)\s/.test(line)) {
-        return line.replace(/^(\s*(?:[-*+]|\d+\.)\s)/, (m) => span("keyword", m)) +
-          escapeHtml(line.replace(/^\s*(?:[-*+]|\d+\.)\s/, "")).replace(
-            /`([^`]+)`/g,
-            (_, code) => span("string", `\`${code}\``),
-          );
-      }
-      return escapeHtml(line).replace(/`([^`]+)`/g, (_, code) => span("string", `\`${code}\``));
+      const bullet = MD_LIST.exec(line)?.[0];
+      if (bullet) return span("keyword", bullet) + paint(line.slice(bullet.length), MD_CODE, (m) => span("string", m[0]));
+      return paint(line, MD_CODE, (m) => span("string", m[0]));
     })
     .join("\n");
 }
 
+const CSS_TOKENS = /(\/\*[\s\S]*?\*\/)|("[^"]*"|'[^']*')|(#[0-9a-fA-F]{3,8}\b)|\b[\w-]+(?=\s*:)/g;
+
 function colorCss(text: string): string {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => span("comment", m))
-    .replace(/#[0-9a-fA-F]{3,8}\b/g, (m) => span("number", m))
-    .replace(/\b[\w-]+(?=\s*:)/g, (m) => span("key", m))
-    .replace(/"[^"]*"|'[^']*'/g, (m) => span("string", m));
+  return paint(text, CSS_TOKENS, (m) => span(m[1] ? "comment" : m[2] ? "string" : m[3] ? "number" : "key", m[0]));
 }
 
+// No lookbehind: older macOS WebKit (Safari < 16.4) cannot parse it.
+const HTML_TOKENS = /(<!--[\s\S]*?-->)|("[^"]*")|(<\/?)([\w:-]+)|[\w:-]+(?==)/g;
+
 function colorHtml(text: string): string {
-  return escapeHtml(text)
-    .replace(/&lt;!--[\s\S]*?--&gt;/g, (m) => span("comment", m))
-    .replace(/&lt;\/?([\w:-]+)/g, (full, name) => full.replace(name, span("keyword", name)))
-    .replace(/\s([\w:-]+)=/g, (_m, name) => ` ${span("key", name)}=`)
-    .replace(/&quot;[^&]*&quot;/g, (m) => span("string", m));
+  return paint(text, HTML_TOKENS, (m) => {
+    if (m[1]) return span("comment", m[0]);
+    if (m[2]) return span("string", m[0]);
+    if (m[3]) return escapeHtml(m[3]) + span("keyword", m[4]);
+    return span("key", m[0]);
+  });
 }
 
 function colorConfig(text: string, language: string): string {
@@ -231,5 +244,6 @@ function escapeHtml(value: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

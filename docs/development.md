@@ -21,6 +21,8 @@ npm run dev       # UI on http://127.0.0.1:1420
 
 Vite proxies `/api` to the Rust server. Open a repository by pasting its folder path. Recent repositories are stored in the Trellis config directory (`$XDG_CONFIG_HOME/trellis` or `~/.config/trellis`).
 
+The API can run shell commands (`runShell`), so it only answers requests addressed to `127.0.0.1` / `localhost` / `[::1]` on its own port, and refuses any `Origin` that is not loopback. Other websites open in the same browser get `403`. There is no CORS layer; keep using the Vite proxy rather than calling the port from another origin.
+
 Override the API port with `TRELLIS_PORT`. Override the config directory with `TRELLIS_CONFIG_DIR`.
 
 ## Desktop workflow
