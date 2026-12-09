@@ -17,7 +17,7 @@ If you develop on Arch (or CachyOS / EndeavourOS / Manjaro), install a normal de
 **User install** (recommended for day-to-day; no root):
 
 ```bash
-git clone https://github.com/cvrlab/trellis.git
+git clone https://github.com/gsiogkas/trellis.git
 cd trellis
 npm install
 npm run install:local
@@ -139,7 +139,7 @@ Building Windows or macOS artifacts from a Linux host is **not** the supported w
 ## From source (all platforms)
 
 ```bash
-git clone https://github.com/cvrlab/trellis.git
+git clone https://github.com/gsiogkas/trellis.git
 cd trellis
 npm install
 npm run tauri build

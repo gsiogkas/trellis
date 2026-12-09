@@ -60,8 +60,8 @@ Artifacts land in `artifacts/` (`Trellis_<ver>_amd64.AppImage`, and `.deb` when 
 npm install
 npm run package:flatpak                 # --user --install
 npm run package:flatpak -- --bundle     # also artifacts/*.flatpak
-flatpak run dev.gsiogkas.trellis
-flatpak run dev.gsiogkas.trellis .
+flatpak run dev.cvrlab.trellis
+flatpak run dev.cvrlab.trellis .
 ```
 
 Needs Flathub `org.gnome.Platform//47` + Sdk and `flatpak-builder` (or `org.flatpak.Builder`). Host Git via shims. Howto: [docs/install.md](docs/install.md#flatpak-user-install-local).

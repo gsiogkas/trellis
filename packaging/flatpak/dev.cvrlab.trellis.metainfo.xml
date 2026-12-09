@@ -14,7 +14,7 @@
     </p>
   </description>
   <launchable type="desktop-id">dev.cvrlab.trellis.desktop</launchable>
-  <url type="homepage">https://github.com/cvrlab/trellis</url>
+  <url type="homepage">https://github.com/gsiogkas/trellis</url>
   <categories>
     <category>Development</category>
   </categories>
