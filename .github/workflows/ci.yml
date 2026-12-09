@@ -4,21 +4,76 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  test:
+  # Formatting, lints and the UI checks: once, on Linux.
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
+
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Git engine
-        run: cargo test -p trellis-core
+
       - name: Install frontend
         run: npm ci
+      - name: Rust formatting
+        run: cargo fmt --all -- --check
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: UI tests
+        run: npm run test:ui
       - name: Build frontend
         run: npm run build
+      # After the frontend build: the desktop crate embeds dist/.
+      - name: Clippy (all crates, warnings are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # Tests and a desktop build check on every platform Trellis ships for.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Core and server tests
+        run: cargo test -p trellis-core -p trellis-server --locked
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Desktop crate compiles
+        run: cargo check -p trellis --locked
