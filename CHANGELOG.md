@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.31.0-alpha.5
+
+- **Security:** syntax highlighting escaped only part of `.json`, `.css`, `.html` and Markdown list lines before they reached `innerHTML`, so a crafted file in a repository could run script in the window when viewed, and through `runShell`, run commands. All languages now go through one escaping tokenizer, with regression tests.
+- **Security:** the desktop window has a Content Security Policy (was `csp: null`).
+- **Security:** the browser-mode API (`npm run server`) no longer allows any origin. It refuses non-loopback `Host` and `Origin` headers, so other websites and DNS-rebinding pages cannot call it.
+- **Security (Windows):** paths like `\x` and `C:x` no longer pass the "inside the repository" check.
+- Windows: **Open in VS Code** launches `code.cmd`; **Open terminal** no longer passes the folder through `cmd`'s parser.
+- Linux: **Open terminal** works with wezterm and xterm.
+- Welcome screen shows the real version (it said 0.23.0).
+- Rust: workspace lints forbid `unsafe` and deny `unwrap` / `expect` / `panic` in shipped code; clippy is clean with `-D warnings`; the workspace is rustfmt-formatted.
+- CI: rustfmt, clippy, typecheck and UI tests on every push, plus core/server tests and a desktop compile check on Linux, Windows and macOS.
+- `npm test` runs every Rust crate plus the UI tests (`npm run test:ui`).
+
 ## 0.31.0-alpha.4
 
 - Release notes / README / install docs: Linux-centric disclaimer, macOS Gatekeeper “damaged” caveat (`xattr -cr`), and invite to test, file issues, or contribute.
