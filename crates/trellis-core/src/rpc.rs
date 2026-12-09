@@ -3,11 +3,11 @@ use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
 use crate::model::AssistSettings;
+use crate::model::RebaseStep;
 use crate::{
     VERSION, assist, bisect, engine, files, forge, lfs, read, rebase, recent, shell, sparse,
     submodules, write,
 };
-use crate::model::RebaseStep;
 
 #[derive(Deserialize)]
 struct Empty {}
@@ -902,7 +902,9 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             json!(write::cherry_pick_abort(&decode::<RepoArgs>(args)?.repo)?)
         }
         "cherryPickContinue" => {
-            json!(write::cherry_pick_continue(&decode::<RepoArgs>(args)?.repo)?)
+            json!(write::cherry_pick_continue(
+                &decode::<RepoArgs>(args)?.repo
+            )?)
         }
         "mergeAbort" => {
             json!(write::merge_abort(&decode::<RepoArgs>(args)?.repo)?)
@@ -950,7 +952,12 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         }
         "setIdentity" => {
             let args = decode::<IdentityArgs>(args)?;
-            json!(write::set_identity(&args.repo, &args.name, &args.email, args.local)?)
+            json!(write::set_identity(
+                &args.repo,
+                &args.name,
+                &args.email,
+                args.local
+            )?)
         }
         "providers" => {
             let _: Empty = decode(args)?;

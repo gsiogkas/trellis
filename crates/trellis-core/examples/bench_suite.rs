@@ -138,7 +138,10 @@ fn main() {
     println!("    except auto_refresh = full Trellis workspace (naive poll).");
     println!("  • Extra players = scripts/bench-players/<name> adapters (see docs/benchmarks.md).");
     println!("  • Fork / GitKraken / Desktop: use the `manual` player + JSON timings.");
-    println!("  • release profile; median of {} runs after 1 warmup.", RUNS);
+    println!(
+        "  • release profile; median of {} runs after 1 warmup.",
+        RUNS
+    );
 }
 
 fn parse_players(args: &[String]) -> Vec<String> {
@@ -201,17 +204,15 @@ fn discover_adapters() -> Vec<String> {
     // JSON manual players (Fork, GitKraken, …) when a timings file is set.
     if let Ok(path) = std::env::var("TRELLIS_BENCH_MANUAL")
         && let Ok(text) = fs::read_to_string(&path)
-            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text)
-                && let Some(obj) = v.as_object() {
-                    for key in obj.keys() {
-                        if !names.iter().any(|n| n == key)
-                            && key != "trellis"
-                            && key != "git"
-                        {
-                            names.push(key.clone());
-                        }
-                    }
-                }
+        && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text)
+        && let Some(obj) = v.as_object()
+    {
+        for key in obj.keys() {
+            if !names.iter().any(|n| n == key) && key != "trellis" && key != "git" {
+                names.push(key.clone());
+            }
+        }
+    }
     names.sort();
     names
 }
@@ -245,10 +246,7 @@ fn discover_real_repos(fixture_root: &Path) -> Vec<(String, PathBuf)> {
         }
     };
 
-    push(
-        "depthai".into(),
-        PathBuf::from("/devel/dev/oss/depthai"),
-    );
+    push("depthai".into(), PathBuf::from("/devel/dev/oss/depthai"));
     push(
         "detectron2".into(),
         PathBuf::from("/devel/dev/oss/detectron2_repo"),
@@ -309,15 +307,20 @@ fn ensure_fixture(root: &Path, spec: SizeSpec) {
     );
     if marker.exists()
         && let Ok(got) = fs::read_to_string(&marker)
-            && got.trim() == expected {
-                println!("  {} ok (cached)", spec.name);
-                return;
-            }
+        && got.trim() == expected
+    {
+        println!("  {} ok (cached)", spec.name);
+        return;
+    }
     println!("  {} building…", spec.name);
     let t0 = Instant::now();
     build_fixture(&dir, spec);
     fs::write(&marker, format!("{expected}\n")).expect("marker");
-    println!("  {} ready in {:.1}s", spec.name, t0.elapsed().as_secs_f64());
+    println!(
+        "  {} ready in {:.1}s",
+        spec.name,
+        t0.elapsed().as_secs_f64()
+    );
 }
 
 fn build_fixture(dir: &Path, spec: SizeSpec) {
@@ -384,12 +387,7 @@ fn build_fixture(dir: &Path, spec: SizeSpec) {
                 writeln!(stdin, "data {}", bodies[touch].len()).unwrap();
                 write!(stdin, "{}", bodies[touch]).unwrap();
                 write_commit(stdin, commit_mark, prev_commit, c, |stdin| {
-                    writeln!(
-                        stdin,
-                        "M 100644 :{blob} {}",
-                        file_path(touch as u32)
-                    )
-                    .unwrap();
+                    writeln!(stdin, "M 100644 :{blob} {}", file_path(touch as u32)).unwrap();
                 });
             }
 

@@ -66,7 +66,12 @@ fn global(args: &[&str], allow: &[i32]) -> Result<GitBytes> {
     })
 }
 
-fn dispatch(git: &Repository, repo_path: &Path, args: &[&str], max_output: usize) -> Result<GitBytes> {
+fn dispatch(
+    git: &Repository,
+    repo_path: &Path,
+    args: &[&str],
+    max_output: usize,
+) -> Result<GitBytes> {
     if args.is_empty() {
         return unsupported(args);
     }
@@ -110,17 +115,21 @@ fn unsupported(args: &[&str]) -> Result<GitBytes> {
 fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitBytes> {
     let _ = repo_path;
     if args.contains(&"--show-toplevel") {
-        let top = git
-            .workdir()
-            .ok_or_else(|| Error::msg("bare repository"))?;
+        let top = git.workdir().ok_or_else(|| Error::msg("bare repository"))?;
         return ok_text(0, &format!("{}\n", top.display()), "");
     }
-    if args.iter().any(|a| *a == "--git-dir" || *a == "--absolute-git-dir") {
+    if args
+        .iter()
+        .any(|a| *a == "--git-dir" || *a == "--absolute-git-dir")
+    {
         return ok_text(0, &format!("{}\n", git.path().display()), "");
     }
     if args.contains(&"--abbrev-ref") {
         // Upstream often missing — soft-fail like system git (exit 128).
-        if args.iter().any(|a| a.contains("@{upstream}") || a.contains("@{u}")) {
+        if args
+            .iter()
+            .any(|a| a.contains("@{upstream}") || a.contains("@{u}"))
+        {
             return ok_text(128, "", "");
         }
         match git.head() {
@@ -140,7 +149,10 @@ fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitByt
         let rev = rev.trim_end_matches("^{commit}");
         match git.revparse_single(rev) {
             Ok(obj) => {
-                let oid = obj.peel(ObjectType::Commit).map(|c| c.id()).unwrap_or(obj.id());
+                let oid = obj
+                    .peel(ObjectType::Commit)
+                    .map(|c| c.id())
+                    .unwrap_or(obj.id());
                 ok_text(0, &format!("{oid}\n"), "")
             }
             Err(_) => ok_text(128, "", "fatal: Needed a single revision\n"),
@@ -153,7 +165,10 @@ fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitByt
     {
         match git.revparse_single(rev) {
             Ok(obj) => {
-                let oid = obj.peel(ObjectType::Commit).map(|c| c.id()).unwrap_or(obj.id());
+                let oid = obj
+                    .peel(ObjectType::Commit)
+                    .map(|c| c.id())
+                    .unwrap_or(obj.id());
                 ok_text(0, &format!("{oid}\n"), "")
             }
             Err(_) => ok_text(128, "", "fatal: Needed a single revision\n"),
@@ -201,11 +216,17 @@ fn status_porcelain(git: &Repository, args: &[&str]) -> Result<GitBytes> {
         if x == 'R' || y == 'R' {
             let old = entry
                 .head_to_index()
-                .and_then(|d| d.old_file().path().map(|p| p.to_string_lossy().into_owned()))
+                .and_then(|d| {
+                    d.old_file()
+                        .path()
+                        .map(|p| p.to_string_lossy().into_owned())
+                })
                 .or_else(|| {
-                    entry
-                        .index_to_workdir()
-                        .and_then(|d| d.old_file().path().map(|p| p.to_string_lossy().into_owned()))
+                    entry.index_to_workdir().and_then(|d| {
+                        d.old_file()
+                            .path()
+                            .map(|p| p.to_string_lossy().into_owned())
+                    })
                 })
                 .unwrap_or_default();
             out.push(x);
@@ -281,9 +302,9 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
     revwalk
         .set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::TIME)
         .ok();
-    let all_refs = args.iter().any(|a| {
-        matches!(*a, "--branches" | "--tags" | "--remotes" | "--all")
-    });
+    let all_refs = args
+        .iter()
+        .any(|a| matches!(*a, "--branches" | "--tags" | "--remotes" | "--all"));
     if all_refs {
         revwalk.push_glob("refs/*").ok();
     } else {
@@ -312,9 +333,12 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
         };
         let subject = commit.summary().unwrap_or("").to_string();
         if let Some(g) = &grep
-            && !subject.to_ascii_lowercase().contains(&g.to_ascii_lowercase()) {
-                continue;
-            }
+            && !subject
+                .to_ascii_lowercase()
+                .contains(&g.to_ascii_lowercase())
+        {
+            continue;
+        }
         let parents = commit
             .parent_ids()
             .map(|p| p.to_string())
@@ -325,10 +349,7 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
         let email = author.email().unwrap_or("").to_string();
         let secs = author.when().seconds();
         let at = chrono_iso(secs);
-        let deco = tip_map
-            .get(&oid)
-            .map(|v| v.join(", "))
-            .unwrap_or_default();
+        let deco = tip_map.get(&oid).map(|v| v.join(", ")).unwrap_or_default();
         let line = format!(
             "{oid}\u{1f}{parents}\u{1f}{name}\u{1f}{email}\u{1f}{at}\u{1f}{subject}\u{1f}{deco}"
         );
@@ -353,7 +374,9 @@ fn for_each_ref(git: &Repository, args: &[&str]) -> Result<GitBytes> {
         .copied()
         .unwrap_or("refs/heads");
     let mut out = String::new();
-    let refs = git.references_glob(&format!("{prefix}/*")).map_err(map_err)?;
+    let refs = git
+        .references_glob(&format!("{prefix}/*"))
+        .map_err(map_err)?;
     let head_name = git
         .head()
         .ok()
@@ -423,10 +446,7 @@ fn diff_tree(git: &Repository, args: &[&str]) -> Result<GitBytes> {
         .and_then(|o| o.peel_to_commit())
         .map_err(map_err)?;
     let tree = commit.tree().map_err(map_err)?;
-    let parent_tree = commit
-        .parent(0)
-        .ok()
-        .and_then(|p| p.tree().ok());
+    let parent_tree = commit.parent(0).ok().and_then(|p| p.tree().ok());
     let mut opts = DiffOptions::new();
     let diff = git
         .diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), Some(&mut opts))
@@ -509,18 +529,9 @@ fn blame_cmd(git: &Repository, args: &[&str], max_output: usize) -> Result<GitBy
         let oid = hunk.final_commit_id();
         let commit = git.find_commit(oid).ok();
         let author = commit.as_ref().map(|c| c.author());
-        let name = author
-            .as_ref()
-            .and_then(|a| a.name())
-            .unwrap_or("unknown");
-        let email = author
-            .as_ref()
-            .and_then(|a| a.email())
-            .unwrap_or("unknown");
-        let when = author
-            .as_ref()
-            .map(|a| a.when().seconds())
-            .unwrap_or(0);
+        let name = author.as_ref().and_then(|a| a.name()).unwrap_or("unknown");
+        let email = author.as_ref().and_then(|a| a.email()).unwrap_or("unknown");
+        let when = author.as_ref().map(|a| a.when().seconds()).unwrap_or(0);
         let summary = commit
             .as_ref()
             .and_then(|c| c.summary())
@@ -570,7 +581,11 @@ fn blame_cmd(git: &Repository, args: &[&str], max_output: usize) -> Result<GitBy
 }
 
 fn diff_cmd(git: &Repository, args: &[&str], max_output: usize) -> Result<GitBytes> {
-    let path = args.iter().position(|a| *a == "--").and_then(|i| args.get(i + 1)).copied();
+    let path = args
+        .iter()
+        .position(|a| *a == "--")
+        .and_then(|i| args.get(i + 1))
+        .copied();
     let mut opts = DiffOptions::new();
     if let Some(path) = path {
         opts.pathspec(path);
@@ -597,7 +612,11 @@ fn show_cmd(git: &Repository, args: &[&str], max_output: usize) -> Result<GitByt
         .find(|a| !a.starts_with('-') && **a != "show" && **a != "--")
         .copied()
         .unwrap_or("HEAD");
-    let path = args.iter().position(|a| *a == "--").and_then(|i| args.get(i + 1)).copied();
+    let path = args
+        .iter()
+        .position(|a| *a == "--")
+        .and_then(|i| args.get(i + 1))
+        .copied();
     let commit = git
         .revparse_single(rev)
         .and_then(|o| o.peel_to_commit())
@@ -645,9 +664,10 @@ fn commit_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
     let mut msg = String::new();
     for (i, a) in args.iter().enumerate() {
         if *a == "-m"
-            && let Some(m) = args.get(i + 1) {
-                msg = (*m).to_string();
-            }
+            && let Some(m) = args.get(i + 1)
+        {
+            msg = (*m).to_string();
+        }
     }
     if msg.is_empty() {
         // Placeholder: exec() should have set LAST_COMMIT_MSG when -F - used.
@@ -738,7 +758,11 @@ fn checkout_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
 fn reset_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
     // git reset HEAD -- path  (unstage) or git reset --hard
     if args.contains(&"--hard") {
-        let head = git.head().map_err(map_err)?.peel_to_commit().map_err(map_err)?;
+        let head = git
+            .head()
+            .map_err(map_err)?
+            .peel_to_commit()
+            .map_err(map_err)?;
         git.reset(head.as_object(), git2::ResetType::Hard, None)
             .map_err(map_err)?;
         return ok_text(0, "", "");
@@ -753,10 +777,7 @@ fn reset_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
     if paths.is_empty() {
         return unsupported(args);
     }
-    let head_tree = git
-        .head()
-        .ok()
-        .and_then(|h| h.peel_to_tree().ok());
+    let head_tree = git.head().ok().and_then(|h| h.peel_to_tree().ok());
     if let Some(tree) = head_tree {
         for path in paths {
             let _ = index.remove_path(Path::new(path));
@@ -785,7 +806,11 @@ fn reset_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
 
 fn init_cmd(path: &Path, _args: &[&str]) -> Result<GitBytes> {
     Repository::init(path).map_err(map_err)?;
-    ok_text(0, &format!("Initialized empty Git repository in {}\n", path.display()), "")
+    ok_text(
+        0,
+        &format!("Initialized empty Git repository in {}\n", path.display()),
+        "",
+    )
 }
 
 fn chrono_iso(secs: i64) -> String {

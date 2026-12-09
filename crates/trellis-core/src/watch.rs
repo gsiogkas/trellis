@@ -56,7 +56,10 @@ fn resolve_git_dir(workdir: &Path) -> Result<PathBuf> {
     }
     if dot.is_file() {
         let text = std::fs::read_to_string(&dot).map_err(|err| {
-            Error::msg(format!("Could not read gitfile at {}:\n{err}", dot.display()))
+            Error::msg(format!(
+                "Could not read gitfile at {}:\n{err}",
+                dot.display()
+            ))
         })?;
         for line in text.lines() {
             let line = line.trim();

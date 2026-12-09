@@ -232,7 +232,11 @@ impl Git {
             cherry_pick_in_progress: self.path().join(".git").join("CHERRY_PICK_HEAD").is_file(),
             bisect_in_progress: crate::bisect::in_progress(self.path()),
             gpg_sign: self
-                .run_allow(&["config", "--get", "--type=bool", "commit.gpgsign"], &[0, 1], 8_000)
+                .run_allow(
+                    &["config", "--get", "--type=bool", "commit.gpgsign"],
+                    &[0, 1],
+                    8_000,
+                )
                 .ok()
                 .map(|o| o.stdout.trim() == "true")
                 .unwrap_or(false),
@@ -410,7 +414,13 @@ impl Git {
                 1_000_000,
             )?;
             let mut oldest: Option<String> = None;
-            for hash in roots.stdout.lines().map(str::trim).filter(|h| !h.is_empty()).take(64) {
+            for hash in roots
+                .stdout
+                .lines()
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
+                .take(64)
+            {
                 let at = self
                     .run_allow(&["log", "-1", "--format=%cI", hash], &[0, 128], 8_000)?
                     .stdout
@@ -517,10 +527,7 @@ impl Git {
         let n = limit.to_string();
         let since = format!("{day} 00:00:00");
         let until_s = format!("{until} 00:00:00");
-        let fmt = format!(
-            "--pretty=format:%H{s}%an{s}%aI{s}%s",
-            s = '\u{1f}'
-        );
+        let fmt = format!("--pretty=format:%H{s}%an{s}%aI{s}%s", s = '\u{1f}');
         let out = self.run_allow(
             &[
                 "log",
@@ -738,7 +745,9 @@ impl Git {
         parts.push(dir_stamp(&git_dir.join("refs/tags")));
 
         let repo = git2::Repository::open(self.path()).map_err(|err| {
-            Error::msg(format!("Could not open repository for watch fingerprint: {err}"))
+            Error::msg(format!(
+                "Could not open repository for watch fingerprint: {err}"
+            ))
         })?;
         let has_head = repo.head().is_ok();
         let mut opts = git2::StatusOptions::new();
@@ -747,7 +756,9 @@ impl Git {
             .include_ignored(false)
             .include_unmodified(false);
         let statuses = repo.statuses(Some(&mut opts)).map_err(|err| {
-            Error::msg(format!("Could not read status for watch fingerprint: {err}"))
+            Error::msg(format!(
+                "Could not read status for watch fingerprint: {err}"
+            ))
         })?;
 
         let mut index_dirty = false;
@@ -771,16 +782,17 @@ impl Git {
                 work_dirty = true;
             }
             if status.is_wt_new()
-                && let Some(path) = entry.path() {
-                    // Collapse to top-level directory when possible (like `ls-files --directory`).
-                    let key = path
-                        .split_once('/')
-                        .map(|(dir, _)| format!("{dir}/"))
-                        .unwrap_or_else(|| path.to_string());
-                    if !untracked.iter().any(|p| p == &key) {
-                        untracked.push(key);
-                    }
+                && let Some(path) = entry.path()
+            {
+                // Collapse to top-level directory when possible (like `ls-files --directory`).
+                let key = path
+                    .split_once('/')
+                    .map(|(dir, _)| format!("{dir}/"))
+                    .unwrap_or_else(|| path.to_string());
+                if !untracked.iter().any(|p| p == &key) {
+                    untracked.push(key);
                 }
+            }
         }
 
         if has_head {
@@ -1022,11 +1034,10 @@ pub(crate) fn parse_porcelain(data: &str) -> Status {
         }
         let path = record[3..].to_string();
         let mut old_path = None;
-        if (x == 'R' || x == 'C' || y == 'R' || y == 'C')
-            && index < parts.len() {
-                old_path = Some(parts[index].to_string());
-                index += 1;
-            }
+        if (x == 'R' || x == 'C' || y == 'R' || y == 'C') && index < parts.len() {
+            old_path = Some(parts[index].to_string());
+            index += 1;
+        }
         let untracked = x == '?' && y == '?';
         let conflicted = matches!((x, y), ('U', _) | (_, 'U') | ('A', 'A') | ('D', 'D'));
         let staged = !untracked && !conflicted && x != ' ' && x != '?';
@@ -1482,7 +1493,10 @@ fn resolve_git_dir(workdir: &Path) -> Result<PathBuf> {
     }
     if dot.is_file() {
         let text = fs::read_to_string(&dot).map_err(|err| {
-            Error::msg(format!("Could not read gitfile at {}:\n{err}", dot.display()))
+            Error::msg(format!(
+                "Could not read gitfile at {}:\n{err}",
+                dot.display()
+            ))
         })?;
         for line in text.lines() {
             let line = line.trim();
@@ -1714,7 +1728,9 @@ detached
         let root = repo.root();
         let branches = branches(&root).unwrap();
         assert!(
-            branches.iter().any(|b| b.name == "main" && b.current && !b.is_remote),
+            branches
+                .iter()
+                .any(|b| b.name == "main" && b.current && !b.is_remote),
             "expected current main: {branches:?}"
         );
         assert!(
@@ -1781,7 +1797,9 @@ detached
 
         let only_main = log_commits(&repo.root(), 20, false, "").unwrap();
         assert!(
-            only_main.iter().all(|c| c.graph.columns <= 1 || c.graph.lane == 0),
+            only_main
+                .iter()
+                .all(|c| c.graph.columns <= 1 || c.graph.lane == 0),
             "this-branch log should stay linear: {:?}",
             only_main
                 .iter()
@@ -1800,7 +1818,12 @@ detached
             "all-refs log should use multiple lanes, got {:?} from {:?}",
             lanes,
             all.iter()
-                .map(|c| (c.subject.as_str(), c.graph.lane, c.graph.columns, c.graph.forks.len()))
+                .map(|c| (
+                    c.subject.as_str(),
+                    c.graph.lane,
+                    c.graph.columns,
+                    c.graph.forks.len()
+                ))
                 .collect::<Vec<_>>()
         );
         assert!(all.iter().any(|c| c.subject == "feature work"));
