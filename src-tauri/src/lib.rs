@@ -48,11 +48,10 @@ fn launch_path() -> Option<String> {
 
 fn apply_window_icon(window: &tauri::WebviewWindow) {
     // Prefer the icon baked into the Tauri context (from bundle.icon).
-    if let Some(icon) = window.app_handle().default_window_icon().cloned() {
-        if window.set_icon(icon).is_ok() {
+    if let Some(icon) = window.app_handle().default_window_icon().cloned()
+        && window.set_icon(icon).is_ok() {
             return;
         }
-    }
     // Fallbacks so `tauri dev` / odd PNG decode paths still drop the default Tauri mark.
     for bytes in [
         include_bytes!("../icons/128x128.png").as_slice(),
@@ -60,17 +59,16 @@ fn apply_window_icon(window: &tauri::WebviewWindow) {
         include_bytes!("../icons/64x64.png").as_slice(),
         include_bytes!("../icons/32x32.png").as_slice(),
     ] {
-        if let Ok(icon) = tauri::image::Image::from_bytes(bytes) {
-            if window.set_icon(icon).is_ok() {
+        if let Ok(icon) = tauri::image::Image::from_bytes(bytes)
+            && window.set_icon(icon).is_ok() {
                 return;
             }
-        }
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -98,6 +96,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![rpc, launch_path])
-        .run(tauri::generate_context!())
-        .expect("error while running Trellis");
+        .run(tauri::generate_context!());
+    if let Err(err) = result {
+        eprintln!("Trellis could not start: {err}");
+        std::process::exit(1);
+    }
 }

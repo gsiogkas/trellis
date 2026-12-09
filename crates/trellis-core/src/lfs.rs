@@ -209,11 +209,10 @@ fn parse_track_text(text: &str) -> Vec<LfsPattern> {
 fn list_locks(git: &Git) -> Result<Vec<LfsLock>> {
     // Prefer local cache so opening the LFS panel does not require the network.
     let out = git.run_allow(&["lfs", "locks", "--json", "--local"], &[0, 1, 2], 1_000_000)?;
-    if out.code == 0 && !out.stdout.trim().is_empty() {
-        if let Ok(rows) = parse_locks_json(&out.stdout) {
+    if out.code == 0 && !out.stdout.trim().is_empty()
+        && let Ok(rows) = parse_locks_json(&out.stdout) {
             return Ok(rows);
         }
-    }
     let out = git.run_allow(&["lfs", "locks", "--json"], &[0, 1, 2], 1_000_000)?;
     if out.code != 0 {
         return Ok(Vec::new());

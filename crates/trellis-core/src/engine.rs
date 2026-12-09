@@ -137,11 +137,10 @@ pub fn uses_libgit() -> bool {
 }
 
 fn active_preferred() -> String {
-    if let Ok(guard) = OVERRIDE.read() {
-        if let Some(value) = guard.as_ref() {
+    if let Ok(guard) = OVERRIDE.read()
+        && let Some(value) = guard.as_ref() {
             return value.clone();
         }
-    }
     let settings = read_settings();
     if let Ok(mut guard) = OVERRIDE.write() {
         *guard = Some(settings.backend.clone());
@@ -156,8 +155,8 @@ pub fn invalidate_system_git_cache() {
 }
 
 fn system_git_probe() -> SystemGitProbe {
-    if let Ok(guard) = SYSTEM_PROBE.read() {
-        if let Some(cached) = guard.as_ref() {
+    if let Ok(guard) = SYSTEM_PROBE.read()
+        && let Some(cached) = guard.as_ref() {
             // Trust a positive cache always. If Git looked missing, keep that
             // result briefly so hot paths do not spawn, then re-check so an
             // install mid-session is noticed without restarting Trellis.
@@ -168,7 +167,6 @@ fn system_git_probe() -> SystemGitProbe {
                 return cached.clone();
             }
         }
-    }
     let probed = probe_system_git_uncached();
     if let Ok(mut guard) = SYSTEM_PROBE.write() {
         *guard = Some(probed.clone());

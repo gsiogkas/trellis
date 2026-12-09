@@ -109,7 +109,7 @@ fn looks_binary(bytes: &[u8]) -> bool {
     bytes.contains(&0)
         || bytes
             .iter()
-            .filter(|b| b.is_ascii_control() && ![b'\n', b'\r', b'\t'].contains(b))
+            .filter(|b| b.is_ascii_control() && !b"\n\r\t".contains(b))
             .count()
             > bytes.len() / 20
 }

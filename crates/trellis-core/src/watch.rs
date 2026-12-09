@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 
@@ -37,24 +37,12 @@ pub fn wait_for_git_dir(repo: &str, timeout_ms: u64) -> Result<()> {
     std::thread::sleep(Duration::from_millis(50));
     while rx.try_recv().is_ok() {}
 
-    let deadline = Instant::now() + timeout;
-    loop {
-        let now = Instant::now();
-        if now >= deadline {
-            break;
-        }
-        match rx.recv_timeout(deadline.saturating_duration_since(now)) {
-            Ok(()) => {
-                // Debounce bursts (index.lock create/remove, packed-refs, etc.).
-                while rx.try_recv().is_ok() {}
-                std::thread::sleep(Duration::from_millis(100));
-                while rx.try_recv().is_ok() {}
-                break;
-            }
-            Err(mpsc::RecvTimeoutError::Timeout) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                break;
-            }
-        }
+    // One wait: a change (or the watcher going away) or the timeout ends it.
+    if rx.recv_timeout(timeout).is_ok() {
+        // Debounce bursts (index.lock create/remove, packed-refs, etc.).
+        while rx.try_recv().is_ok() {}
+        std::thread::sleep(Duration::from_millis(100));
+        while rx.try_recv().is_ok() {}
     }
     // Keep watcher alive until here.
     drop(watcher);
@@ -98,7 +86,7 @@ mod tests {
     use super::*;
     use crate::testutil::TestRepo;
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn wait_returns_on_timeout() {

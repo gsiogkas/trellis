@@ -463,11 +463,10 @@ pub fn clone_repo(url: &str, dest: &str) -> Result<String> {
         if entries.next().is_some() {
             return Err(Error::msg("the destination folder is not empty"));
         }
-    } else if let Some(parent) = destination.parent() {
-        if !parent.as_os_str().is_empty() {
+    } else if let Some(parent) = destination.parent()
+        && !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent)?;
         }
-    }
     exec_global(
         &["clone", "--", url, dest],
         std::time::Duration::from_secs(300),

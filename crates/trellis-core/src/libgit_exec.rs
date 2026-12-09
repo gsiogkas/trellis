@@ -109,7 +109,7 @@ fn unsupported(args: &[&str]) -> Result<GitBytes> {
 
 fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitBytes> {
     let _ = repo_path;
-    if args.iter().any(|a| *a == "--show-toplevel") {
+    if args.contains(&"--show-toplevel") {
         let top = git
             .workdir()
             .ok_or_else(|| Error::msg("bare repository"))?;
@@ -118,7 +118,7 @@ fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitByt
     if args.iter().any(|a| *a == "--git-dir" || *a == "--absolute-git-dir") {
         return ok_text(0, &format!("{}\n", git.path().display()), "");
     }
-    if args.iter().any(|a| *a == "--abbrev-ref") {
+    if args.contains(&"--abbrev-ref") {
         // Upstream often missing — soft-fail like system git (exit 128).
         if args.iter().any(|a| a.contains("@{upstream}") || a.contains("@{u}")) {
             return ok_text(128, "", "");
@@ -130,7 +130,7 @@ fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitByt
             Ok(_) => ok_text(0, "HEAD\n", ""),
             Err(_) => ok_text(128, "", ""),
         }
-    } else if args.iter().any(|a| *a == "--verify") {
+    } else if args.contains(&"--verify") {
         let rev = args
             .iter()
             .rev()
@@ -164,7 +164,7 @@ fn rev_parse(git: &Repository, repo_path: &Path, args: &[&str]) -> Result<GitByt
 }
 
 fn symbolic_ref(git: &Repository, args: &[&str]) -> Result<GitBytes> {
-    let short = args.iter().any(|a| *a == "--short");
+    let short = args.contains(&"--short");
     match git.head() {
         Ok(head) if head.is_branch() => {
             let name = head.shorthand().unwrap_or("HEAD");
@@ -311,11 +311,10 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
             Err(_) => continue,
         };
         let subject = commit.summary().unwrap_or("").to_string();
-        if let Some(g) = &grep {
-            if !subject.to_ascii_lowercase().contains(&g.to_ascii_lowercase()) {
+        if let Some(g) = &grep
+            && !subject.to_ascii_lowercase().contains(&g.to_ascii_lowercase()) {
                 continue;
             }
-        }
         let parents = commit
             .parent_ids()
             .map(|p| p.to_string())
@@ -645,11 +644,10 @@ fn commit_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
     // else require caller to pass -m). Trellis uses -F -; accept either.
     let mut msg = String::new();
     for (i, a) in args.iter().enumerate() {
-        if *a == "-m" {
-            if let Some(m) = args.get(i + 1) {
+        if *a == "-m"
+            && let Some(m) = args.get(i + 1) {
                 msg = (*m).to_string();
             }
-        }
     }
     if msg.is_empty() {
         // Placeholder: exec() should have set LAST_COMMIT_MSG when -F - used.
@@ -739,7 +737,7 @@ fn checkout_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
 
 fn reset_cmd(git: &Repository, args: &[&str]) -> Result<GitBytes> {
     // git reset HEAD -- path  (unstage) or git reset --hard
-    if args.iter().any(|a| *a == "--hard") {
+    if args.contains(&"--hard") {
         let head = git.head().map_err(map_err)?.peel_to_commit().map_err(map_err)?;
         git.reset(head.as_object(), git2::ResetType::Hard, None)
             .map_err(map_err)?;
@@ -830,6 +828,16 @@ fn map_err(err: git2::Error) -> Error {
     Error::msg(err.message())
 }
 
+#[allow(dead_code)]
+pub(crate) fn to_out(bytes: GitBytes) -> GitOut {
+    GitOut {
+        code: bytes.code,
+        stdout: String::from_utf8_lossy(&bytes.stdout).to_string(),
+        stderr: bytes.stderr,
+        truncated: bytes.truncated,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -858,15 +866,5 @@ mod tests {
         .unwrap();
         let text = String::from_utf8_lossy(&log.stdout);
         assert!(text.contains("seed"));
-    }
-}
-
-#[allow(dead_code)]
-pub(crate) fn to_out(bytes: GitBytes) -> GitOut {
-    GitOut {
-        code: bytes.code,
-        stdout: String::from_utf8_lossy(&bytes.stdout).to_string(),
-        stderr: bytes.stderr,
-        truncated: bytes.truncated,
     }
 }
