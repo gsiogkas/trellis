@@ -115,7 +115,7 @@ Cross-building from Linux to Win/Mac is not the supported path — build on the 
 
 ## Versioning
 
-Semantic versions, annotated tags (`v0.31.0-alpha.4`, `v0.31.0`, …). See [CHANGELOG.md](CHANGELOG.md).
+Semantic versions, annotated tags (`v0.31.0-alpha.5`, `v0.31.0`, …). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
