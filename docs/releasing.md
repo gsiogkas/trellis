@@ -126,15 +126,15 @@ Host `latest.json` at the endpoint configured under `plugins.updater.endpoints` 
   "pub_date": "2026-11-26T12:00:00Z",
   "platforms": {
     "linux-x86_64": {
-      "url": "https://github.com/cvrlab/trellis/releases/download/v0.17.0/Trellis_0.17.0_amd64.AppImage",
+      "url": "https://github.com/gsiogkas/trellis/releases/download/v0.17.0/Trellis_0.17.0_amd64.AppImage",
       "signature": "<contents of the .sig file>"
     },
     "darwin-aarch64": {
-      "url": "https://github.com/cvrlab/trellis/releases/download/v0.17.0/Trellis.app.tar.gz",
+      "url": "https://github.com/gsiogkas/trellis/releases/download/v0.17.0/Trellis.app.tar.gz",
       "signature": "<contents of the .sig file>"
     },
     "windows-x86_64": {
-      "url": "https://github.com/cvrlab/trellis/releases/download/v0.17.0/Trellis_0.17.0_x64-setup.exe",
+      "url": "https://github.com/gsiogkas/trellis/releases/download/v0.17.0/Trellis_0.17.0_x64-setup.exe",
       "signature": "<contents of the .sig file>"
     }
   }

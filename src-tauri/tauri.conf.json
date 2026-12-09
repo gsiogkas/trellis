@@ -52,7 +52,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBDNjIzQTQ3NTQ3MjZDNUMKUldSY2JISlVSenBpREdSMENTUEw3VW1MVW5pNDhuZEw4c0QremFnSThpYnRNWSt5MUVWUEdSbU8K",
       "endpoints": [
-        "https://github.com/cvrlab/trellis/releases/latest/download/latest.json"
+        "https://github.com/gsiogkas/trellis/releases/latest/download/latest.json"
       ]
     }
   }
