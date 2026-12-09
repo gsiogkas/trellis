@@ -79,11 +79,11 @@ npm run package:flatpak
 npm run package:flatpak -- --bundle   # → artifacts/Trellis-<version>-x86_64.flatpak
 ```
 
-Uses [`packaging/flatpak/dev.cvrlab.trellis.yml`](../packaging/flatpak/dev.cvrlab.trellis.yml): installs a prebuilt Trellis binary into a user Flatpak with GNOME Platform 47. Finish-args grant home filesystem + network; `/app/bin/git` (and `gh` / `git-lfs`) shim to the **host** via `flatpak-spawn --host`.
+Uses [`packaging/flatpak/dev.gsiogkas.trellis.yml`](../packaging/flatpak/dev.gsiogkas.trellis.yml): installs a prebuilt Trellis binary into a user Flatpak with GNOME Platform 47. Finish-args grant home filesystem + network; `/app/bin/git` (and `gh` / `git-lfs`) shim to the **host** via `flatpak-spawn --host`.
 
 ```bash
-flatpak run dev.cvrlab.trellis
-flatpak run dev.cvrlab.trellis .
+flatpak run dev.gsiogkas.trellis
+flatpak run dev.gsiogkas.trellis .
 ```
 
 Flathub publication is out of scope for now (releases TBD).

@@ -125,7 +125,7 @@ Exec=trellis
 Icon=trellis
 Terminal=false
 Categories=Development;RevisionControl;
-StartupWMClass=dev.cvrlab.trellis
+StartupWMClass=dev.gsiogkas.trellis
 EOF
   printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' 'exec "$HERE/usr/bin/trellis" "$@"' \
     > "${appdir}/AppRun"

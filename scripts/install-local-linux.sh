@@ -29,7 +29,7 @@ for arg in "$@"; do
   esac
 done
 
-ICON_ID="dev.cvrlab.trellis"
+ICON_ID="dev.gsiogkas.trellis"
 DESKTOP_NAME="${ICON_ID}.desktop"
 # Prefer several sizes so menus / docks do not fall back to a stale or generic mark.
 ICON_SIZES=(32 64 128 256 512)
@@ -126,7 +126,7 @@ Icon=${ICON_ID}
 Terminal=false
 Categories=Development;RevisionControl;
 StartupNotify=true
-StartupWMClass=dev.cvrlab.trellis
+StartupWMClass=dev.gsiogkas.trellis
 MimeType=inode/directory;
 Keywords=git;vcs;
 X-Trellis-Version=${VERSION}

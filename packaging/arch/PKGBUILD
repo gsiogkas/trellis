@@ -52,7 +52,7 @@ package() {
     return 1
   fi
   install -Dm755 "${bin}" "${pkgdir}/usr/bin/trellis"
-  local id=dev.cvrlab.trellis
+  local id=dev.gsiogkas.trellis
   if [[ -f src-tauri/icons/32x32.png ]]; then
     install -Dm644 src-tauri/icons/32x32.png \
       "${pkgdir}/usr/share/icons/hicolor/32x32/apps/${id}.png"

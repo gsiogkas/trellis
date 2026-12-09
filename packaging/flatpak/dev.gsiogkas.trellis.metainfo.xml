@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>dev.cvrlab.trellis</id>
+  <id>dev.gsiogkas.trellis</id>
   <name>Trellis</name>
   <summary>Dense, graph-first Git client</summary>
   <metadata_license>MIT</metadata_license>
@@ -13,7 +13,7 @@
       your home directory work like a normal desktop install.
     </p>
   </description>
-  <launchable type="desktop-id">dev.cvrlab.trellis.desktop</launchable>
+  <launchable type="desktop-id">dev.gsiogkas.trellis.desktop</launchable>
   <url type="homepage">https://github.com/gsiogkas/trellis</url>
   <categories>
     <category>Development</category>

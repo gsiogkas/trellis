@@ -8,6 +8,8 @@
 - **Security (Windows):** paths like `\x` and `C:x` no longer pass the "inside the repository" check.
 - Windows: **Open in VS Code** launches `code.cmd`; **Open terminal** no longer passes the folder through `cmd`'s parser.
 - Linux: **Open terminal** works with wezterm and xterm.
+- **App ID is now `dev.gsiogkas.trellis`** (was `dev.cvrlab.trellis`): Tauri identifier, desktop files, icons, Flatpak manifest. On first launch the desktop app copies the old WebView storage (theme, layout, open tabs, saved Git identity profiles) to the new ID and leaves the old folder in place. Tested end to end on Linux; Windows and macOS use the same copy, best effort. A Flatpak install is a new app ID, so its storage under `~/.var/app/` is not carried over.
+- Repository URLs (updater feed, PKGBUILD, Flatpak metainfo, docs) point at `gsiogkas/trellis`; the updater was checking `cvrlab/trellis`.
 - Welcome screen shows the real version (it said 0.23.0).
 - Rust: workspace lints forbid `unsafe` and deny `unwrap` / `expect` / `panic` in shipped code; clippy is clean with `-D warnings`; the workspace is rustfmt-formatted.
 - CI: rustfmt, clippy, typecheck and UI tests on every push, plus core/server tests and a desktop compile check on Linux, Windows and macOS.

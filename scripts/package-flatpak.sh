@@ -17,8 +17,8 @@ FLATPAK_DIR="${ROOT}/packaging/flatpak"
 STAGING="${FLATPAK_DIR}/staging"
 BUILD_DIR="${ROOT}/artifacts/flatpak-build"
 REPO_DIR="${ROOT}/artifacts/flatpak-repo"
-MANIFEST="${FLATPAK_DIR}/dev.cvrlab.trellis.yml"
-APP_ID="dev.cvrlab.trellis"
+MANIFEST="${FLATPAK_DIR}/dev.gsiogkas.trellis.yml"
+APP_ID="dev.gsiogkas.trellis"
 
 SKIP_BUILD=0
 EXPORT_BUNDLE=0
