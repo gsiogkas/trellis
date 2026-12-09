@@ -20,7 +20,11 @@ pub fn status(repo: &str) -> Result<SparseStatus> {
         .trim()
         == "true";
     let cone = git
-        .run_allow(&["config", "--get", "core.sparseCheckoutCone"], &[0, 1], 8_000)?
+        .run_allow(
+            &["config", "--get", "core.sparseCheckoutCone"],
+            &[0, 1],
+            8_000,
+        )?
         .stdout
         .trim()
         != "false";

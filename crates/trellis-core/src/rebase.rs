@@ -89,11 +89,13 @@ pub fn start(repo: &str, onto: &str, steps: &[RebaseStep]) -> Result<String> {
     let out = run_command(cmd, Duration::from_secs(120))?;
     let _ = fs::remove_dir_all(&work);
     if out.code == 0 {
-        return Ok(if out.stdout.trim().is_empty() && out.stderr.trim().is_empty() {
-            "rebase finished".into()
-        } else {
-            combined(&out)
-        });
+        return Ok(
+            if out.stdout.trim().is_empty() && out.stderr.trim().is_empty() {
+                "rebase finished".into()
+            } else {
+                combined(&out)
+            },
+        );
     }
     if state(repo)?.in_progress {
         return Ok(format!(
@@ -133,10 +135,7 @@ fn run_control(repo: &str, args: &[&str]) -> Result<String> {
         return Ok(combined(&out));
     }
     if state(repo)?.in_progress {
-        return Ok(format!(
-            "rebase still paused.\n{}",
-            combined(&out)
-        ));
+        return Ok(format!("rebase still paused.\n{}", combined(&out)));
     }
     Err(Error::msg(combined(&out)))
 }
@@ -310,10 +309,7 @@ mod tests {
             },
         ];
         let msg = start(&root, &first, &steps).unwrap();
-        assert!(
-            !state(&root).unwrap().in_progress,
-            "unexpected: {msg}"
-        );
+        assert!(!state(&root).unwrap().in_progress, "unexpected: {msg}");
         let log = crate::read::log_commits(&root, 10, false, "").unwrap();
         assert_eq!(log.len(), 2);
         assert_eq!(log[0].subject, "second");

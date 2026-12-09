@@ -220,9 +220,10 @@ pub(crate) fn parse_diff(text: &str, truncated: bool) -> RawDiff {
 
 fn push_file(files: &mut Vec<RawFile>, file: Option<RawFile>) {
     if let Some(file) = file
-        && (!file.path.is_empty() || file.binary) {
-            files.push(file);
-        }
+        && (!file.path.is_empty() || file.binary)
+    {
+        files.push(file);
+    }
 }
 
 fn push_hunk(file: &mut Option<RawFile>, hunk: Option<RawHunk>) {

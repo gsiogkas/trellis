@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 
 static LAUNCH_PATH: OnceLock<Option<String>> = OnceLock::new();
@@ -49,9 +49,10 @@ fn launch_path() -> Option<String> {
 fn apply_window_icon(window: &tauri::WebviewWindow) {
     // Prefer the icon baked into the Tauri context (from bundle.icon).
     if let Some(icon) = window.app_handle().default_window_icon().cloned()
-        && window.set_icon(icon).is_ok() {
-            return;
-        }
+        && window.set_icon(icon).is_ok()
+    {
+        return;
+    }
     // Fallbacks so `tauri dev` / odd PNG decode paths still drop the default Tauri mark.
     for bytes in [
         include_bytes!("../icons/128x128.png").as_slice(),
@@ -60,9 +61,10 @@ fn apply_window_icon(window: &tauri::WebviewWindow) {
         include_bytes!("../icons/32x32.png").as_slice(),
     ] {
         if let Ok(icon) = tauri::image::Image::from_bytes(bytes)
-            && window.set_icon(icon).is_ok() {
-                return;
-            }
+            && window.set_icon(icon).is_ok()
+        {
+            return;
+        }
     }
 }
 

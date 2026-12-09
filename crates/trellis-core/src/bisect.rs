@@ -170,12 +170,13 @@ fn parse_first_bad(log: &str) -> Option<String> {
             continue;
         }
         if let Some(start) = trimmed.find('[')
-            && let Some(end) = trimmed[start + 1..].find(']') {
-                let hash = trimmed[start + 1..start + 1 + end].trim();
-                if !hash.is_empty() {
-                    return Some(hash.to_string());
-                }
+            && let Some(end) = trimmed[start + 1..].find(']')
+        {
+            let hash = trimmed[start + 1..start + 1 + end].trim();
+            if !hash.is_empty() {
+                return Some(hash.to_string());
             }
+        }
     }
     None
 }

@@ -54,7 +54,8 @@ pub(crate) fn is_git_lock_error(message: &str) -> bool {
         return true;
     }
     // libgit2 / some builds
-    lower.contains("locked") && (lower.contains("index") || lower.contains("ref") || lower.contains("repository"))
+    lower.contains("locked")
+        && (lower.contains("index") || lower.contains("ref") || lower.contains("repository"))
 }
 
 #[derive(Debug)]

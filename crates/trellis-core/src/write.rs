@@ -337,7 +337,9 @@ pub fn push(
 ) -> Result<String> {
     let git = Git::open(repo)?;
     if force && force_with_lease {
-        return Err(Error::msg("choose either force or force-with-lease, not both"));
+        return Err(Error::msg(
+            "choose either force or force-with-lease, not both",
+        ));
     }
     let mut args: Vec<String> = vec!["push".into()];
     if force_with_lease {
@@ -464,9 +466,10 @@ pub fn clone_repo(url: &str, dest: &str) -> Result<String> {
             return Err(Error::msg("the destination folder is not empty"));
         }
     } else if let Some(parent) = destination.parent()
-        && !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent)?;
-        }
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
     exec_global(
         &["clone", "--", url, dest],
         std::time::Duration::from_secs(300),
@@ -547,9 +550,7 @@ pub fn merge(repo: &str, rev: &str, ff_only: bool) -> Result<String> {
 /// This helper merges two consecutive commits with `git reset --soft HEAD~1` then reuses the tip message.
 pub fn squash_last(repo: &str) -> Result<String> {
     let git = Git::open(repo)?;
-    let msg = git
-        .run(&["log", "-1", "--format=%B"])?
-        .stdout;
+    let msg = git.run(&["log", "-1", "--format=%B"])?.stdout;
     git.run(&["reset", "--soft", "HEAD~1"])?;
     let out = git.run_input(&["commit", "--amend", "-F", "-"], msg.as_bytes())?;
     Ok(combined(&out))
@@ -641,9 +642,15 @@ pub fn conflict_sides(repo: &str, path: &str) -> Result<crate::model::ConflictSi
     let full = git.path().join(path);
     let working_bytes = std::fs::read(&full).unwrap_or_default();
     let binary = looks_binary_bytes(&working_bytes)
-        || base.as_ref().is_some_and(|b| looks_binary_bytes(b.as_bytes()))
-        || ours.as_ref().is_some_and(|b| looks_binary_bytes(b.as_bytes()))
-        || theirs.as_ref().is_some_and(|b| looks_binary_bytes(b.as_bytes()));
+        || base
+            .as_ref()
+            .is_some_and(|b| looks_binary_bytes(b.as_bytes()))
+        || ours
+            .as_ref()
+            .is_some_and(|b| looks_binary_bytes(b.as_bytes()))
+        || theirs
+            .as_ref()
+            .is_some_and(|b| looks_binary_bytes(b.as_bytes()));
     if binary {
         return Ok(crate::model::ConflictSides {
             path: path.to_string(),
@@ -698,7 +705,9 @@ pub fn conflict_sides(repo: &str, path: &str) -> Result<crate::model::ConflictSi
 pub fn conflict_resolve(repo: &str, path: &str, text: &str) -> Result<()> {
     check_rel_path(path)?;
     if text.len() > CONFLICT_MAX * 2 {
-        return Err(Error::msg("resolved file is too large to write from Trellis"));
+        return Err(Error::msg(
+            "resolved file is too large to write from Trellis",
+        ));
     }
     if text.contains('\0') {
         return Err(Error::msg("refusing to write a binary buffer"));
@@ -726,7 +735,12 @@ fn stage_blob(git: &Git, stage: u8, path: &str) -> Result<Option<String>> {
 }
 
 fn looks_binary_bytes(bytes: &[u8]) -> bool {
-    bytes.contains(&0) || bytes.iter().filter(|b| **b < 9 || (**b > 13 && **b < 32)).count() > bytes.len() / 8
+    bytes.contains(&0)
+        || bytes
+            .iter()
+            .filter(|b| **b < 9 || (**b > 13 && **b < 32))
+            .count()
+            > bytes.len() / 8
 }
 
 pub fn identity(repo: &str) -> Result<crate::model::Identity> {
@@ -743,7 +757,12 @@ pub fn identity(repo: &str) -> Result<crate::model::Identity> {
     })
 }
 
-pub fn set_identity(repo: &str, name: &str, email: &str, local: bool) -> Result<crate::model::Identity> {
+pub fn set_identity(
+    repo: &str,
+    name: &str,
+    email: &str,
+    local: bool,
+) -> Result<crate::model::Identity> {
     let git = Git::open(repo)?;
     let name = name.trim();
     let email = email.trim();
@@ -857,7 +876,10 @@ mod tests {
         std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
         stage(&root, &["a.txt".into()]).unwrap();
         commit(&root, "first", false).unwrap();
-        let first = read::summary(&root).unwrap().head.expect("head after first");
+        let first = read::summary(&root)
+            .unwrap()
+            .head
+            .expect("head after first");
         std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
         stage(&root, &["a.txt".into()]).unwrap();
         commit(&root, "second", false).unwrap();
@@ -865,7 +887,12 @@ mod tests {
         let summary = read::summary(&root).unwrap();
         assert_eq!(summary.head.as_deref(), Some(first.as_str()));
         let status = status(&root).unwrap();
-        assert!(status.files.iter().any(|file| file.path == "a.txt" && file.staged));
+        assert!(
+            status
+                .files
+                .iter()
+                .any(|file| file.path == "a.txt" && file.staged)
+        );
     }
 
     #[test]
@@ -1132,7 +1159,10 @@ mod tests {
         std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
         repo.commit_all("first");
         let head = read::summary(&root).unwrap().head.expect("head");
-        assert_eq!(containing_branch(&root, &head).unwrap().as_deref(), Some("main"));
+        assert_eq!(
+            containing_branch(&root, &head).unwrap().as_deref(),
+            Some("main")
+        );
         create_branch(&root, "feature", None, true).unwrap();
         std::fs::write(repo.path.join("a.txt"), "two\n").unwrap();
         repo.commit_all("second");
@@ -1141,7 +1171,10 @@ mod tests {
             containing_branch(&root, &feature_head).unwrap().as_deref(),
             Some("feature")
         );
-        assert_eq!(containing_branch(&root, &head).unwrap().as_deref(), Some("main"));
+        assert_eq!(
+            containing_branch(&root, &head).unwrap().as_deref(),
+            Some("main")
+        );
     }
 
     fn paths_match(a: &str, b: &str) -> bool {
@@ -1150,7 +1183,11 @@ mod tests {
         match (std::fs::canonicalize(left), std::fs::canonicalize(right)) {
             (Ok(x), Ok(y)) => x == y,
             _ => {
-                let norm = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_ascii_lowercase();
+                let norm = |s: &str| {
+                    s.replace('\\', "/")
+                        .trim_end_matches('/')
+                        .to_ascii_lowercase()
+                };
                 norm(a) == norm(b)
             }
         }

@@ -121,9 +121,9 @@ pub fn open_path(path: &str) -> Result<String> {
         .stderr(Stdio::null());
     match cmd.spawn() {
         Ok(_) => Ok("opened".into()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            Err(Error::msg("no system opener found (xdg-open / open / explorer)"))
-        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(Error::msg(
+            "no system opener found (xdg-open / open / explorer)",
+        )),
         Err(err) => Err(err.into()),
     }
 }
@@ -158,7 +158,15 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
                 c
             } else {
                 // Prefer common Linux terminals; fall back to xdg-open on the folder.
-                for candidate in ["kitty", "alacritty", "wezterm", "gnome-terminal", "konsole", "xfce4-terminal", "xterm"] {
+                for candidate in [
+                    "kitty",
+                    "alacritty",
+                    "wezterm",
+                    "gnome-terminal",
+                    "konsole",
+                    "xfce4-terminal",
+                    "xterm",
+                ] {
                     let mut c = crate::gitcmd::command(candidate);
                     match candidate {
                         "gnome-terminal" | "xfce4-terminal" => {
@@ -172,7 +180,9 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
                         }
                         _ => {}
                     }
-                    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+                    c.stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null());
                     if c.spawn().is_ok() {
                         return Ok(format!("opened with {candidate}"));
                     }
@@ -191,9 +201,9 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
         .stderr(Stdio::null());
     match cmd.spawn() {
         Ok(_) => Ok(format!("opened with {tool}")),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            Err(Error::msg(format!("{tool} is not installed or not on PATH")))
-        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(Error::msg(format!(
+            "{tool} is not installed or not on PATH"
+        ))),
         Err(err) => Err(err.into()),
     }
 }

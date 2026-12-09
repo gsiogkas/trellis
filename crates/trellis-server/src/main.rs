@@ -1,11 +1,11 @@
 use std::net::SocketAddr;
 
+use axum::Router;
 use axum::extract::{Json, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::Router;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -56,7 +56,10 @@ async fn local_only(State(port): State<u16>, request: Request, next: Next) -> Re
 }
 
 fn check_local(headers: &HeaderMap, port: u16) -> Result<(), &'static str> {
-    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let host = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     if !is_loopback_authority(host, Some(port)) {
         return Err("Trellis API only answers requests addressed to 127.0.0.1 or localhost");
     }
@@ -114,25 +117,55 @@ mod tests {
 
     fn headers(host: &str, origin: Option<&str>) -> HeaderMap {
         let mut map = HeaderMap::new();
-        map.insert(header::HOST, HeaderValue::from_str(host).expect("valid host"));
+        map.insert(
+            header::HOST,
+            HeaderValue::from_str(host).expect("valid host"),
+        );
         if let Some(origin) = origin {
-            map.insert(header::ORIGIN, HeaderValue::from_str(origin).expect("valid origin"));
+            map.insert(
+                header::ORIGIN,
+                HeaderValue::from_str(origin).expect("valid origin"),
+            );
         }
         map
     }
 
     #[test]
     fn accepts_vite_proxy_and_direct_local_calls() {
-        assert!(check_local(&headers("127.0.0.1:4737", Some("http://127.0.0.1:1420")), 4737).is_ok());
-        assert!(check_local(&headers("localhost:4737", Some("http://localhost:1420")), 4737).is_ok());
+        assert!(
+            check_local(
+                &headers("127.0.0.1:4737", Some("http://127.0.0.1:1420")),
+                4737
+            )
+            .is_ok()
+        );
+        assert!(
+            check_local(
+                &headers("localhost:4737", Some("http://localhost:1420")),
+                4737
+            )
+            .is_ok()
+        );
         assert!(check_local(&headers("127.0.0.1:4737", None), 4737).is_ok());
         assert!(check_local(&headers("[::1]:4737", None), 4737).is_ok());
     }
 
     #[test]
     fn rejects_other_websites() {
-        assert!(check_local(&headers("127.0.0.1:4737", Some("https://evil.example")), 4737).is_err());
-        assert!(check_local(&headers("127.0.0.1:4737", Some("http://127.0.0.1.evil.example")), 4737).is_err());
+        assert!(
+            check_local(
+                &headers("127.0.0.1:4737", Some("https://evil.example")),
+                4737
+            )
+            .is_err()
+        );
+        assert!(
+            check_local(
+                &headers("127.0.0.1:4737", Some("http://127.0.0.1.evil.example")),
+                4737
+            )
+            .is_err()
+        );
         assert!(check_local(&headers("127.0.0.1:4737", Some("null")), 4737).is_err());
     }
 

@@ -4,11 +4,7 @@ use crate::model::{SubmoduleInfo, SubmoduleStatus};
 
 pub fn status(repo: &str) -> Result<SubmoduleStatus> {
     let git = Git::open(repo)?;
-    let out = git.run_allow(
-        &["submodule", "status", "--recursive"],
-        &[0],
-        2_000_000,
-    )?;
+    let out = git.run_allow(&["submodule", "status", "--recursive"], &[0], 2_000_000)?;
     let mut modules = Vec::new();
     for line in out.stdout.lines() {
         if let Some(row) = parse_status_line(line) {
@@ -20,12 +16,7 @@ pub fn status(repo: &str) -> Result<SubmoduleStatus> {
 
 pub fn update(repo: &str, path: Option<&str>) -> Result<String> {
     let git = Git::open(repo)?;
-    let mut args = vec![
-        "submodule",
-        "update",
-        "--init",
-        "--recursive",
-    ];
+    let mut args = vec!["submodule", "update", "--init", "--recursive"];
     let owned;
     if let Some(path) = path {
         let clean = sanitize_submodule_path(path)?;
