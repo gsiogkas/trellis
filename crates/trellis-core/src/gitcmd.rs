@@ -260,11 +260,11 @@ pub(crate) fn check_rel_path(path: &str) -> Result<()> {
     if path.is_empty() || path.len() > 4096 || path.contains('\0') || path.starts_with('-') {
         return Err(Error::msg(format!("invalid path: {path}")));
     }
-    let parsed = Path::new(path);
-    if parsed.is_absolute()
-        || parsed
-            .components()
-            .any(|c| matches!(c, Component::ParentDir))
+    // Only plain names may appear. On Windows `\x` (RootDir) and `C:x`
+    // (Prefix) are not "absolute", yet `repo.join` would leave the repo.
+    if Path::new(path)
+        .components()
+        .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
     {
         return Err(Error::msg(format!(
             "path must stay inside the repository: {path}"
@@ -502,6 +502,30 @@ fn read_capped<R: Read>(mut reader: R, cap: usize, flag: &AtomicBool) -> Vec<u8>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rel_paths_stay_inside_the_repository() {
+        for ok in ["a.txt", "src/main.rs", "./docs/x.md", "dir/sub/file"] {
+            assert!(check_rel_path(ok).is_ok(), "{ok} should be accepted");
+        }
+        for bad in ["", "/etc/passwd", "../x", "a/../../x", "-rf", "a\0b"] {
+            assert!(check_rel_path(bad).is_err(), "{bad} should be rejected");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rel_paths_reject_windows_roots_and_drives() {
+        for bad in [
+            r"\Windows\x",
+            r"C:x",
+            r"C:\x",
+            r"\\server\share\x",
+            r"a\..\..\x",
+        ] {
+            assert!(check_rel_path(bad).is_err(), "{bad} should be rejected");
+        }
+    }
     use crate::testutil::TestRepo;
 
     #[test]
