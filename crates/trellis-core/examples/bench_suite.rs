@@ -9,6 +9,7 @@
 //! cargo run -p trellis-core --release --example bench_suite -- --all --players=trellis,git,lazygit,gitui
 //! # or: npm run bench:workflows
 //! ```
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // benchmark helper, not shipped
 
 use std::fs;
 use std::io::Write;
@@ -198,10 +199,10 @@ fn discover_adapters() -> Vec<String> {
         }
     }
     // JSON manual players (Fork, GitKraken, …) when a timings file is set.
-    if let Ok(path) = std::env::var("TRELLIS_BENCH_MANUAL") {
-        if let Ok(text) = fs::read_to_string(&path) {
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-                if let Some(obj) = v.as_object() {
+    if let Ok(path) = std::env::var("TRELLIS_BENCH_MANUAL")
+        && let Ok(text) = fs::read_to_string(&path)
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text)
+                && let Some(obj) = v.as_object() {
                     for key in obj.keys() {
                         if !names.iter().any(|n| n == key)
                             && key != "trellis"
@@ -211,9 +212,6 @@ fn discover_adapters() -> Vec<String> {
                         }
                     }
                 }
-            }
-        }
-    }
     names.sort();
     names
 }
@@ -309,14 +307,12 @@ fn ensure_fixture(root: &Path, spec: SizeSpec) {
         "v2 commits={} files={} branches={} tags={} dirty={}",
         spec.commits, spec.files, spec.branches, spec.tags, spec.dirty
     );
-    if marker.exists() {
-        if let Ok(got) = fs::read_to_string(&marker) {
-            if got.trim() == expected {
+    if marker.exists()
+        && let Ok(got) = fs::read_to_string(&marker)
+            && got.trim() == expected {
                 println!("  {} ok (cached)", spec.name);
                 return;
             }
-        }
-    }
     println!("  {} building…", spec.name);
     let t0 = Instant::now();
     build_fixture(&dir, spec);

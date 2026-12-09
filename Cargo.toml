@@ -14,3 +14,13 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Shared rules for every crate (each opts in with `[lints] workspace = true`).
+# Shipped code reports errors instead of panicking; tests may unwrap (clippy.toml).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

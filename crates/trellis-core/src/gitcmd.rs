@@ -472,6 +472,32 @@ fn exec_bytes_at_once(
     }))
 }
 
+fn read_capped<R: Read>(mut reader: R, cap: usize, flag: &AtomicBool) -> Vec<u8> {
+    let mut buf = Vec::new();
+    let mut tmp = [0u8; 16 * 1024];
+    loop {
+        match reader.read(&mut tmp) {
+            Ok(0) => break,
+            Ok(n) => {
+                if buf.len() >= cap {
+                    flag.store(true, Ordering::Relaxed);
+                    break;
+                }
+                let room = cap - buf.len();
+                if n > room {
+                    buf.extend_from_slice(&tmp[..room]);
+                    flag.store(true, Ordering::Relaxed);
+                    break;
+                }
+                buf.extend_from_slice(&tmp[..n]);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        }
+    }
+    buf
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -529,30 +555,4 @@ mod tests {
         let out = git.run(&["add", "--", "a.txt"]).expect("add after unlock");
         assert_eq!(out.code, 0);
     }
-}
-
-fn read_capped<R: Read>(mut reader: R, cap: usize, flag: &AtomicBool) -> Vec<u8> {
-    let mut buf = Vec::new();
-    let mut tmp = [0u8; 16 * 1024];
-    loop {
-        match reader.read(&mut tmp) {
-            Ok(0) => break,
-            Ok(n) => {
-                if buf.len() >= cap {
-                    flag.store(true, Ordering::Relaxed);
-                    break;
-                }
-                let room = cap - buf.len();
-                if n > room {
-                    buf.extend_from_slice(&tmp[..room]);
-                    flag.store(true, Ordering::Relaxed);
-                    break;
-                }
-                buf.extend_from_slice(&tmp[..n]);
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => break,
-        }
-    }
-    buf
 }

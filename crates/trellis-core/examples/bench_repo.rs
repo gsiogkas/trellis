@@ -3,6 +3,7 @@
 //! ```bash
 //! cargo run -p trellis-core --example bench_repo -- /devel/dev/oss/depthai
 //! ```
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // benchmark helper, not shipped
 
 use std::time::Instant;
 

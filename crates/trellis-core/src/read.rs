@@ -770,8 +770,8 @@ impl Git {
             {
                 work_dirty = true;
             }
-            if status.is_wt_new() {
-                if let Some(path) = entry.path() {
+            if status.is_wt_new()
+                && let Some(path) = entry.path() {
                     // Collapse to top-level directory when possible (like `ls-files --directory`).
                     let key = path
                         .split_once('/')
@@ -781,7 +781,6 @@ impl Git {
                         untracked.push(key);
                     }
                 }
-            }
         }
 
         if has_head {
@@ -1023,12 +1022,11 @@ pub(crate) fn parse_porcelain(data: &str) -> Status {
         }
         let path = record[3..].to_string();
         let mut old_path = None;
-        if x == 'R' || x == 'C' || y == 'R' || y == 'C' {
-            if index < parts.len() {
+        if (x == 'R' || x == 'C' || y == 'R' || y == 'C')
+            && index < parts.len() {
                 old_path = Some(parts[index].to_string());
                 index += 1;
             }
-        }
         let untracked = x == '?' && y == '?';
         let conflicted = matches!((x, y), ('U', _) | (_, 'U') | ('A', 'A') | ('D', 'D'));
         let staged = !untracked && !conflicted && x != ' ' && x != '?';
@@ -1341,18 +1339,18 @@ fn parse_blame(path: &str, rev: Option<&str>, data: &str, truncated: bool) -> Bl
         if raw.is_empty() {
             continue;
         }
-        if raw.starts_with("author ") {
-            author = raw[7..].to_string();
+        if let Some(name) = raw.strip_prefix("author ") {
+            author = name.to_string();
             continue;
         }
-        if raw.starts_with("author-time ") {
-            if let Ok(secs) = raw[12..].parse::<i64>() {
+        if let Some(time) = raw.strip_prefix("author-time ") {
+            if let Ok(secs) = time.parse::<i64>() {
                 at = chrono_like(secs);
             }
             continue;
         }
-        if raw.starts_with("summary ") {
-            subject = raw[8..].to_string();
+        if let Some(summary) = raw.strip_prefix("summary ") {
+            subject = summary.to_string();
             continue;
         }
         if raw.starts_with("filename ")
