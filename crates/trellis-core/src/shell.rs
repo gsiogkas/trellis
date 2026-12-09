@@ -128,6 +128,16 @@ pub fn open_path(path: &str) -> Result<String> {
     }
 }
 
+/// VS Code's launchers are `code.cmd` / `code-insiders.cmd` on Windows, which
+/// `Command::new("code")` does not find (it only tries `.exe`).
+fn editor_launcher(name: &'static str) -> String {
+    if cfg!(windows) {
+        format!("{name}.cmd")
+    } else {
+        name.to_string()
+    }
+}
+
 /// Run an external tool against a path (`code`, `code-insiders`, terminal, etc.).
 pub fn open_with(tool: &str, path: &str) -> Result<String> {
     let tool = tool.trim();
@@ -138,12 +148,12 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
     let mut cmd = match tool {
         "folder" => return open_path(path),
         "code" | "vscode" => {
-            let mut c = crate::gitcmd::command("code");
+            let mut c = crate::gitcmd::command(editor_launcher("code"));
             c.arg(path);
             c
         }
         "code-insiders" => {
-            let mut c = crate::gitcmd::command("code-insiders");
+            let mut c = crate::gitcmd::command(editor_launcher("code-insiders"));
             c.arg(path);
             c
         }
@@ -153,8 +163,11 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
                 c.args(["-a", "Terminal", path]);
                 c
             } else if cfg!(windows) {
+                // The folder goes in as the working directory, never through
+                // cmd's parser (a path containing `&` would run a command).
+                // The empty "" is `start`'s window title.
                 let mut c = crate::gitcmd::command("cmd");
-                c.args(["/C", "start", "cmd", "/K", "cd", "/D", path]);
+                c.args(["/C", "start", "", "cmd"]).current_dir(path);
                 c
             } else {
                 // Prefer common Linux terminals; fall back to xdg-open on the folder.
@@ -168,18 +181,21 @@ pub fn open_with(tool: &str, path: &str) -> Result<String> {
                     "xterm",
                 ] {
                     let mut c = crate::gitcmd::command(candidate);
+                    // Each terminal's own flag; xterm has none and relies on
+                    // the working directory set below.
                     match candidate {
-                        "gnome-terminal" | "xfce4-terminal" => {
-                            c.args(["--working-directory", path]);
+                        "gnome-terminal" | "xfce4-terminal" | "kitty" | "alacritty" => {
+                            c.arg("--working-directory").arg(path);
                         }
                         "konsole" => {
-                            c.args(["--workdir", path]);
+                            c.arg("--workdir").arg(path);
                         }
-                        "kitty" | "alacritty" | "wezterm" | "xterm" => {
-                            c.arg("--working-directory").arg(path);
+                        "wezterm" => {
+                            c.args(["start", "--cwd"]).arg(path);
                         }
                         _ => {}
                     }
+                    c.current_dir(path);
                     c.stdin(Stdio::null())
                         .stdout(Stdio::null())
                         .stderr(Stdio::null());
