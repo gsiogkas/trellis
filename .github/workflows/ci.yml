@@ -75,5 +75,5 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Desktop crate compiles
-        run: cargo check -p trellis --locked
+      - name: Desktop crate tests (app ID migration)
+        run: cargo test -p trellis --locked

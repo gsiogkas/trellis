@@ -5075,6 +5075,7 @@ dependencies = [
 name = "trellis"
 version = "0.31.0-alpha.5"
 dependencies = [
+ "dirs 6.0.0",
  "serde",
  "serde_json",
  "tauri",

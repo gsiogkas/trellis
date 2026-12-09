@@ -3,6 +3,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 
+mod migrate;
+
 static LAUNCH_PATH: OnceLock<Option<String>> = OnceLock::new();
 
 /// Folder path from `trellis /path` / `trellis .` (ignores Tauri/devtools flags).
@@ -70,6 +72,10 @@ fn apply_window_icon(window: &tauri::WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before any window exists, so the WebView opens on the carried-over storage.
+    #[cfg(desktop)]
+    migrate::webview_storage();
+
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
