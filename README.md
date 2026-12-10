@@ -113,6 +113,7 @@ Cross-building from Linux to Win/Mac is not the supported path — build on the 
 | [docs/install.md](docs/install.md) | Linux install + Win/Mac howto |
 | [docs/releasing.md](docs/releasing.md) | Version tags, CI portables, updater signing |
 | [docs/large-repos.md](docs/large-repos.md) | Large-repo tips |
+| [docs/security.md](docs/security.md) | Security model: untrusted repos, CSP, secrets |
 
 ## Versioning
 
