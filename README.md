@@ -106,6 +106,7 @@ Cross-building from Linux to Win/Mac is not the supported path — build on the 
 | --- | --- |
 | [docs/usage.md](docs/usage.md) | Day-to-day UI |
 | [docs/roadmap.md](docs/roadmap.md) | Shipped features + roadmap |
+| [docs/status-review.md](docs/status-review.md) | Honest maturity review vs other Git GUIs |
 | [docs/architecture.md](docs/architecture.md) | Layout of the crates / UI |
 | [docs/ai.md](docs/ai.md) | Offline assist + optional model |
 | [docs/development.md](docs/development.md) | Build dependencies |
