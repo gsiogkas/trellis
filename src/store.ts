@@ -29,6 +29,8 @@ import type {
   CommitHeatmap,
   RepoTab,
   SearchMode,
+  GraphState,
+  LogPage,
   TrustReport,
   SidebarTab,
   Snapshot,
@@ -182,7 +184,11 @@ export const [state, setState] = createStore({
   activeProfileId: loadActiveProfile() as string | null,
   blame: null as Blame | null,
   blameLoading: false,
-  logLimit: 300,
+  /** Pinned start commits, lane state and "is there more" for history paging. */
+  logTips: [] as string[],
+  logKey: "",
+  logState: null as GraphState | null,
+  logMore: false,
   logAll: true,
   query: "",
   searchMode: "message" as SearchMode,
@@ -446,7 +452,10 @@ export async function openRepo(path: string, options: { quitOnCancel?: boolean }
       fileHits: null,
       searchHits: null,
       query: "",
-      logLimit: 300,
+      logTips: [],
+      logKey: "",
+      logState: null,
+      logMore: false,
       diff: null,
       imageDiff: null,
       blame: null,
@@ -550,7 +559,7 @@ export async function refresh(options: { silent?: boolean; watchToken?: string }
   try {
     const snap = await rpc<Snapshot>("workspace", {
       repo,
-      limit: state.logLimit,
+      limit: FIRST_PAGE,
       all: state.logAll,
     });
     if (state.repo !== repo) return;
@@ -573,10 +582,18 @@ export async function refresh(options: { silent?: boolean; watchToken?: string }
     for (const path of Object.keys(state.changePicks)) {
       if (livePaths.has(path) && state.changePicks[path]) nextPicks[path] = true;
     }
+    // Refreshes fetch only the first page. While no ref moved (same key), the
+    // walk is identical, so pages loaded further down stay valid.
+    const logKey = `${state.logAll ? "all" : "head"}\n${snap.logRefsKey}`;
+    const keepTail = logKey === state.logKey && state.commits.length > snap.commits.length && !!state.logState;
     setState({
       summary: snap.summary,
       status: snap.status,
-      commits: snap.commits,
+      commits: keepTail ? [...snap.commits, ...state.commits.slice(snap.commits.length)] : snap.commits,
+      logTips: keepTail ? state.logTips : snap.logTips,
+      logKey,
+      logState: keepTail ? state.logState : snap.logState,
+      logMore: keepTail ? state.logMore : snap.logMore,
       branches: snap.branches,
       tags: snap.tags,
       remotes: snap.remotes,
@@ -653,10 +670,34 @@ export async function pollWatch() {
   }
 }
 
+/** History rows fetched by a refresh; scrolling fetches the rest in larger pages. */
+const FIRST_PAGE = 300;
+const MORE_PAGE = 1000;
+/** Rows kept in memory (about 2.6 KB each, measured). Beyond this, search (message / code / file) reaches the rest. */
+export const MAX_LOADED_COMMITS = 100_000;
+
+/** Append the next history page, continuing the graph lanes from the last one. */
 export async function loadMore() {
-  if (!state.repo || state.searchHits || state.logLimit >= 5000) return;
-  setState("logLimit", Math.min(5000, state.logLimit + 300));
-  await refresh();
+  const repo = state.repo;
+  if (!repo || state.searchHits || !state.logMore || !state.logState) return;
+  if (state.commits.length >= MAX_LOADED_COMMITS) return;
+  const key = state.logKey;
+  const skip = state.commits.length;
+  try {
+    const page = await rpc<LogPage>("logPage", {
+      repo,
+      all: state.logAll,
+      tips: state.logTips,
+      skip,
+      limit: MORE_PAGE,
+      state: state.logState,
+    });
+    // A refresh that reset the list (refs moved, branch toggle) wins.
+    if (state.repo !== repo || state.logKey !== key || state.commits.length !== skip) return;
+    setState({ commits: [...state.commits, ...page.commits], logState: page.state, logMore: page.more });
+  } catch (error) {
+    toast(errorText(error), "error");
+  }
 }
 
 export async function runOp(label: string, action: () => Promise<unknown>, undoable?: Omit<UndoEntry, "id" | "label"> & { label?: string }) {

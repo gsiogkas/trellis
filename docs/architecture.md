@@ -32,7 +32,7 @@ Commands run off the UI thread. Network commands (fetch, pull, push, clone) time
 
 ## History graph
 
-`git log` returns a bounded page (300 commits, then 600, up to 5000). Lane layout is computed for that page only: each commit records the vertical rails and fork curves the row should draw. The list is virtualized, so a long page does not create a DOM node per commit.
+History is paged. `workspace` returns the first 300 commits plus what is needed to continue: the **tips** (every ref that peels to a commit, plus HEAD, resolved in-process with libgit2), a **refs key** that changes when any ref moves, and the **lane state** after the last row. `logPage` returns the next page with `git log --topo-order --skip=N -n M --stdin`, feeding the pinned tips on stdin, so a commit landing while you scroll cannot shift or repeat rows, and lays it out by continuing from the previous lane state (`graph::layout_from`). Pages laid out separately produce the same lanes as one layout (tested), and the UI draws every row at the widest loaded width. A refresh re-reads only the first page and keeps the loaded tail while the refs key is unchanged. The list is virtualized, so a long history does not create a DOM node per commit.
 
 Filtering hides the graph. A full-history search uses `git log --grep` and returns at most 200 hits.
 

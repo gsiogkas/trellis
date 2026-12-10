@@ -601,6 +601,27 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
             };
             json!(read::log_search(&args.repo, args.limit, args.all, &filter)?)
         }
+        "logPage" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct LogPageArgs {
+                repo: String,
+                #[serde(default = "yes")]
+                all: bool,
+                #[serde(default)]
+                tips: Option<Vec<String>>,
+                #[serde(default)]
+                skip: u64,
+                #[serde(default)]
+                limit: u64,
+                #[serde(default)]
+                state: Option<crate::graph::GraphState>,
+            }
+            let args = decode::<LogPageArgs>(args)?;
+            json!(read::log_page(
+                &args.repo, args.all, args.tips, args.skip, args.limit, args.state
+            )?)
+        }
         "workspace" => {
             let args = decode::<WorkspaceArgs>(args)?;
             json!(read::workspace(&args.repo, args.limit, args.all)?)

@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use crate::model::{Fork, GraphRow};
 
 #[derive(Debug, Clone)]
@@ -11,9 +13,38 @@ struct Slot {
     color: u8,
 }
 
+/// Lane state between history pages: which commit each open lane waits for,
+/// its color, and the next color to hand out. Laying out page 2 from page 1's
+/// state gives the same lanes as laying out both pages at once.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GraphState {
+    pub lanes: Vec<Option<String>>,
+    pub colors: Vec<u8>,
+    pub next_color: u8,
+}
+
 pub(crate) fn layout(commits: &[GraphInput]) -> Vec<GraphRow> {
-    let mut slots: Vec<Slot> = Vec::new();
-    let mut next_color: u8 = 0;
+    layout_from(&GraphState::default(), commits).0
+}
+
+/// Lay out `commits` continuing from `state`; returns the rows and the state
+/// for the next page. Rows are padded to this page's widest row only; the UI
+/// aligns pages to the widest row it has loaded.
+pub(crate) fn layout_from(
+    state: &GraphState,
+    commits: &[GraphInput],
+) -> (Vec<GraphRow>, GraphState) {
+    let mut slots: Vec<Slot> = state
+        .lanes
+        .iter()
+        .enumerate()
+        .map(|(index, next)| Slot {
+            next: next.clone(),
+            color: state.colors.get(index).copied().unwrap_or(0),
+        })
+        .collect();
+    let mut next_color: u8 = state.next_color;
     let mut rows = Vec::with_capacity(commits.len());
 
     for commit in commits {
@@ -115,7 +146,12 @@ pub(crate) fn layout(commits: &[GraphInput]) -> Vec<GraphRow> {
         row.bottom.resize(width as usize, None);
         row.columns = width;
     }
-    rows
+    let state = GraphState {
+        lanes: slots.iter().map(|slot| slot.next.clone()).collect(),
+        colors: slots.iter().map(|slot| slot.color).collect(),
+        next_color,
+    };
+    (rows, state)
 }
 
 #[cfg(test)]
@@ -165,5 +201,83 @@ mod tests {
                 .any(|fork| fork.from == 1 && fork.to == 0)
         );
         assert_eq!(rows[2].lane, 0);
+    }
+
+    /// A busy history: three branch tips, a main line, and side branches that
+    /// fork 20 commits below their merge so several are open at once, plus an
+    /// unrelated root.
+    fn busy_history(n: usize) -> Vec<GraphInput> {
+        let mut commits = vec![
+            commit("tip-a", &["m3"]),
+            commit("tip-b", &["m9"]),
+            commit("tip-c", &["m17"]),
+        ];
+        for i in 0..n {
+            let me = format!("m{i}");
+            let next = format!("m{}", i + 1);
+            if i % 6 == 0 && i + 20 < n {
+                commits.push(commit(&me, &[&next, &format!("s{i}")]));
+            } else if i + 1 < n {
+                commits.push(commit(&me, &[&next]));
+            } else {
+                commits.push(commit(&me, &[]));
+            }
+            // The side branch merged at m(i-4) sits here in topo order and
+            // forks from m(i+16).
+            if i >= 4 && (i - 4) % 6 == 0 && i - 4 + 20 < n {
+                let side = format!("s{}", i - 4);
+                commits.push(commit(&side, &[&format!("m{}", i + 16)]));
+            }
+        }
+        commits.push(commit("orphan", &[]));
+        commits
+    }
+
+    fn trimmed(row: &GraphRow) -> (u16, u8, Vec<Option<u8>>, Vec<Option<u8>>, usize) {
+        let trim = |cells: &[Option<u8>]| {
+            let mut cells = cells.to_vec();
+            while cells.last() == Some(&None) {
+                cells.pop();
+            }
+            cells
+        };
+        (
+            row.lane,
+            row.color,
+            trim(&row.top),
+            trim(&row.bottom),
+            row.forks.len(),
+        )
+    }
+
+    #[test]
+    fn pages_continue_the_same_lanes_as_one_layout() {
+        let commits = busy_history(120);
+        let whole = layout(&commits);
+        // The fixture must exercise forks and several lanes, or this proves nothing.
+        assert!(whole.iter().filter(|row| !row.forks.is_empty()).count() > 10);
+        assert!(whole.iter().map(|row| row.lane).max().unwrap_or(0) >= 2);
+        for page in [1, 7, 13, 50] {
+            let mut state = GraphState::default();
+            let mut paged = Vec::new();
+            for chunk in commits.chunks(page) {
+                let (rows, next) = layout_from(&state, chunk);
+                paged.extend(rows);
+                state = next;
+            }
+            assert_eq!(paged.len(), whole.len());
+            for (index, (a, b)) in whole.iter().zip(&paged).enumerate() {
+                assert_eq!(trimmed(a), trimmed(b), "page size {page}, row {index}");
+                assert_eq!(a.forks, b.forks, "page size {page}, row {index}");
+            }
+        }
+    }
+
+    #[test]
+    fn graph_state_round_trips_through_json() {
+        let (_, state) = layout_from(&GraphState::default(), &busy_history(30)[..20]);
+        let text = serde_json::to_string(&state).unwrap();
+        let back: GraphState = serde_json::from_str(&text).unwrap();
+        assert_eq!(state, back);
     }
 }

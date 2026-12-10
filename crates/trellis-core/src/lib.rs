@@ -43,12 +43,13 @@ pub use engine::{choose as choose_git_engine, status as git_engine_status, syste
 pub use error::{Error, Result};
 pub use files::{image_diff, read_text_file, write_text_file};
 pub use forge::{create_pr, list_prs, status as forge_status};
+pub use graph::GraphState;
 pub use lfs::{
     lock as lfs_lock, pull as lfs_pull, push as lfs_push, status as lfs_status, track as lfs_track,
     unlock as lfs_unlock, untrack as lfs_untrack,
 };
 pub use model::*;
-pub use read::LogFilter;
+pub use read::{LOG_PAGE_MAX, LogFilter, log_page};
 pub use read::{
     blame, branches, commit_files, commit_heatmap, commits_on_day, diff, diff_range, discover,
     list_files, list_tree, log_commits, log_search, range_files, reflog, remotes, repo_stats,

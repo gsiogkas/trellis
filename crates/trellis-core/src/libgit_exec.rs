@@ -8,6 +8,53 @@ use git2::{DiffOptions, ObjectType, Oid, Repository, StatusOptions};
 use crate::error::{Error, Result};
 use crate::gitcmd::{GitBytes, GitOut};
 
+/// Commits the history graph starts from, and a key that changes when any
+/// ref moves, appears or disappears. In-process for both engines: no `git`
+/// spawn, and no reliance on `for-each-ref` format support.
+///
+/// `all`: every ref that peels to a commit, plus HEAD (like `git log --all`);
+/// otherwise HEAD only.
+pub(crate) fn ref_tips(path: &Path, all: bool) -> Result<(Vec<String>, String)> {
+    let git = Repository::open(path).map_err(map_err)?;
+    let mut tips: Vec<String> = Vec::new();
+    let mut key = String::new();
+    if let Ok(head) = git.head() {
+        key.push_str(head.name().unwrap_or("HEAD"));
+        if let Ok(commit) = head.peel_to_commit() {
+            let id = commit.id().to_string();
+            key.push('=');
+            key.push_str(&id);
+            tips.push(id);
+        }
+        key.push('\n');
+    }
+    if let Ok(refs) = git.references() {
+        let mut named: Vec<(String, String)> = Vec::new();
+        for reference in refs.flatten() {
+            let name = reference.name().unwrap_or("").to_string();
+            let target = reference
+                .target()
+                .map(|oid| oid.to_string())
+                .unwrap_or_default();
+            let commit = reference.peel_to_commit().ok().map(|c| c.id().to_string());
+            named.push((name.clone(), target));
+            if all && let Some(id) = commit {
+                tips.push(id);
+            }
+        }
+        named.sort();
+        for (name, target) in named {
+            key.push_str(&name);
+            key.push('=');
+            key.push_str(&target);
+            key.push('\n');
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    tips.retain(|id| seen.insert(id.clone()));
+    Ok((tips, key))
+}
+
 pub(crate) fn discover_toplevel(path: &Path) -> Result<PathBuf> {
     let repo = Repository::discover(path).map_err(map_err)?;
     let workdir = repo
@@ -293,6 +340,7 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
         ));
     }
     let mut limit = 300usize;
+    let mut skip = 0usize;
     let mut grep: Option<String> = None;
     for (i, a) in args.iter().enumerate() {
         if *a == "-n" || *a == "--max-count" {
@@ -305,6 +353,8 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
             }
         } else if let Some(rest) = a.strip_prefix("--grep=") {
             grep = Some(rest.to_string());
+        } else if let Some(rest) = a.strip_prefix("--skip=") {
+            skip = rest.parse().unwrap_or(0);
         }
     }
     let mut revwalk = git.revwalk().map_err(map_err)?;
@@ -315,7 +365,14 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
     let all_refs = args
         .iter()
         .any(|a| matches!(*a, "--branches" | "--tags" | "--remotes" | "--all"));
-    if all_refs {
+    if args.contains(&"--stdin") {
+        // Pinned start points for paging (one commit id per line).
+        let input = LAST_INPUT.with(|cell| cell.borrow().clone());
+        for line in input.lines().map(str::trim).filter(|line| !line.is_empty()) {
+            let oid = Oid::from_str(line).map_err(map_err)?;
+            revwalk.push(oid).map_err(map_err)?;
+        }
+    } else if all_refs {
         revwalk.push_glob("refs/*").ok();
     } else {
         revwalk.push_head().map_err(map_err)?;
@@ -333,6 +390,7 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
 
     let mut out = String::new();
     let mut count = 0usize;
+    let mut skipped = 0usize;
     for oid in revwalk.flatten() {
         if count >= limit {
             break;
@@ -347,6 +405,10 @@ fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<Git
                 .to_ascii_lowercase()
                 .contains(&g.to_ascii_lowercase())
         {
+            continue;
+        }
+        if skipped < skip {
+            skipped += 1;
             continue;
         }
         let parents = commit
@@ -901,5 +963,52 @@ mod tests {
         .unwrap();
         let text = String::from_utf8_lossy(&log.stdout);
         assert!(text.contains("seed"));
+    }
+
+    #[test]
+    fn libgit_log_pages_from_pinned_tips() {
+        let repo = TestRepo::new();
+        for n in 0..5 {
+            std::fs::write(repo.path.join("a.txt"), format!("{n}\n")).unwrap();
+            repo.commit_all(&format!("c{n}"));
+        }
+        let (tips, _) = ref_tips(&repo.path, true).unwrap();
+        assert_eq!(tips.len(), 1);
+        let git = Repository::open(&repo.path).unwrap();
+        LAST_INPUT.with(|c| *c.borrow_mut() = format!("{}\n", tips[0]));
+        let page = dispatch(
+            &git,
+            &repo.path,
+            &[
+                "log",
+                "--skip=1",
+                "-n",
+                "2",
+                "--pretty=format:%s",
+                "--stdin",
+            ],
+            1_000_000,
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&page.stdout).to_string();
+        let subjects: Vec<&str> = text
+            .split('\0')
+            .filter(|r| !r.is_empty())
+            .map(|r| r.split('\u{1f}').nth(5).unwrap_or(""))
+            .collect();
+        assert_eq!(subjects, vec!["c3", "c2"]);
+    }
+
+    #[test]
+    fn ref_key_changes_when_a_ref_moves() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "1\n").unwrap();
+        repo.commit_all("one");
+        let (_, before) = ref_tips(&repo.path, true).unwrap();
+        repo.git(&["branch", "side"]);
+        let (_, with_branch) = ref_tips(&repo.path, true).unwrap();
+        assert_ne!(before, with_branch);
+        let (_, again) = ref_tips(&repo.path, true).unwrap();
+        assert_eq!(with_branch, again);
     }
 }

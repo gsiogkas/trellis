@@ -3,11 +3,12 @@ import type { GraphRow } from "../types";
 
 const COLORS = ["#3fbf7f", "#e0b15a", "#7eb6ff", "#d59bff", "#f07178", "#5ec8c5", "#d6c85a", "#9aa6b2"];
 
-export function GraphMark(props: { row: GraphRow; muted?: boolean }) {
+/** `columns`: width shared by every row on screen, so pages laid out separately line up. */
+export function GraphMark(props: { row: GraphRow; muted?: boolean; columns?: number }) {
   const laneWidth = 14;
   const height = 36;
   const mid = 18;
-  const columns = () => Math.max(props.row.columns || 1, props.row.lane + 1, 1);
+  const columns = () => Math.max(props.columns ?? 0, props.row.columns || 1, props.row.lane + 1, 1);
   const x = (lane: number) => 8 + lane * laneWidth + laneWidth / 2;
   const color = (index: number) => COLORS[Math.abs(index) % COLORS.length];
   const width = () => 8 + columns() * laneWidth + 6;

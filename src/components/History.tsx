@@ -1,10 +1,11 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
 import {
   ask,
   clearQuery,
   loadMore,
+  MAX_LOADED_COMMITS,
   refresh,
   searchHistory,
   selectCommit,
@@ -47,6 +48,12 @@ export function History() {
         commit.hash.startsWith(query),
     );
   };
+  // Pages are laid out separately; draw every row at the widest page's width.
+  const graphColumns = createMemo(() => {
+    let widest = 1;
+    for (const commit of state.commits) widest = Math.max(widest, commit.graph?.columns ?? 1);
+    return widest;
+  });
   const rowH = () => historyRowH();
   const start = () => Math.max(0, Math.floor(scrollTop() / rowH()) - 8);
   const end = () => Math.min(rows().length, start() + Math.ceil(viewHeight() / rowH()) + 18);
@@ -360,7 +367,7 @@ export function History() {
                         when={commit.graph && (commit.graph.columns > 0 || commit.graph.lane >= 0)}
                         fallback={<span class="work-mark flat" />}
                       >
-                        <GraphMark row={commit.graph} muted={filtering()} />
+                        <GraphMark row={commit.graph} muted={filtering()} columns={filtering() ? undefined : graphColumns()} />
                       </Show>
                       <span class="commit-copy">
                         <strong>{commit.subject || "(no subject)"}</strong>
@@ -387,6 +394,12 @@ export function History() {
           </div>
           <Show when={rows().length === 0}>
             <p class="hint">{state.query.trim() || state.searchHits ? "No commits match." : "No commits yet."}</p>
+          </Show>
+          <Show when={!filtering() && state.logMore && state.commits.length >= MAX_LOADED_COMMITS}>
+            <p class="hint">
+              {state.commits.length.toLocaleString()} commits loaded, the most Trellis keeps at once. Search by message,
+              code or file to reach older history.
+            </p>
           </Show>
         </div>
         <Show when={selected()}>

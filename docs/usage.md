@@ -47,7 +47,7 @@ The History tab shows the commit graph for all branches, tags, and remotes.
 - With a file selected, switch **Diff** / **Blame**. Blame shows author and commit per line; click a line to jump to that commit.
 - Image paths (PNG, JPEG, GIF, WebP, BMP, SVG, ICO) open a **visual diff**. Files over 8 MB are skipped.
 - **All branches** walks every ref (`git log --all --topo-order`) so side branches open graph lanes; **This branch** is the current line only.
-- Scroll loads more commits (up to 5000).
+- Scroll loads more commits, 1 000 at a time, up to 100 000; search reaches anything older. Large repositories page much faster with a commit-graph (see [large-repos.md](large-repos.md)).
 - The history search has three modes (the picker beside the box):
   - **Message** filters loaded commits as you type; Enter searches the rest of history (`git log --grep`).
   - **Code** lists commits that add or remove the text on Enter (`git log -S`, the "pickaxe"). Use it to find when a function or string appeared or disappeared.

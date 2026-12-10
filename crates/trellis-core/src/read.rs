@@ -51,6 +51,24 @@ pub fn log_commits(repo: &str, limit: u64, all_refs: bool, grep: &str) -> Result
     Git::open(repo)?.log_commits(limit, all_refs, grep)
 }
 
+/// Largest history page. Pages are cheap to ask for again; the cap only
+/// bounds one response.
+pub const LOG_PAGE_MAX: u64 = 2_000;
+
+/// One page of the history graph: `limit` commits after the first `skip`,
+/// walking from `tips` (resolved now when `None`) and continuing the lanes
+/// from `state`. Pass back `tips` and `state` from the previous page.
+pub fn log_page(
+    repo: &str,
+    all_refs: bool,
+    tips: Option<Vec<String>>,
+    skip: u64,
+    limit: u64,
+    state: Option<crate::graph::GraphState>,
+) -> Result<LogPage> {
+    Git::open(repo)?.log_page(all_refs, tips, skip, limit, state.unwrap_or_default())
+}
+
 /// What a history search narrows by. Empty fields are ignored.
 #[derive(Debug, Default, Clone)]
 pub struct LogFilter {
@@ -152,15 +170,28 @@ pub fn workspace(repo: &str, limit: u64, all_refs: bool) -> Result<Snapshot> {
     summary.dirty = status.is_dirty();
     summary.conflicted = status.has_conflicts();
     thread::scope(|scope| {
-        let commits = scope.spawn(|| git.log_commits(limit, all_refs, ""));
+        let page = scope.spawn(|| {
+            git.log_page(
+                all_refs,
+                None,
+                0,
+                limit,
+                crate::graph::GraphState::default(),
+            )
+        });
         let branches = scope.spawn(|| git.branches());
         let tags = scope.spawn(|| git.tags());
         let remotes = scope.spawn(|| git.remotes());
         let stashes = scope.spawn(|| git.stashes());
+        let page = join(page.join())?;
         Ok(Snapshot {
             summary,
             status,
-            commits: join(commits.join())?,
+            commits: page.commits,
+            log_tips: page.tips,
+            log_refs_key: page.refs_key,
+            log_state: page.state,
+            log_more: page.more,
             branches: join(branches.join())?,
             tags: join(tags.join())?,
             remotes: join(remotes.join())?,
@@ -286,6 +317,92 @@ impl Git {
             ..LogFilter::default()
         };
         self.log_filtered(limit, all_refs, &filter)
+    }
+
+    fn log_page(
+        &self,
+        all_refs: bool,
+        tips: Option<Vec<String>>,
+        skip: u64,
+        limit: u64,
+        state: crate::graph::GraphState,
+    ) -> Result<LogPage> {
+        let limit = clamp_limit(limit, 300, LOG_PAGE_MAX);
+        let (resolved, refs_key) = crate::libgit_exec::ref_tips(self.path(), all_refs)?;
+        let tips = tips.unwrap_or(resolved);
+        // Fed to git on stdin: only full object ids, never options.
+        if let Some(bad) = tips.iter().find(|tip| {
+            !(tip.len() == 40 || tip.len() == 64) || !tip.bytes().all(|b| b.is_ascii_hexdigit())
+        }) {
+            return Err(Error::msg(format!("not a commit id: {bad}")));
+        }
+        let empty = |state| LogPage {
+            commits: Vec::new(),
+            tips: tips.clone(),
+            refs_key: refs_key.clone(),
+            state,
+            more: false,
+        };
+        if tips.is_empty() {
+            return Ok(empty(state));
+        }
+        let skip_arg = format!("--skip={skip}");
+        let limit_arg = limit.to_string();
+        let args = [
+            "log",
+            "--topo-order",
+            "--no-color",
+            "-z",
+            &skip_arg,
+            "-n",
+            &limit_arg,
+            "--pretty=format:%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%D",
+            "--stdin",
+        ];
+        let mut input = tips.join("\n");
+        input.push('\n');
+        let out = self.exec(
+            &args,
+            Some(input.into_bytes()),
+            std::time::Duration::from_secs(120),
+            &[0, 128],
+            // About 2 KB per commit is generous for subject + decorations.
+            (limit as usize).saturating_mul(2_048).max(1_000_000),
+        )?;
+        if out.code != 0 {
+            if out.stderr.contains("does not have any commits") {
+                return Ok(empty(state));
+            }
+            return Err(Error::msg(if out.stderr.trim().is_empty() {
+                "could not read history"
+            } else {
+                out.stderr.trim()
+            }));
+        }
+        let mut drafts = parse_log(&out.stdout, &[]);
+        if out.truncated {
+            // The last record may be cut off; the next page starts with it.
+            drafts.pop();
+        }
+        let inputs: Vec<GraphInput> = drafts
+            .iter()
+            .map(|draft| GraphInput {
+                hash: draft.hash.clone(),
+                parents: draft.parents.clone(),
+            })
+            .collect();
+        let (graphs, next) = graph::layout_from(&state, &inputs);
+        for (draft, graph) in drafts.iter_mut().zip(graphs) {
+            draft.graph = graph;
+        }
+        let more = out.truncated || drafts.len() as u64 == limit;
+        Ok(LogPage {
+            commits: drafts,
+            tips,
+            refs_key,
+            state: next,
+            more,
+        })
     }
 
     fn log_filtered(
@@ -1939,5 +2056,134 @@ detached
             ..LogFilter::default()
         };
         assert!(log_search(&repo.root(), 50, true, &filter).is_err());
+    }
+
+    /// main and two feature branches merged back, so pages cross merges.
+    fn branchy_repo() -> TestRepo {
+        let repo = TestRepo::new();
+        for n in 0..6 {
+            std::fs::write(repo.path.join("main.txt"), format!("{n}\n")).unwrap();
+            repo.commit_all(&format!("main {n}"));
+            if n == 1 || n == 3 {
+                let branch = format!("feature-{n}");
+                repo.git(&["switch", "-q", "-c", &branch]);
+                for m in 0..3 {
+                    std::fs::write(repo.path.join(format!("{branch}.txt")), format!("{m}\n"))
+                        .unwrap();
+                    repo.commit_all(&format!("{branch} {m}"));
+                }
+                repo.git(&["switch", "-q", "main"]);
+                repo.git(&[
+                    "merge",
+                    "-q",
+                    "--no-ff",
+                    "-m",
+                    &format!("merge {branch}"),
+                    &branch,
+                ]);
+            }
+        }
+        repo.git(&["switch", "-q", "-c", "open-branch"]);
+        std::fs::write(repo.path.join("open.txt"), "x\n").unwrap();
+        repo.commit_all("unmerged work");
+        repo.git(&["switch", "-q", "main"]);
+        repo
+    }
+
+    fn all_pages(root: &str, size: u64) -> Vec<CommitRow> {
+        let mut rows = Vec::new();
+        let first = log_page(root, true, None, 0, size, None).unwrap();
+        let tips = first.tips.clone();
+        let mut state = first.state.clone();
+        let mut more = first.more;
+        rows.extend(first.commits);
+        while more {
+            let page = log_page(
+                root,
+                true,
+                Some(tips.clone()),
+                rows.len() as u64,
+                size,
+                Some(state),
+            )
+            .unwrap();
+            more = page.more;
+            state = page.state;
+            rows.extend(page.commits);
+        }
+        rows
+    }
+
+    #[test]
+    fn history_pages_join_into_the_same_graph() {
+        let repo = branchy_repo();
+        let root = repo.root();
+        let whole = log_page(&root, true, None, 0, 1_000, None).unwrap();
+        assert!(!whole.more);
+        assert!(
+            whole.commits.iter().any(|c| c.graph.lane >= 1),
+            "fixture should branch"
+        );
+        for size in [1, 2, 5] {
+            let paged = all_pages(&root, size);
+            let hashes =
+                |rows: &[CommitRow]| rows.iter().map(|c| c.hash.clone()).collect::<Vec<_>>();
+            assert_eq!(hashes(&paged), hashes(&whole.commits), "page size {size}");
+            for (a, b) in whole.commits.iter().zip(&paged) {
+                assert_eq!(
+                    a.graph.lane, b.graph.lane,
+                    "{} at page size {size}",
+                    a.subject
+                );
+                assert_eq!(
+                    a.graph.forks, b.graph.forks,
+                    "{} at page size {size}",
+                    a.subject
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_tips_keep_pages_consistent_after_a_new_commit() {
+        let repo = branchy_repo();
+        let root = repo.root();
+        let first = log_page(&root, true, None, 0, 4, None).unwrap();
+        let expected: Vec<String> = log_page(&root, true, None, 0, 1_000, None)
+            .unwrap()
+            .commits
+            .into_iter()
+            .map(|c| c.hash)
+            .collect();
+
+        // History moves while the user is scrolling.
+        std::fs::write(repo.path.join("late.txt"), "late\n").unwrap();
+        repo.commit_all("late commit");
+        let fresh = log_page(&root, true, None, 0, 4, None).unwrap();
+        assert_ne!(fresh.refs_key, first.refs_key, "the UI must see refs moved");
+
+        let rest = log_page(
+            &root,
+            true,
+            Some(first.tips.clone()),
+            4,
+            1_000,
+            Some(first.state.clone()),
+        )
+        .unwrap();
+        let joined: Vec<String> = first
+            .commits
+            .iter()
+            .chain(&rest.commits)
+            .map(|c| c.hash.clone())
+            .collect();
+        assert_eq!(joined, expected, "pinned pages must not shift or repeat");
+    }
+
+    #[test]
+    fn log_page_refuses_tips_that_are_not_commit_ids() {
+        let repo = branchy_repo();
+        let tips = Some(vec!["--all".to_string()]);
+        assert!(log_page(&repo.root(), true, tips, 0, 10, None).is_err());
     }
 }

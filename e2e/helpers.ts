@@ -67,3 +67,38 @@ export async function openRepo(page: Page, path: string) {
 export async function idle(page: Page) {
   await expect(page.locator(".progress")).toHaveCount(0);
 }
+
+/**
+ * A repository with `count` commits on main and a side branch merged back
+ * every 50 commits, built with `git fast-import` (seconds, not minutes).
+ */
+export function bigRepo(name: string, count: number): string {
+  const dir = initRepo(name);
+  const lines: string[] = [];
+  let mark = 0;
+  let mainMark = 0;
+  const when = 1_700_000_000;
+  const blob = (text: string) => `data ${Buffer.byteLength(text)}\n${text}`;
+  for (let i = 0; i < count; i += 1) {
+    if (i > 0 && i % 50 === 0) {
+      mark += 1;
+      const side = mark;
+      lines.push(`commit refs/heads/side`, `mark :${side}`, `committer E2E <e2e@example.com> ${when + i * 60 - 30} +0000`);
+      lines.push(blob(`side ${i}\n`), `from :${mainMark}`, `M 644 inline side.txt`, blob(`${i}\n`));
+      mark += 1;
+      lines.push(`commit refs/heads/main`, `mark :${mark}`, `committer E2E <e2e@example.com> ${when + i * 60} +0000`);
+      lines.push(blob(`merge ${i}\n`), `from :${mainMark}`, `merge :${side}`, `M 644 inline main.txt`, blob(`${i}\n`));
+      mainMark = mark;
+      continue;
+    }
+    mark += 1;
+    lines.push(`commit refs/heads/main`, `mark :${mark}`, `committer E2E <e2e@example.com> ${when + i * 60} +0000`);
+    lines.push(blob(i === 0 ? "root commit\n" : `main ${i}\n`));
+    if (mainMark) lines.push(`from :${mainMark}`);
+    lines.push(`M 644 inline main.txt`, blob(`${i}\n`));
+    mainMark = mark;
+  }
+  execFileSync("git", ["fast-import", "--quiet"], { cwd: dir, input: lines.join("\n") + "\n" });
+  git(dir, "reset", "-q", "--hard", "main");
+  return dir;
+}

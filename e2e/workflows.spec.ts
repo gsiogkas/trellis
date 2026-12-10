@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { commitAll, freshDir, git, idle, initRepo, openRepo, write } from "./helpers";
+import { bigRepo, commitAll, freshDir, git, idle, initRepo, openRepo, write } from "./helpers";
 
 test("stage a hunk in split view, commit, and push", async ({ page }) => {
   const repo = initRepo("commit-push");
@@ -227,4 +227,33 @@ test("a repository whose config runs commands is not opened until trusted", asyn
   await changed.getByRole("button", { name: "Open", exact: true }).click();
   await expect(changed.getByRole("dialog").getByRole("heading", { name: "Trust this repository?" })).toBeVisible();
   await changed.close();
+});
+
+test("history pages load on scroll past the first page, down to the root", async ({ page }) => {
+  const repo = bigRepo("paging", 2_500);
+  const total = Number(git(repo, "rev-list", "--all", "--count"));
+  await openRepo(page, repo);
+  await page.getByRole("tab", { name: "History" }).click();
+  const scroller = page.locator(".history-scroll");
+  // The first page only.
+  await expect(page.locator("footer.statusbar")).toContainText("300 commits loaded");
+
+  // Keep scrolling to the bottom until every commit is loaded.
+  await expect
+    .poll(
+      async () => {
+        await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+        return page.locator("footer.statusbar").textContent();
+      },
+      { timeout: 30_000, intervals: [100, 250, 500] },
+    )
+    .toContain(`${total} commits loaded`);
+  await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(page.locator(".history-scroll .commit strong").last()).toHaveText("root commit");
+
+  // Rows from different pages are drawn at one shared graph width.
+  const widths = await page.locator(".history-scroll svg.graph").evaluateAll((svgs) =>
+    [...new Set(svgs.map((svg) => svg.getAttribute("width")))],
+  );
+  expect(widths).toHaveLength(1);
 });

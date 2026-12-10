@@ -226,10 +226,31 @@ export interface FileList {
   truncated: boolean;
 }
 
+/** Lane state between history pages (crates/trellis-core/src/graph.rs). Opaque to the UI. */
+export interface GraphState {
+  lanes: Array<string | null>;
+  colors: number[];
+  nextColor: number;
+}
+
+/** One page of history from `logPage`. */
+export interface LogPage {
+  commits: CommitRow[];
+  tips: string[];
+  refsKey: string;
+  state: GraphState;
+  more: boolean;
+}
+
 export interface Snapshot {
   summary: Summary;
   status: Status;
+  /** First history page; `logTips` / `logState` continue it via `logPage`. */
   commits: CommitRow[];
+  logTips: string[];
+  logRefsKey: string;
+  logState: GraphState;
+  logMore: boolean;
   branches: Branch[];
   tags: TagInfo[];
   remotes: Remote[];

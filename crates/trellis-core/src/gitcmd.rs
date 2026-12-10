@@ -194,7 +194,7 @@ impl Git {
         )
     }
 
-    fn exec(
+    pub(crate) fn exec(
         &self,
         args: &[&str],
         input: Option<Vec<u8>>,

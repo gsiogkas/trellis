@@ -248,7 +248,16 @@ pub struct FileList {
 pub struct Snapshot {
     pub summary: Summary,
     pub status: Status,
+    /// First history page; more via `logPage` with the fields below.
     pub commits: Vec<CommitRow>,
+    /// Start commits the pages walk from (pinned so pages stay consistent).
+    pub log_tips: Vec<String>,
+    /// Changes when any ref moves; the UI keeps loaded pages while it is equal.
+    pub log_refs_key: String,
+    /// Lane state after `commits`, for the next page.
+    pub log_state: crate::graph::GraphState,
+    /// True when the first page was full, so there may be more.
+    pub log_more: bool,
     pub branches: Vec<Branch>,
     pub tags: Vec<TagInfo>,
     pub remotes: Vec<Remote>,
@@ -550,4 +559,15 @@ mod settings_tests {
         assert_eq!(entries[0].path, "/x");
         assert_eq!(entries[0].opened_at, 0);
     }
+}
+
+/// One page of history (see `read::log_page`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogPage {
+    pub commits: Vec<CommitRow>,
+    pub tips: Vec<String>,
+    pub refs_key: String,
+    pub state: crate::graph::GraphState,
+    pub more: bool,
 }
