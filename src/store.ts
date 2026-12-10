@@ -1063,6 +1063,55 @@ export async function loadReflog() {
   }
 }
 
+/** Git refuses `worktree remove` without --force when the folder has local changes. */
+function isDirtyWorktreeError(message: string) {
+  const lower = message.toLowerCase();
+  return lower.includes("modified or untracked files") || lower.includes("use --force");
+}
+
+/**
+ * Remove a linked worktree. Tries a plain `git worktree remove` first, which
+ * refuses when the folder has uncommitted or untracked files; only then asks
+ * whether to delete it anyway.
+ */
+export function removeWorktree(tree: WorktreeInfo) {
+  const branch = tree.branch ? ` Branch ${tree.branch} is kept.` : "";
+  ask({
+    title: "Remove this worktree?",
+    body: `Deletes the folder ${tree.path} and unregisters it.${branch} If the folder has uncommitted or untracked files, Trellis stops and asks again.`,
+    label: "Remove",
+    danger: true,
+    run: async () => {
+      const repo = state.repo;
+      if (!repo) return;
+      setState("busy", "Removing worktree");
+      try {
+        await rpc("removeWorktree", { repo, path: tree.path, force: false });
+        toast("Worktree removed");
+      } catch (error) {
+        const message = errorText(error);
+        if (!isDirtyWorktreeError(message)) {
+          toast(message, "error");
+          return;
+        }
+        ask({
+          title: "Delete the worktree with its changes?",
+          body: `${tree.path} has uncommitted or untracked files. Removing it anyway deletes them; this cannot be undone.`,
+          label: "Delete with changes",
+          danger: true,
+          run: () =>
+            runOp("Removing worktree", () => rpc("removeWorktree", { repo, path: tree.path, force: true })).then(() =>
+              loadWorktrees(),
+            ),
+        });
+      } finally {
+        setState("busy", null);
+        await loadWorktrees();
+      }
+    },
+  });
+}
+
 export async function loadWorktrees() {
   if (!state.repo) return;
   try {

@@ -1004,6 +1004,36 @@ mod tests {
     }
 
     #[test]
+    fn removing_a_dirty_worktree_needs_force() {
+        let repo = TestRepo::new();
+        let root = repo.root();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        let sibling = repo
+            .path
+            .parent()
+            .unwrap()
+            .join(format!("trellis-wt-dirty-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&sibling);
+        let path = sibling.display().to_string();
+        add_worktree(&root, &path, Some("dirty-wt"), true, None).unwrap();
+        std::fs::write(sibling.join("notes.txt"), "unsaved work\n").unwrap();
+
+        // The UI keys its "delete with changes?" question off this refusal.
+        let err = remove_worktree(&root, &path, false).unwrap_err();
+        let lower = err.message.to_lowercase();
+        assert!(
+            lower.contains("modified or untracked files") || lower.contains("use --force"),
+            "{}",
+            err.message
+        );
+        assert!(sibling.join("notes.txt").exists(), "work must survive");
+
+        remove_worktree(&root, &path, true).unwrap();
+        assert!(!sibling.exists());
+    }
+
+    #[test]
     fn resolves_a_merge_conflict_with_ours() {
         let repo = TestRepo::new();
         let root = repo.root();

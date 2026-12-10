@@ -79,7 +79,7 @@ Pick a view from the left rail.
 - **Tags**: click to show that commit. Annotated tags use the message field; an empty message creates a lightweight tag.
 - **Stashes**: Stash, Stash +untracked, Snapshot (keeps WIP), Apply/Restore, Pop, Drop. Snapshot rows are labeled in the list.
 - **Remotes**: Fetch one remote. Add a remote from the terminal with `git remote add`; Trellis will show it after Refresh.
-- **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deregisters a worktree (forced if the folder still has local changes).
+- **Worktrees**: click a linked checkout to open it. **New worktree** creates a sibling folder (absolute path) and an optional new branch. **Remove** deletes the worktree folder and unregisters it (the branch stays). If the folder has uncommitted or untracked files, Trellis stops and asks a second time before deleting them.
 - **Files**: search tracked paths. Nothing is listed until you type at least two characters.
 - **Submodules**: lists submodule paths and status. **Update** / **Update all** run `git submodule update --init --recursive`. Click a path to open that checkout as a repository.
 - **LFS**: lists track patterns, locks, and tracked paths (when git-lfs is installed). **Track…** adds a pattern (optional lockable). **Untrack** / **Lock** / **Unlock** act on a row. **Pull** / **Push** run `git lfs pull` and `git lfs push --all`.

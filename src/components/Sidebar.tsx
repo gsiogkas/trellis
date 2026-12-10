@@ -10,6 +10,7 @@ import {
   loadRepoStats,
   loadSubmodules,
   loadWorktrees,
+  removeWorktree,
   openRepo,
   restoreSnapshot,
   runOp,
@@ -240,17 +241,7 @@ export function Sidebar() {
           label: "Remove…",
           danger: true,
           disabled: tree.current || tree.bare,
-          run: () =>
-            ask({
-              title: "Remove this worktree?",
-              body: `Deletes the worktree registration for ${tree.path}. Use force only if the folder still has uncommitted work.`,
-              label: "Remove",
-              danger: true,
-              run: () =>
-                runOp("Removing worktree", () =>
-                  rpc("removeWorktree", { repo: state.repo, path: tree.path, force: true }),
-                ).then(() => loadWorktrees()),
-            }),
+          run: () => removeWorktree(tree),
         },
       ];
     }
@@ -776,18 +767,7 @@ export function Sidebar() {
                     <button
                       class="mini"
                       type="button"
-                      onClick={() =>
-                        ask({
-                          title: "Remove this worktree?",
-                          body: `Deletes the worktree registration for ${tree.path}. Use force only if the folder still has uncommitted work.`,
-                          label: "Remove",
-                          danger: true,
-                          run: () =>
-                            runOp("Removing worktree", () =>
-                              rpc("removeWorktree", { repo: state.repo, path: tree.path, force: true }),
-                            ).then(() => loadWorktrees()),
-                        })
-                      }
+                      onClick={() => removeWorktree(tree)}
                     >
                       Remove
                     </button>
