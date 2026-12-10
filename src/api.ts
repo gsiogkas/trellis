@@ -1,6 +1,6 @@
 import { authArgs, credentialKind, NETWORK_COMMANDS, type CredentialRequest, type Credentials } from "./auth";
 
-export const VERSION = "0.31.0-alpha.5";
+export const VERSION = "0.31.0-alpha.6";
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

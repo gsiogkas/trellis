@@ -5073,7 +5073,7 @@ dependencies = [
 
 [[package]]
 name = "trellis"
-version = "0.31.0-alpha.5"
+version = "0.31.0-alpha.6"
 dependencies = [
  "dirs 6.0.0",
  "serde",
@@ -5089,7 +5089,7 @@ dependencies = [
 
 [[package]]
 name = "trellis-core"
-version = "0.31.0-alpha.5"
+version = "0.31.0-alpha.6"
 dependencies = [
  "dirs 6.0.0",
  "git2",
@@ -5101,7 +5101,7 @@ dependencies = [
 
 [[package]]
 name = "trellis-server"
-version = "0.31.0-alpha.5"
+version = "0.31.0-alpha.6"
 dependencies = [
  "axum",
  "serde",

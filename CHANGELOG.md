@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.31.0-alpha.6
+
+### Security
+
+- **Repository trust.** Opening a folder whose own `.git/config` sets `core.fsmonitor` to a command ran that command right away, because Trellis runs `git status` on open (an archive or shared folder that arrives with its `.git` can do this). Trellis now lists repository-local settings and hooks that can run commands (fsmonitor, filter / diff / merge drivers, hooksPath, sshCommand, includes, …) and asks **Trust and open** / **Don't open** before running Git there. The answer is remembered until those commands change. Cloned repositories never ask. See [docs/security.md](docs/security.md).
+- Tests now fail if the desktop CSP loosens or if any `innerHTML` receives anything other than escaped highlighter output.
+- **Worktree removal no longer forces.** Remove used `git worktree remove --force`, deleting uncommitted and untracked files in the worktree without warning. It now stops and asks a second time before deleting them.
+
+### Added
+
+- **File history and code search.** The History search has Message / Code / File modes: commits that add or remove a piece of text (`git log -S`), or one file's history across renames (`git log --follow`). **File history** in the file context menus and a **History** button on a commit's files.
+- **Side-by-side diff.** Unified / Split toggle on Diff (remembered); line staging works in both.
+- **Remote logins.** When fetch, pull, push, clone, LFS or submodule update is refused, Trellis asks for an HTTPS username and password/token or an SSH key passphrase and retries, through a built-in askpass helper. Nothing is stored by Trellis. Not available in the Flatpak build yet.
+- **History past 5 000 commits.** History is paged (300, then 1 000 per scroll) with continuous graph lanes, up to 100 000 commits loaded; refreshes re-read only the first page. Measured on a 300k-commit repository; see [docs/large-repos.md](docs/large-repos.md), including why a commit-graph makes paging about 6× faster.
+- **End-to-end tests** (`npm run test:e2e`, Playwright, in CI): stage → commit → push, merge conflicts, interactive rebase, search, logins, worktrees, repository trust, paging.
+- Docs: [security.md](docs/security.md), [stability.md](docs/stability.md) (versioning, release cadence, settings across upgrades), and an honest [status review](docs/status-review.md) against other Git clients.
+
+### Changed
+
+- Stored UI settings carry a version and are migrated once at startup (`src/storage.ts`). Core settings files keep the fields they have when a field is added, instead of resetting entirely.
+- Changelog entries are grouped as Added / Changed / Fixed / Security / Breaking from this release on.
+
+### Fixed
+
+- Clippy errors under Rust 1.95, and a sparse-checkout test that could never fail.
+
 ## 0.31.0-alpha.5
 
 - **Security:** syntax highlighting escaped only part of `.json`, `.css`, `.html` and Markdown list lines before they reached `innerHTML`, so a crafted file in a repository could run script in the window when viewed, and through `runShell`, run commands. All languages now go through one escaping tokenizer, with regression tests.

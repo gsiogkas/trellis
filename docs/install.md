@@ -159,7 +159,7 @@ On Linux, prefer `npm run install:local` when you want an installed app instead 
 
 ## GitHub Releases
 
-Pushing an annotated version tag (`v0.31.0-alpha.5`, …) runs the Release workflow and attaches:
+Pushing an annotated version tag (`v0.31.0-alpha.6`, …) runs the Release workflow and attaches:
 
 | Asset | Platform | Notes |
 | --- | --- | --- |
