@@ -29,6 +29,7 @@ import type {
   CommitHeatmap,
   RepoTab,
   SearchMode,
+  TrustReport,
   SidebarTab,
   Snapshot,
   UndoEntry,
@@ -370,6 +371,30 @@ export async function loadAssistMeta() {
   }
 }
 
+/** Ask whether to open a repository whose own config or hooks can run commands. */
+function confirmTrust(path: string, report: TrustReport): Promise<boolean> {
+  const shown = report.risks.slice(0, 12).map((risk) => {
+    const value = risk.value.length > 160 ? `${risk.value.slice(0, 157)}…` : risk.value;
+    return risk.kind === "hook" ? `• hook ${risk.name}: ${value}` : `• ${risk.name} = ${value}`;
+  });
+  if (report.risks.length > shown.length) shown.push(`• …and ${report.risks.length - shown.length} more`);
+  return new Promise((resolve) => {
+    ask({
+      title: "Trust this repository?",
+      body:
+        `${path}\n\nIts own Git settings can run these commands when Trellis reads or changes it ` +
+        `(some, like core.fsmonitor, as soon as it opens):\n\n${shown.join("\n")}\n\n` +
+        "Open it only if you trust where this folder came from. Trellis remembers your answer " +
+        "and asks again if these commands change.",
+      label: "Trust and open",
+      cancelLabel: "Don't open",
+      danger: true,
+      run: async () => resolve(true),
+      onCancel: () => resolve(false),
+    });
+  });
+}
+
 export async function openRepo(path: string, options: { quitOnCancel?: boolean } = {}) {
   const trimmed = path.trim();
   if (!trimmed) {
@@ -381,6 +406,18 @@ export async function openRepo(path: string, options: { quitOnCancel?: boolean }
   setState({ loading: true, busy: "Opening repository" });
   try {
     const top = await rpc<string>("discover", { path: trimmed });
+    // Before anything runs `git status`: the repository's own config or hooks
+    // may run commands (core.fsmonitor runs on status). Ask first.
+    const trust = await rpc<TrustReport>("repoTrust", { repo: top });
+    if (!trust.trusted) {
+      setState({ loading: false, busy: null });
+      if (!(await confirmTrust(top, trust))) {
+        if (options.quitOnCancel) await quitApp();
+        return;
+      }
+      await rpc("trustRepo", { repo: top, fingerprint: trust.fingerprint });
+      setState({ loading: true, busy: "Opening repository" });
+    }
     await rpc("remember", { path: top });
     const name = top.split(/[/\\]/).filter(Boolean).pop() || top;
     const tabs = state.repoTabs.some((tab) => tab.path === top)

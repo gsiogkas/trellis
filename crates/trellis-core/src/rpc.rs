@@ -6,7 +6,7 @@ use crate::model::AssistSettings;
 use crate::model::RebaseStep;
 use crate::{
     VERSION, assist, bisect, engine, files, forge, lfs, read, rebase, recent, shell, sparse,
-    submodules, write,
+    submodules, trust, write,
 };
 
 #[derive(Deserialize)]
@@ -578,6 +578,17 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "recent" => {
             let _: Empty = decode(args)?;
             json!(recent::recent_repos()?)
+        }
+        "repoTrust" => json!(trust::check(&decode::<RepoArgs>(args)?.repo)?),
+        "trustRepo" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct TrustArgs {
+                repo: String,
+                fingerprint: String,
+            }
+            let args = decode::<TrustArgs>(args)?;
+            json!(trust::trust(&args.repo, &args.fingerprint)?)
         }
         "summary" => json!(read::summary(&decode::<RepoArgs>(args)?.repo)?),
         "status" => json!(read::status(&decode::<RepoArgs>(args)?.repo)?),

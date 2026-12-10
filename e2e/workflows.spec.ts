@@ -186,3 +186,45 @@ test("removing a worktree with local changes asks again before deleting them", a
   await expect.poll(() => existsSync(tree)).toBe(false);
   expect(git(repo, "branch", "--list", "side")).toContain("side");
 });
+
+test("a repository whose config runs commands is not opened until trusted", async ({ page, browser }) => {
+  test.skip(process.platform === "win32", "the probe command is POSIX sh");
+  const repo = initRepo("trust");
+  write(repo, "a.txt", "one\n");
+  commitAll(repo, "first");
+  // core.fsmonitor runs on every `git status`.
+  const marker = join(freshDir("trust-marker"), "ran");
+  git(repo, "config", "core.fsmonitor", `touch '${marker}'; false`);
+
+  await page.goto("/");
+  await page.getByPlaceholder("Path to a repository").fill(repo);
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask.getByRole("heading", { name: "Trust this repository?" })).toBeVisible();
+  await expect(ask).toContainText("core.fsmonitor");
+  expect(existsSync(marker)).toBe(false);
+
+  await ask.getByRole("button", { name: "Don't open" }).click();
+  await expect(page.getByRole("tablist", { name: "Workspace mode" })).toHaveCount(0);
+  expect(existsSync(marker)).toBe(false);
+
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Trust and open" }).click();
+  await expect(page.getByRole("tablist", { name: "Workspace mode" })).toBeVisible();
+  // Only now, with consent, has Git run the repository's command.
+  await expect.poll(() => existsSync(marker)).toBe(true);
+
+  // Remembered: a new window opens it without asking.
+  const again = await browser.newPage();
+  await openRepo(again, repo);
+  await again.close();
+
+  // Changed commands are asked about again.
+  git(repo, "config", "core.fsmonitor", `touch '${marker}.2'; false`);
+  const changed = await browser.newPage();
+  await changed.goto("/");
+  await changed.getByPlaceholder("Path to a repository").fill(repo);
+  await changed.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(changed.getByRole("dialog").getByRole("heading", { name: "Trust this repository?" })).toBeVisible();
+  await changed.close();
+});

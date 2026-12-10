@@ -24,6 +24,7 @@ mod rpc;
 mod shell;
 mod sparse;
 mod submodules;
+mod trust;
 mod watch;
 mod write;
 
@@ -65,6 +66,7 @@ pub use sparse::{
     status as sparse_status,
 };
 pub use submodules::{status as submodule_status, update as submodule_update};
+pub use trust::{TrustReport, TrustRisk, check as trust_check, trust as trust_repo};
 pub use write::{
     add_worktree, cherry_pick, cherry_pick_abort, cherry_pick_continue, clone_repo, commit,
     conflict_resolve, conflict_sides, conflict_take, containing_branch, create_branch, create_tag,

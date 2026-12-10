@@ -484,3 +484,16 @@ export type DialogRequest =
 
 /** What the History search box matches: commit messages, code changes (`-S`), or one file's history. */
 export type SearchMode = "message" | "code" | "file";
+
+/** A repository setting or hook that can run a command (see crates/trellis-core/src/trust.rs). */
+export interface TrustRisk {
+  kind: "config" | "hook";
+  name: string;
+  value: string;
+}
+
+export interface TrustReport {
+  trusted: boolean;
+  risks: TrustRisk[];
+  fingerprint: string;
+}

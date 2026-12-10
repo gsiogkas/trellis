@@ -24,6 +24,7 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | Engine | System `git` (default); optional in-process **libgit2** when Git is missing or chosen in Settings |
 | Forge | Pull requests via `gh` (list / create / CI checks / graph chips) |
 | Sparse | Sparse-checkout init / patterns / disable |
+| Trust | Asks before opening a repository whose own config or hooks can run commands ([security.md](security.md)) |
 | Signing | `commit.gpgsign` + format (GPG/SSH) in Settings and status bar |
 | Keys | Custom keybindings (palette / open / commit / refresh) |
 | Packs | Linux AppImage / Flatpak / Arch local packages; Windows / macOS local installer build scripts |

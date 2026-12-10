@@ -17,6 +17,10 @@ If that folder is a Git repo, Trellis opens it. If not, you get **Initialize** o
 
 Recent folders are listed under the form. Opening a folder inside a work tree jumps to the repository root. Open repos also appear as **tabs** at the top so you can switch without losing the list.
 
+### Trusting a repository
+
+If a repository's own `.git/config` or hooks can run commands (for example `core.fsmonitor`, a filter driver, or a hook script), Trellis lists them and asks **Trust and open** or **Don't open** before running Git there. Repositories you cloned yourself never ask. The answer is remembered until those commands change. See [security.md](security.md) for why.
+
 ## Workspace modes
 
 The middle column switches between **Working copy** and **History**. The right pane is **Timeline** / Diff / Blame / Edit / Terminal. Opening History prefers the wide **Timeline** canvas (avatars, lane rails, quick actions); pick a changed-file chip or **Diff** to inspect a path.
