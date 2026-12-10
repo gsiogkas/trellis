@@ -16,7 +16,8 @@
     "package:appimage": "bash scripts/package-appimage.sh",
     "package:flatpak": "bash scripts/package-flatpak.sh",
     "icons:refresh": "bash scripts/refresh-icons.sh",
-    "bench:workflows": "bash scripts/bench-workflows.sh"
+    "bench:workflows": "bash scripts/bench-workflows.sh",
+    "test:e2e": "playwright test -c e2e"
   },
   "license": "MIT",
   "engines": {
@@ -31,6 +32,7 @@
     "solid-js": "^1.9.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "^2",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",

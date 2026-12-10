@@ -73,12 +73,24 @@ npm run install:local   # so the desktop entry / hicolor icons update
 ## Tests
 
 ```bash
-cargo test -p trellis-core
+npm test                      # every Rust crate + UI unit tests (npm run test:ui)
 npx tsc --noEmit --project tsconfig.json
 npm run build
+npm run test:e2e              # end-to-end workflows in a real browser (below)
 ```
 
 Core tests create temporary repositories and do not touch your global Git config. They set `user.name` only inside those temp repos.
+
+### End-to-end tests
+
+`e2e/` drives the real UI against the real core with [Playwright](https://playwright.dev): `trellis-server` plus Vite on private ports (4787 / 1487, override with `TRELLIS_E2E_API_PORT` / `TRELLIS_E2E_UI_PORT`), a throwaway `TRELLIS_CONFIG_DIR`, and fresh repositories per test. They cover stage hunk → commit → push, the merge-conflict editor, interactive rebase, file history and code search, the remote login prompt, and worktree removal.
+
+```bash
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+This is browser mode: the same SolidJS UI and the same `trellis_core::rpc` as the desktop app, but over `fetch` instead of Tauri `invoke`, in Chromium instead of WebKitGTK / WebView2 / WKWebView. Desktop-only pieces (window, dialogs from `@tauri-apps/plugin-dialog`, updater, WebView quirks) are not covered; see the manual smoke in [releasing.md](releasing.md#manual-ui-smoke). Failures leave traces and screenshots in `target/e2e-results/`.
 
 For a full release-candidate pass (packages + manual UI smoke), see [releasing.md](releasing.md#release-candidate-checklist).
 

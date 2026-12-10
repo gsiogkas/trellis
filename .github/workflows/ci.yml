@@ -77,3 +77,32 @@ jobs:
           npm run build
       - name: Desktop crate tests (app ID migration)
         run: cargo test -p trellis --locked
+
+  # The real UI against the real core in Chromium (browser mode), Linux only.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install frontend
+        run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Build the API server
+        run: cargo build -p trellis-server --locked
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            target/e2e-results
+            target/e2e-report
+          retention-days: 7

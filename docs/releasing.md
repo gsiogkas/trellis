@@ -42,9 +42,10 @@ Run this before tagging a public or internal RC / alpha (e.g. `v0.31.0-alpha.5`)
 ### Automated
 
 ```bash
-cargo test -p trellis-core
+npm test
 npx tsc --noEmit --project tsconfig.json
 npm run build
+npm run test:e2e
 ```
 
 Optional benches: `npm run bench:workflows` (see [benchmarks.md](benchmarks.md)).

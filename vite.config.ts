@@ -3,6 +3,9 @@ import solid from "vite-plugin-solid";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
+// Browser mode / end-to-end tests can move both ports off the defaults.
+const uiPort = Number(process.env.TRELLIS_UI_PORT) || 1420;
+const apiPort = Number(process.env.TRELLIS_PORT) || 4737;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
@@ -14,7 +17,7 @@ export default defineConfig(() => ({
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
-    port: 1420,
+    port: uiPort,
     strictPort: true,
     host: host || "127.0.0.1",
     hmr: host
@@ -29,7 +32,7 @@ export default defineConfig(() => ({
     },
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:4737",
+        target: `http://127.0.0.1:${apiPort}`,
         changeOrigin: true,
       },
     },
