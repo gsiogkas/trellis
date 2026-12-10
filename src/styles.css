@@ -619,6 +619,7 @@ html[data-ui-fit="wide"][data-toolbar-fit="large"] .app { --toolbar-h: 80px; }
   min-width: 160px;
 }
 .history-toolbar .search input { height: 28px; }
+.history-toolbar .search select { height: 28px; flex: none; }
 .history-body {
   flex: 1;
   min-height: 0;

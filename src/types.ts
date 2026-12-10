@@ -481,3 +481,6 @@ export type DialogRequest =
   | { type: "push" }
   | { type: "conflict"; path: string }
   | { type: "profiles" };
+
+/** What the History search box matches: commit messages, code changes (`-S`), or one file's history. */
+export type SearchMode = "message" | "code" | "file";

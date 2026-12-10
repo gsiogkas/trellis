@@ -51,6 +51,27 @@ pub fn log_commits(repo: &str, limit: u64, all_refs: bool, grep: &str) -> Result
     Git::open(repo)?.log_commits(limit, all_refs, grep)
 }
 
+/// What a history search narrows by. Empty fields are ignored.
+#[derive(Debug, Default, Clone)]
+pub struct LogFilter {
+    /// Commit message text (`--grep`, fixed string, case-insensitive).
+    pub grep: String,
+    /// Code change: commits that add or remove this text (`-S`, the pickaxe).
+    pub pickaxe: String,
+    /// One file's history, following renames (`--follow -- path`).
+    pub path: String,
+}
+
+/// History narrowed by message, code change, or file (see [`LogFilter`]).
+pub fn log_search(
+    repo: &str,
+    limit: u64,
+    all_refs: bool,
+    filter: &LogFilter,
+) -> Result<Vec<CommitRow>> {
+    Git::open(repo)?.log_filtered(limit, all_refs, filter)
+}
+
 pub fn branches(repo: &str) -> Result<Vec<Branch>> {
     Git::open(repo)?.branches()
 }
@@ -260,6 +281,19 @@ impl Git {
     }
 
     fn log_commits(&self, limit: u64, all_refs: bool, grep: &str) -> Result<Vec<CommitRow>> {
+        let filter = LogFilter {
+            grep: grep.to_string(),
+            ..LogFilter::default()
+        };
+        self.log_filtered(limit, all_refs, &filter)
+    }
+
+    fn log_filtered(
+        &self,
+        limit: u64,
+        all_refs: bool,
+        filter: &LogFilter,
+    ) -> Result<Vec<CommitRow>> {
         let limit = clamp_limit(limit, 300, 5000);
         // Avoid an extra `remote -v` round-trip on every history page; %D already
         // carries ref names for chips.
@@ -278,10 +312,21 @@ impl Git {
         if all_refs {
             args.insert(1, "--all".into());
         }
-        if !grep.is_empty() {
+        if !filter.grep.is_empty() {
             args.push("--fixed-strings".into());
             args.push("--regexp-ignore-case".into());
-            args.push(format!("--grep={grep}"));
+            args.push(format!("--grep={}", filter.grep));
+        }
+        if !filter.pickaxe.is_empty() {
+            // One argument, so a leading `-` in the text cannot become an option.
+            args.push(format!("-S{}", filter.pickaxe));
+        }
+        if !filter.path.is_empty() {
+            crate::gitcmd::check_rel_path(&filter.path)?;
+            // --follow keeps the history across renames; it needs exactly one path.
+            args.push("--follow".into());
+            args.push("--".into());
+            args.push(filter.path.clone());
         }
         let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
         let out = match self.run_allow(&arg_refs, &[0, 128], 4_000_000) {
@@ -1828,5 +1873,71 @@ detached
         );
         assert!(all.iter().any(|c| c.subject == "feature work"));
         assert!(all.iter().any(|c| c.subject == "main work"));
+    }
+
+    #[test]
+    fn file_history_follows_a_rename() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("old.txt"), "one\n").unwrap();
+        std::fs::write(repo.path.join("other.txt"), "x\n").unwrap();
+        repo.commit_all("add old");
+        std::fs::write(repo.path.join("other.txt"), "y\n").unwrap();
+        repo.commit_all("touch other");
+        repo.git(&["mv", "old.txt", "new.txt"]);
+        repo.commit_all("rename");
+        std::fs::write(repo.path.join("new.txt"), "one\ntwo\n").unwrap();
+        repo.commit_all("edit new");
+
+        let filter = LogFilter {
+            path: "new.txt".into(),
+            ..LogFilter::default()
+        };
+        let hits = log_search(&repo.root(), 50, false, &filter).unwrap();
+        let subjects: Vec<&str> = hits.iter().map(|c| c.subject.as_str()).collect();
+        assert_eq!(subjects, vec!["edit new", "rename", "add old"]);
+    }
+
+    #[test]
+    fn pickaxe_finds_commits_that_add_or_remove_text() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.rs"), "fn main() {}\n").unwrap();
+        repo.commit_all("start");
+        std::fs::write(repo.path.join("a.rs"), "fn main() { needle(); }\n").unwrap();
+        repo.commit_all("call it");
+        std::fs::write(repo.path.join("b.txt"), "unrelated\n").unwrap();
+        repo.commit_all("unrelated");
+        std::fs::write(repo.path.join("a.rs"), "fn main() {}\n").unwrap();
+        repo.commit_all("drop it");
+
+        let filter = LogFilter {
+            pickaxe: "needle()".into(),
+            ..LogFilter::default()
+        };
+        let hits = log_search(&repo.root(), 50, true, &filter).unwrap();
+        let subjects: Vec<&str> = hits.iter().map(|c| c.subject.as_str()).collect();
+        assert_eq!(subjects, vec!["drop it", "call it"]);
+
+        // Text that looks like an option is still searched for, not parsed.
+        let dashed = LogFilter {
+            pickaxe: "--all".into(),
+            ..LogFilter::default()
+        };
+        assert!(
+            log_search(&repo.root(), 50, true, &dashed)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn file_history_rejects_paths_outside_the_repository() {
+        let repo = TestRepo::new();
+        std::fs::write(repo.path.join("a.txt"), "one\n").unwrap();
+        repo.commit_all("first");
+        let filter = LogFilter {
+            path: "../escape.txt".into(),
+            ..LogFilter::default()
+        };
+        assert!(log_search(&repo.root(), 50, true, &filter).is_err());
     }
 }

@@ -282,6 +282,16 @@ fn status_xy(status: git2::Status) -> (char, char) {
 }
 
 fn log_commits(git: &Repository, args: &[&str], max_output: usize) -> Result<GitBytes> {
+    // The revwalk below has no rename following or pickaxe; ignoring the flags
+    // would return the whole history as if it matched.
+    if args
+        .iter()
+        .any(|a| *a == "--follow" || (a.starts_with("-S") && a.len() > 2))
+    {
+        return Err(Error::msg(
+            "File history and code search need system Git. Install Git (Settings → Git engine).",
+        ));
+    }
     let mut limit = 300usize;
     let mut grep: Option<String> = None;
     for (i, a) in args.iter().enumerate() {

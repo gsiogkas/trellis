@@ -43,10 +43,11 @@ pub use lfs::{
     unlock as lfs_unlock, untrack as lfs_untrack,
 };
 pub use model::*;
+pub use read::LogFilter;
 pub use read::{
     blame, branches, commit_files, commit_heatmap, commits_on_day, diff, diff_range, discover,
-    list_files, list_tree, log_commits, range_files, reflog, remotes, repo_stats, stashes, status,
-    summary, tags, watch_stamp, watch_wait, workspace, worktrees,
+    list_files, list_tree, log_commits, log_search, range_files, reflog, remotes, repo_stats,
+    stashes, status, summary, tags, watch_stamp, watch_wait, workspace, worktrees,
 };
 pub use rebase::{
     abort as rebase_abort, commits as rebase_commits, cont as rebase_continue, skip as rebase_skip,

@@ -8,6 +8,8 @@ import {
   refresh,
   searchHistory,
   selectCommit,
+  setSearchMode,
+  showFileHistory,
   selectPath,
   selectWorkingCopy,
   setDialog,
@@ -17,7 +19,7 @@ import {
   toast,
   runOp,
 } from "../store";
-import type { CommitRow } from "../types";
+import type { CommitRow, SearchMode } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { GraphMark } from "./GraphMark";
 import { historyRowH } from "../uiScale";
@@ -29,12 +31,14 @@ export function History() {
   let scroller: HTMLDivElement | undefined;
   let loadingMore = false;
 
-  const filtering = () => state.query.trim().length > 0 || state.searchHits !== null;
+  const filtering = () =>
+    state.searchHits !== null || (state.searchMode === "message" && state.query.trim().length > 0);
   const selected = () => state.commits.find((item) => item.hash === state.selectedCommit);
   const rows = () => {
     if (state.searchHits) return state.searchHits;
     const query = state.query.trim().toLowerCase();
-    if (!query) return state.commits;
+    // Code and file searches only run on Enter; until then keep the full graph.
+    if (!query || state.searchMode !== "message") return state.commits;
     return state.commits.filter(
       (commit) =>
         commit.subject.toLowerCase().includes(query) ||
@@ -224,13 +228,29 @@ export function History() {
             void searchHistory();
           }}
         >
+          <label class="sr" for="history-search-mode">
+            Search by
+          </label>
+          <select
+            id="history-search-mode"
+            value={state.searchMode}
+            title="Message: commit text. Code: commits that add or remove the text. File: one file's history, across renames."
+            onChange={(event) => {
+              setSearchMode(event.currentTarget.value as SearchMode);
+              if (state.query.trim()) void searchHistory();
+            }}
+          >
+            <option value="message">Message</option>
+            <option value="code">Code</option>
+            <option value="file">File</option>
+          </select>
           <label class="sr" for="history-search">
             Filter history
           </label>
           <input
             id="history-search"
-            placeholder="Filter history"
-            title="Type to filter loaded commits. Press Enter to search the full history."
+            placeholder={SEARCH_PLACEHOLDER[state.searchMode]}
+            title={SEARCH_TITLE[state.searchMode]}
             value={state.query}
             onInput={(event) => {
               const query = event.currentTarget.value;
@@ -260,9 +280,21 @@ export function History() {
       </Show>
       <Show when={filtering()}>
         <p class="hint bar">
-          Filtering loaded commits
-          {state.searchHits ? " from a full-history search" : ""}. Lane lines may look incomplete — Clear restores the full
-          graph. Press Enter to search the rest of history.
+          <Show
+            when={state.searchHits && state.searchMode !== "message"}
+            fallback={
+              <>
+                Filtering loaded commits
+                {state.searchHits ? " from a full-history search" : ""}. Lane lines may look incomplete — Clear restores
+                the full graph. Press Enter to search the rest of history.
+              </>
+            }
+          >
+            {state.searchMode === "file"
+              ? `History of ${state.query.trim()}, following renames`
+              : `Commits that add or remove “${state.query.trim()}”`}
+            {` (${state.searchHits?.length ?? 0}). Clear restores the full graph.`}
+          </Show>
         </p>
       </Show>
       <div
@@ -411,6 +443,14 @@ export function History() {
                           <em data-status={file.status}>{file.status}</em>
                           <span title={file.path}>{file.path}</span>
                         </button>
+                        <button
+                          class="mini"
+                          type="button"
+                          title={`History of ${file.path}`}
+                          onClick={() => void showFileHistory(file.path)}
+                        >
+                          History
+                        </button>
                       </li>
                     )}
                   </For>
@@ -436,6 +476,18 @@ export function History() {
     </section>
   );
 }
+
+const SEARCH_PLACEHOLDER: Record<SearchMode, string> = {
+  message: "Filter history",
+  code: "Code added or removed",
+  file: "path/to/file",
+};
+
+const SEARCH_TITLE: Record<SearchMode, string> = {
+  message: "Type to filter loaded commits. Press Enter to search the full history.",
+  code: "Press Enter to list commits that add or remove this text (git log -S).",
+  file: "Press Enter to list commits that touched this file, following renames.",
+};
 
 function prsForCommit(commit: CommitRow) {
   return state.pullRequests.filter((pr) =>

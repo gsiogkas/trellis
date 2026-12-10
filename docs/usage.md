@@ -44,7 +44,11 @@ The History tab shows the commit graph for all branches, tags, and remotes.
 - Image paths (PNG, JPEG, GIF, WebP, BMP, SVG, ICO) open a **visual diff**. Files over 8 MB are skipped.
 - **All branches** walks every ref (`git log --all --topo-order`) so side branches open graph lanes; **This branch** is the current line only.
 - Scroll loads more commits (up to 5000).
-- Use the history search to filter loaded commits; press Enter to search the rest. **Clear** restores the full list. Lane connectors can look incomplete while a filter is active.
+- The history search has three modes (the picker beside the box):
+  - **Message** filters loaded commits as you type; Enter searches the rest of history (`git log --grep`).
+  - **Code** lists commits that add or remove the text on Enter (`git log -S`, the "pickaxe"). Use it to find when a function or string appeared or disappeared.
+  - **File** shows one file's history on Enter, following renames (`git log --follow`). Right-click a file in Changes, Files or a commit's file list → **File history** fills this in, as does the **History** button beside a commit's files.
+- **Clear** restores the full list. Lane connectors can look incomplete while a filter is active. Code and File need system Git (not the libgit engine).
 - Right-click a commit for cherry-pick, revert, checkout, reset, and related actions.
 
 ## File explorer
@@ -136,7 +140,7 @@ The command palette lists **Quick Actions** for the selected commit or file (che
 | Ctrl/Cmd+Enter | Commit |
 | Ctrl/Cmd+S | Save (editor) |
 | Ctrl/Cmd+Z / Shift+Z | Undo / redo (editor) |
-| Enter in the history search | Search all history |
+| Enter in the history search | Search all history (message, code, or file mode) |
 | Escape | Close the palette or dialog (not while typing in the editor) |
 
 ## Themes

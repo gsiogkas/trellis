@@ -24,6 +24,7 @@ import {
   toggleChangePick,
   unstageAllChanges,
   unstagePaths,
+  showFileHistory,
 } from "../store";
 import type { CommitFile, FileChange } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
@@ -65,6 +66,11 @@ export function Changes() {
         id: "edit",
         label: "Edit",
         run: () => openEditor(file.path),
+      },
+      {
+        id: "history",
+        label: "File history",
+        run: () => void showFileHistory(file.path),
       },
       {
         id: "copy",
@@ -139,6 +145,11 @@ export function Changes() {
         id: "edit",
         label: "Edit",
         run: () => openEditor(file.path),
+      },
+      {
+        id: "history",
+        label: "File history",
+        run: () => void showFileHistory(file.path),
       },
       {
         id: "copy",

@@ -7,7 +7,7 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | Area | What you get |
 | --- | --- |
 | Shell | Configurable ribbon (compact / comfortable / large; auto-fits narrow windows), viewport fit (dense / roomy / wide), repo tabs, icon-rail sidebar, Working copy / History modes, Diff main pane, status bar |
-| History | Dense list + wide **Timeline** canvas (WIP, ghost, PR chips, branch columns), all/this branch, filter + search |
+| History | Dense list + wide **Timeline** canvas (WIP, ghost, PR chips, branch columns), all/this branch, filter + search by message, code change (`-S`), or file (history across renames) |
 | Diff | Syntax-colored diffs, whole-file toggle, image diffs, hunk/line stage, Timeline / Diff / Blame / Edit / Terminal |
 | Edit | Framed editor with lightweight syntax coloring; modal optional in Settings |
 | Terminal | Non-interactive command runner; Open system terminal / folder / VS Code |

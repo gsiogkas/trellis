@@ -28,6 +28,7 @@ import type {
   RepoStats,
   CommitHeatmap,
   RepoTab,
+  SearchMode,
   SidebarTab,
   Snapshot,
   UndoEntry,
@@ -36,6 +37,7 @@ import type {
   WorktreeInfo,
 } from "./types";
 import { defaultContextWidth, defaultSidebarWidth } from "./uiScale";
+import { searchArgs } from "./search";
 
 export const THEMES = ["dark", "light", "slate", "forest"] as const;
 export type ThemeId = (typeof THEMES)[number];
@@ -177,6 +179,7 @@ export const [state, setState] = createStore({
   logLimit: 300,
   logAll: true,
   query: "",
+  searchMode: "message" as SearchMode,
   searchHits: null as CommitRow[] | null,
   sidebar: "files" as SidebarTab,
   theme: loadTheme() as ThemeId,
@@ -1012,14 +1015,17 @@ export function clearChangePicks() {
 
 export async function searchHistory() {
   if (!state.repo) return;
-  const grep = state.query.trim();
-  if (!grep) {
+  const text = state.query.trim();
+  if (!text) {
     setState("searchHits", null);
     return;
   }
-  setState("busy", "Searching");
+  setState("busy", state.searchMode === "file" ? "Loading file history" : "Searching");
   try {
-    const hits = await rpc<CommitRow[]>("log", { repo: state.repo, limit: 200, all: true, grep });
+    const hits = await rpc<CommitRow[]>("log", {
+      repo: state.repo,
+      ...searchArgs(state.searchMode, text, state.logAll),
+    });
     setState("searchHits", hits);
   } catch (error) {
     toast(errorText(error), "error");
@@ -1029,7 +1035,22 @@ export async function searchHistory() {
 }
 
 export function clearQuery() {
-  setState({ query: "", searchHits: null });
+  setState({ query: "", searchHits: null, searchMode: "message" });
+}
+
+export function setSearchMode(mode: SearchMode) {
+  setState({ searchMode: mode, searchHits: null });
+}
+
+/** Commits that touched `path`, following renames, in the History list. */
+export async function showFileHistory(path: string) {
+  setState({
+    workspaceMode: "history",
+    searchMode: "file",
+    query: path,
+    searchHits: null,
+  });
+  await searchHistory();
 }
 
 export async function loadReflog() {

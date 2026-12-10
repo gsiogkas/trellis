@@ -67,6 +67,12 @@ struct LogArgs {
     all: bool,
     #[serde(default)]
     grep: String,
+    /// Code search: commits that add or remove this text.
+    #[serde(default)]
+    pickaxe: String,
+    /// File history (follows renames).
+    #[serde(default)]
+    path: String,
 }
 
 #[derive(Deserialize)]
@@ -568,9 +574,12 @@ fn dispatch(cmd: &str, args: Value) -> Result<Value> {
         "status" => json!(read::status(&decode::<RepoArgs>(args)?.repo)?),
         "log" => {
             let args = decode::<LogArgs>(args)?;
-            json!(read::log_commits(
-                &args.repo, args.limit, args.all, &args.grep
-            )?)
+            let filter = read::LogFilter {
+                grep: args.grep,
+                pickaxe: args.pickaxe,
+                path: args.path,
+            };
+            json!(read::log_search(&args.repo, args.limit, args.all, &filter)?)
         }
         "workspace" => {
             let args = decode::<WorkspaceArgs>(args)?;

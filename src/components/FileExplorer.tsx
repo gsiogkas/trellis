@@ -13,6 +13,7 @@ import {
   state,
   toast,
   unstagePaths,
+  showFileHistory,
 } from "../store";
 import type { TreeEntry } from "../types";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
@@ -109,6 +110,13 @@ export function FileExplorer() {
           selectPath(change.path, change.staged && !change.unstaged);
           setState("selectedCommit", null);
         },
+      });
+    }
+    if (kind === "file") {
+      items.push({
+        id: "history",
+        label: "File history",
+        run: () => void showFileHistory(path),
       });
     }
     items.push({
