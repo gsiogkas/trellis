@@ -16,7 +16,7 @@ Trellis follows a one-feature-per-commit cadence. Shell layout guidelines live i
 | LFS | List tracked files and patterns, locks, Track / Untrack, Lock / Unlock, Pull / Push when git-lfs is installed |
 | Themes | Dark, light, slate, forest |
 | Assist | Offline commit draft / explain / insight; optional OpenAI-compatible model |
-| Ops | Open / clone / init, `trellis .` / path CLI (init-or-quit if not a repo), fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, merge/cherry-pick abort+continue, undo/redo stack (stage/discard/stash/merge), WIP snapshots, restore path from revision, diff vs upstream, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
+| Ops | Open / clone / init, HTTPS / SSH login prompt for network commands, `trellis .` / path CLI (init-or-quit if not a repo), fetch / pull (strategy menu) / push options / publish, cherry-pick / revert, merge/cherry-pick abort+continue, undo/redo stack (stage/discard/stash/merge), WIP snapshots, restore path from revision, diff vs upstream, Timeline drag (merge/rebase/cherry-pick/squash/branch), object-aware Quick Actions, conflict merge UI, interactive rebase board, bisect |
 | Profiles | Saved Git identity profiles (name/email, local or global) |
 | Keys | Dense shortcuts (commit, commit+push, branch, stash, fetch/push, undo/redo, open external) |
 | Scale | `watchStamp` auto-refresh, capped log pages, S/M/L workflow benches vs git ([benchmarks.md](benchmarks.md)) |

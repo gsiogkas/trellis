@@ -1,5 +1,6 @@
-import { createEffect, createMemo, createSignal, For, onMount, Show } from "solid-js";
-import { errorText, isTauri, pickDirectory, rpc } from "../api";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { errorText, isTauri, pickDirectory, rpc, setCredentialPrompt } from "../api";
+import type { CredentialRequest, Credentials } from "../auth";
 import { defaultKeybindings, loadKeybindings, saveKeybindings, type Keybindings } from "../keybindings";
 import {
   applyProfile,
@@ -62,6 +63,7 @@ export function Overlays() {
       <Palette />
       <Confirm />
       <Dialogs />
+      <CredentialPrompt />
       <Show when={state.toast}>
         {(item) => (
           <button class={"toast " + item().kind} type="button" onClick={() => setState("toast", null)}>
@@ -399,6 +401,101 @@ function Confirm() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+/** Login form for a refused fetch / pull / push / clone; sits above any open dialog. */
+function CredentialPrompt() {
+  const [request, setRequest] = createSignal<{ ask: CredentialRequest; done: (answer: Credentials | null) => void } | null>(
+    null,
+  );
+  const [username, setUsername] = createSignal("");
+  const [secret, setSecret] = createSignal("");
+  onMount(() => {
+    setCredentialPrompt(
+      (ask) =>
+        new Promise((resolve) => {
+          setSecret("");
+          setRequest({ ask, done: resolve });
+        }),
+    );
+    onCleanup(() => setCredentialPrompt(null));
+  });
+  const finish = (answer: Credentials | null) => {
+    const current = request();
+    setRequest(null);
+    setSecret("");
+    current?.done(answer);
+  };
+  return (
+    <Show when={request()}>
+      {(current) => (
+        <div class="scrim credential-scrim" onClick={() => finish(null)}>
+          <form
+            class="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="credential-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") finish(null);
+            }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              finish({ username: username().trim(), password: secret(), passphrase: secret() });
+            }}
+          >
+            <h2 id="credential-title">{current().ask.kind === "ssh" ? "SSH key passphrase" : "Sign in to the remote"}</h2>
+            <Show when={current().ask.retry}>
+              <p class="hint error-text">Those credentials were not accepted. Try again.</p>
+            </Show>
+            <p class="hint">
+              {current().ask.kind === "ssh"
+                ? "The SSH key is locked and no agent holds it. Enter its passphrase (or the account password) for this operation."
+                : "The remote needs a login. For GitHub, GitLab and most hosts use a personal access token as the password."}{" "}
+              Used for this operation only; Trellis does not store it. A configured Git credential helper may save it.
+            </p>
+            <Show when={current().ask.kind === "https"}>
+              <label>
+                Username
+                <input
+                  name="username"
+                  autocomplete="username"
+                  value={username()}
+                  ref={(element) => queueMicrotask(() => element.focus())}
+                  onInput={(event) => setUsername(event.currentTarget.value)}
+                />
+              </label>
+            </Show>
+            <label>
+              {current().ask.kind === "ssh" ? "Passphrase" : "Password or token"}
+              <input
+                name="secret"
+                type="password"
+                autocomplete="current-password"
+                value={secret()}
+                ref={(element) => {
+                  if (current().ask.kind === "ssh") queueMicrotask(() => element.focus());
+                }}
+                onInput={(event) => setSecret(event.currentTarget.value)}
+              />
+            </label>
+            <details>
+              <summary>Git said</summary>
+              <pre class="credential-error">{current().ask.message}</pre>
+            </details>
+            <div class="modal-actions">
+              <button class="btn" type="button" onClick={() => finish(null)}>
+                Cancel
+              </button>
+              <button class="btn primary" type="submit">
+                {current().ask.kind === "ssh" ? "Unlock" : "Sign in"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </Show>

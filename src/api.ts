@@ -1,10 +1,42 @@
+import { authArgs, credentialKind, NETWORK_COMMANDS, type CredentialRequest, type Credentials } from "./auth";
+
 export const VERSION = "0.31.0-alpha.5";
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+type CredentialPrompt = (request: CredentialRequest) => Promise<Credentials | null>;
+let credentialPrompt: CredentialPrompt | null = null;
+
+/** Register the UI that asks for a login when a network command is refused. */
+export function setCredentialPrompt(prompt: CredentialPrompt | null) {
+  credentialPrompt = prompt;
+}
+
+/** Most attempts with typed credentials before the original error is shown. */
+const LOGIN_ATTEMPTS = 3;
+
 export async function rpc<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!NETWORK_COMMANDS.has(cmd)) return call<T>(cmd, args);
+  let attempt = 0;
+  let current = args;
+  for (;;) {
+    try {
+      return await call<T>(cmd, current);
+    } catch (error) {
+      const message = errorText(error);
+      const kind = credentialKind(message);
+      if (!kind || !credentialPrompt || attempt >= LOGIN_ATTEMPTS) throw error;
+      const answer = await credentialPrompt({ kind, message, retry: attempt > 0 });
+      if (!answer) throw error;
+      attempt += 1;
+      current = { ...args, auth: authArgs(kind, answer) };
+    }
+  }
+}
+
+async function call<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   if (isTauri()) {
     const { invoke } = await import("@tauri-apps/api/core");
     return invoke<T>("rpc", { cmd, args });

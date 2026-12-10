@@ -86,6 +86,8 @@ flatpak run dev.gsiogkas.trellis
 flatpak run dev.gsiogkas.trellis .
 ```
 
+The in-app login prompt for HTTPS / SSH remotes does not work in the Flatpak build yet: host Git cannot run the sandboxed askpass helper. Configure a Git credential helper or load your key into `ssh-agent` on the host.
+
 Flathub publication is out of scope for now (releases TBD).
 
 ## Windows / macOS howto

@@ -4,6 +4,7 @@
 //! credential helpers, and SSH behave the same way they do in a terminal.
 //! Callers use [`rpc`] from the desktop shell or the local HTTP server.
 
+mod askpass;
 mod assist;
 mod bisect;
 mod diffparse;
@@ -29,6 +30,9 @@ mod write;
 #[cfg(test)]
 mod testutil;
 
+pub use askpass::{
+    Auth, run_if_helper as run_askpass_helper_if_requested, set_helper as set_askpass_helper,
+};
 pub use assist::{assist, providers, read_settings, write_settings};
 pub use bisect::{
     bad as bisect_bad, good as bisect_good, reset as bisect_reset, skip as bisect_skip,

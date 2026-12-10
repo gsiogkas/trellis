@@ -28,7 +28,7 @@ Reads and writes use `git` when the system engine is active. That keeps hooks, c
 
 **libgit** is optional and non-default: offered when `git` is not on PATH, or chosen in Settings. It handles local status/history/diff/blame/stage/commit/branch for machines without Git. Clone, fetch/pull/push, LFS, interactive rebase, bisect, and submodule network ops still need system Git.
 
-Commands run off the UI thread. Network commands (fetch, pull, push, clone) time out. Diff and status output is capped so a huge file cannot pin the process.
+Commands run off the UI thread. Network commands (fetch, pull, push, clone) time out. Git runs with `GIT_TERMINAL_PROMPT=0`, so a remote that needs a login fails fast instead of waiting on an invisible terminal. The UI (`src/auth.ts`) recognizes those failures, asks for credentials and retries the same RPC with an `auth` object. For that call only, `askpass.rs` points `GIT_ASKPASS` / `SSH_ASKPASS` at the Trellis executable, which starts in helper mode (`run_askpass_helper_if_requested`, first thing in both `main`s), prints the answer for the prompt and exits. Secrets live only in that Git process's environment; unrecognized prompts such as host-key confirmation get no answer. Diff and status output is capped so a huge file cannot pin the process.
 
 ## History graph
 

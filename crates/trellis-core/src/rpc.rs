@@ -459,8 +459,17 @@ fn default_pr_limit() -> u64 {
     20
 }
 
-pub fn rpc(cmd: &str, args: Value) -> std::result::Result<Value, String> {
-    dispatch(cmd, args).map_err(|err| err.message)
+pub fn rpc(cmd: &str, mut args: Value) -> std::result::Result<Value, String> {
+    // Any call may carry `auth` (typed after a failed login); it applies to the
+    // Git processes this call starts and is never passed to the command itself.
+    let auth = match args.as_object_mut().and_then(|map| map.remove("auth")) {
+        Some(Value::Null) | None => None,
+        Some(value) => Some(
+            serde_json::from_value::<crate::askpass::Auth>(value)
+                .map_err(|err| format!("Bad credentials: {err}"))?,
+        ),
+    };
+    crate::askpass::with_auth(auth, || dispatch(cmd, args)).map_err(|err| err.message)
 }
 
 fn dispatch(cmd: &str, args: Value) -> Result<Value> {

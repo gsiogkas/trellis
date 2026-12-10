@@ -384,6 +384,8 @@ fn exec_bytes_at_once(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // Credentials the user typed for this call, if any (see askpass.rs).
+    crate::askpass::apply(&mut cmd);
 
     let mut child = match cmd.spawn() {
         Ok(child) => child,

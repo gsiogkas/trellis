@@ -1302,6 +1302,9 @@ html[data-ui-fit="wide"][data-toolbar-fit="large"] .app { --toolbar-h: 80px; }
   padding-top: 12vh;
   z-index: 20;
 }
+.credential-scrim { z-index: 30; }
+.credential-error { white-space: pre-wrap; max-height: 8em; overflow: auto; font-size: 11px; color: var(--muted); }
+.hint.error-text { color: var(--danger); }
 .modal, .palette {
   width: min(520px, calc(100% - 32px));
   background: var(--bg-raised);

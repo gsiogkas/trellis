@@ -16,8 +16,14 @@ struct RpcRequest {
     args: Value,
 }
 
+fn main() {
+    // Started by Git/SSH as an askpass helper: answer and exit (askpass.rs).
+    trellis_core::run_askpass_helper_if_requested();
+    serve();
+}
+
 #[tokio::main]
-async fn main() {
+async fn serve() {
     let port = std::env::var("TRELLIS_PORT")
         .ok()
         .and_then(|value| value.parse::<u16>().ok())

@@ -115,6 +115,17 @@ On the **Timeline**, drag a commit to cherry-pick, Alt-drop to rebase onto, Shif
 
 Ahead and behind counts sit on the branch pill when an upstream exists.
 
+### Remote logins
+
+Git runs without a terminal, so it cannot ask for a password itself. When **Fetch**, **Pull**, **Push**, **Clone**, LFS pull/push or a submodule update is refused for lack of a login, Trellis asks:
+
+- **HTTPS** remotes: username and password. GitHub, GitLab and most hosts want a personal access token as the password.
+- **SSH** remotes whose key is locked and not loaded in an agent: the key passphrase (or the account password).
+
+The operation is retried with what you typed (up to three tries). Trellis does not store it; if you have a Git credential helper (`git config credential.helper`), Git may save a login that worked, as it would in a terminal. To avoid the prompt, set up a credential helper for HTTPS or load your key into `ssh-agent`. A changed or unknown SSH host key is never answered from here: connect once from a terminal to accept it.
+
+Not available in the Flatpak build yet (host Git cannot reach the sandboxed helper); use a credential helper or `ssh-agent` there.
+
 ## Other history actions
 
 With a commit selected:
