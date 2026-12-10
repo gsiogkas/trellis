@@ -10,6 +10,10 @@ Trellis has a surprisingly broad feature set for its age. It covers most of what
 
 It is also **about two weeks old**. The first commit was 2026-11-26, and it is mostly one author. It has had no real-world user base, and serious security problems (script injection in alpha.5, repository config running commands on open in alpha.6) were still being found and fixed in the latest releases. Treat it as a promising alpha for Linux users who can tolerate breakage. It does not yet replace any of the mature tools listed here.
 
+![Trellis vs. the field: a self-assessed comparison table across project, platform, and core workflows](images/comparison.png)
+
+This image is generated, not hand-drawn — the data lives in [`scripts/comparison-data.mjs`](../scripts/comparison-data.mjs). When a row in the tables below changes, update that file and run `npm run docs:comparison` to regenerate it (see [releasing.md](releasing.md)).
+
 ## Maturity snapshot
 
 | Signal | Trellis today |

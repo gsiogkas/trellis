@@ -17,7 +17,8 @@
     "package:flatpak": "bash scripts/package-flatpak.sh",
     "icons:refresh": "bash scripts/refresh-icons.sh",
     "bench:workflows": "bash scripts/bench-workflows.sh",
-    "test:e2e": "playwright test -c e2e"
+    "test:e2e": "playwright test -c e2e",
+    "docs:comparison": "node scripts/render-comparison.mjs"
   },
   "license": "MIT",
   "engines": {

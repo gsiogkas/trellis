@@ -13,8 +13,9 @@ Workflow: [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 ### Cut an alpha (or stable) release
 
 1. Align versions in `Cargo.toml` (`workspace.package.version`), `package.json`, `src-tauri/tauri.conf.json`, and `CHANGELOG.md`.
-2. Run the automated checks below.
-3. Commit, then create an annotated tag whose name matches the version with a `v` prefix:
+2. If a row in [status-review.md](status-review.md) changed (a feature landed, a platform matured, a gap closed), update [`scripts/comparison-data.mjs`](../scripts/comparison-data.mjs) and run `npm run docs:comparison` to regenerate `docs/images/comparison.png`. Only bump `asOf` in that file when you've actually rechecked the other tools, not on every render.
+3. Run the automated checks below.
+4. Commit, then create an annotated tag whose name matches the version with a `v` prefix:
 
 ```bash
 git tag -a v0.31.0-alpha.6 -m "v0.31.0-alpha.6"
@@ -22,7 +23,15 @@ git push origin main
 git push origin v0.31.0-alpha.6
 ```
 
-4. The **Release** workflow builds on `ubuntu-22.04`, `windows-latest`, and `macos-latest` (Apple Silicon + Intel targets), creates/updates the GitHub Release for that tag (prerelease when the version contains `alpha` / `beta` / `rc`), and uploads:
+   **The tag push is the step that actually ships the release — don't stop after `git tag`.** Confirm it reached GitHub before moving on:
+
+   ```bash
+   git ls-remote --tags origin | grep v0.31.0-alpha.6   # tag is on origin
+   gh run list --workflow=release.yml --limit 1          # Release workflow picked it up
+   gh release view v0.31.0-alpha.6                        # release exists once the build finishes
+   ```
+
+5. The **Release** workflow builds on `ubuntu-22.04`, `windows-latest`, and `macos-latest` (Apple Silicon + Intel targets), creates/updates the GitHub Release for that tag (prerelease when the version contains `alpha` / `beta` / `rc`), and uploads:
    - Linux: AppImage (+ `.deb` when produced) — preferred test target
    - Windows: NSIS setup + `Trellis_<ver>_x64_portable.zip` (`trellis.exe`)
    - macOS: `.dmg` / `.app` for `aarch64-apple-darwin` and `x86_64-apple-darwin` (unsigned / not notarized; “damaged” → `xattr -cr`, see [install.md](install.md#macos-gatekeeper-unsigned-downloads))
