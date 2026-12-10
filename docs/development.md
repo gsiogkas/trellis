@@ -83,7 +83,7 @@ Core tests create temporary repositories and do not touch your global Git config
 
 ### End-to-end tests
 
-`e2e/` drives the real UI against the real core with [Playwright](https://playwright.dev): `trellis-server` plus Vite on private ports (4787 / 1487, override with `TRELLIS_E2E_API_PORT` / `TRELLIS_E2E_UI_PORT`), a throwaway `TRELLIS_CONFIG_DIR`, and fresh repositories per test. They cover stage hunk → commit → push, the merge-conflict editor, interactive rebase, file history and code search, the remote login prompt, and worktree removal.
+`e2e/` drives the real UI against the real core with [Playwright](https://playwright.dev): `trellis-server` plus Vite on private ports (4787 / 1487, override with `TRELLIS_E2E_API_PORT` / `TRELLIS_E2E_UI_PORT`), a throwaway `TRELLIS_CONFIG_DIR`, and fresh repositories per test. They cover stage hunk → commit → push, the merge-conflict editor, interactive rebase, file history and code search, the remote login prompt, worktree removal, repository trust, and history paging on a 2 500-commit repository.
 
 ```bash
 npx playwright install chromium   # once

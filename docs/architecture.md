@@ -38,6 +38,10 @@ Filtering hides the graph. A full-history search uses `git log --grep` and retur
 
 File search does not load the tree up front. `git ls-files` runs when the query is at least two characters, and the response is capped.
 
+## Opening a repository
+
+`discover` finds the top level with `git rev-parse --show-toplevel`, which does not touch the index. Before anything runs `git status`, `repoTrust` (`trust.rs`) reads the repository's own config with `git config --local --list` (no includes followed, nothing executed) and its executable hooks, and reports settings that are commands (`core.fsmonitor`, filter / diff / merge drivers, `core.hooksPath`, `core.sshCommand`, includes, …). If there are any and the user has not trusted this exact set (a fingerprint stored in `trusted-repos.json`), the UI asks before continuing. Why: [security.md](security.md).
+
 ## Writes
 
 Staging, commit, switch, stash, tags, revert, cherry-pick, conflict resolution, interactive rebase, and bisect are thin wrappers. Paths must be relative and must not contain `..`. Revisions are checked with `git rev-parse --verify` before they are passed back to Git.

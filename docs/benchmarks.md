@@ -21,7 +21,7 @@ If `/devel/dev/oss/depthai` or `detectron2_repo` exist, they are timed as real-w
 | `open_workspace` | Open folder / full refresh | `workspace(300, all)` | `status` + `log -n 300` + branch/tag/remote/stash |
 | `auto_refresh` | Background poll while idle | `watchStamp` | full Trellis `workspace` (naive GUI poll) |
 | `history_page` | First history screen | `log_commits(300)` | `log -n 300` (all refs) |
-| `history_deep` | Scroll / load more | `log_commits(1200)` | `log -n 1200` |
+| `history_deep` | One 1 200-commit history read | `log_commits(1200)` | `log -n 1200` |
 | `inspect_commit` | Select a commit | `commit_files` | `diff-tree --name-status` |
 | `view_diff` | Open a changed file | `diff` | `git diff -- path` |
 | `blame_file` | Blame view | `blame` | `blame --line-porcelain` |
@@ -30,6 +30,8 @@ If `/devel/dev/oss/depthai` or `detectron2_repo` exist, they are timed as real-w
 | `branch_sidebar` | Branches / tags panel | `branches` + `tags` + `remotes` | `for-each-ref` + `remote -v` |
 
 Each cell is the **median of 5 runs** after one warmup, **release** profile.
+
+Since 0.31.0-alpha.6 scrolling does not re-read history: it fetches 1 000-commit pages with `logPage`. Paging on large repositories (40k real, 300k synthetic, with and without a commit-graph) has its own bench, `bench_paging`; numbers are in [large-repos.md](large-repos.md#measured-history-paging).
 
 ## Run
 

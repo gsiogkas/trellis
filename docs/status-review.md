@@ -2,6 +2,8 @@
 
 An honest review of Trellis, first written against **v0.31.0-alpha.5** and updated for **v0.31.0-alpha.6** (both 2026-12-10). It compares Trellis with GitCraft, Fork, Gittyup, GitKraken, Sourcetree, Sublime Merge, and Tower. Each Trellis claim below was checked against the code, not just the feature table in [roadmap.md](roadmap.md). Competitor facts come from their public pages and release notes and may drift.
 
+**Who wrote this.** This review and its alpha.6 update were written by Claude (an AI assistant), which also wrote most of the alpha.6 changes it describes. Read the "done" marks below as the author grading its own work: each claim points at a test, a measurement or the code, but nobody independent has checked them.
+
 ## TL;DR
 
 Trellis has a surprisingly broad feature set for its age. It covers most of what people use a Git GUI for: a paged graph, file history and code search, unified and side-by-side diffs, hunk and line staging, a conflict editor, interactive rebase, bisect, LFS, worktrees, GitHub PRs through `gh`, HTTPS/SSH login prompts, and signed auto-update. The architecture behind it is sensible, and since alpha.6 the main workflows are covered by end-to-end tests.
@@ -13,13 +15,14 @@ It is also **about two weeks old**. The first commit was 2026-11-26, and it is m
 | Signal | Trellis today |
 | --- | --- |
 | Age | First commit 2026-11-26, so about 15 days old |
-| History | About 90 commits, mostly by the maintainer, a growing share AI-assisted. Tags run from 0.6.0 to 0.31.0-alpha.6 in two weeks |
+| History | 90 commits, 22 of them co-authored by Claude (all 14 since alpha.5). Tags run from 0.6.0 to 0.31.0-alpha.6 in two weeks |
 | Code size | About 26k lines (Rust core + SolidJS UI + CSS) |
 | Tests | 93 Rust tests (core, server incl. real-Git askpass tests, desktop), 42 UI unit tests (highlighting, search, split diff, login classifier, CSP / innerHTML guards, settings migrations), and 8 Playwright end-to-end workflows against the real core. End-to-end runs in browser mode (Chromium), not inside the Tauri WebViews |
 | CI | rustfmt, clippy `-D warnings`, typecheck, and tests on Linux, Windows, and macOS; end-to-end on Linux. Tag builds produce AppImage, NSIS/zip, and dmg |
 | Distribution | Local Arch package, AppImage, Flatpak (user install). Not on Flathub. macOS builds are unsigned and not notarized |
 | Security posture | Improving but young. alpha.5 fixed incomplete HTML escaping in the highlighter (a crafted file could run script, and through `runShell` commands) and added a CSP. alpha.6 asks before opening a repository whose own config or hooks run commands, pins the CSP and `innerHTML` sinks with tests, and documents the model in [security.md](security.md). No outside audit |
 | Users / issues | No meaningful external user base or issue history yet |
+| Release verification | alpha.6 was tested through the core (Rust tests, real Git) and the UI in Chromium (unit + Playwright). It was **not** run in the desktop app (Tauri / WebKitGTK), packaged as an AppImage, or put through the manual smoke in [releasing.md](releasing.md) before tagging |
 | Stability promise | A written policy since alpha.6 ([stability.md](stability.md)): batched releases, versioned settings migrations, tolerant settings files. Still alpha: features can change between releases. The early version numbers (31 minors in 15 days) mean little |
 
 ## What actually works (verified in code)
@@ -31,7 +34,8 @@ It is also **about two weeks old**. The first commit was 2026-11-26, and it is m
 - **Conflicts**: an in-app merge editor plus abort and continue for merge and cherry-pick.
 - **Rewrite**: an interactive rebase board (the UI owns the todo list), cherry-pick, revert, reset, and force push.
 - **Other ops**: bisect, stash and WIP snapshots, tags, remotes, reflog, worktrees (add, open, remove; asks again before deleting local changes), sparse-checkout, Git identity profiles, and GPG/SSH signing toggles.
-- **Remote logins**: HTTPS username/token and SSH key passphrase prompts when a remote refuses, through a built-in askpass helper (not in the Flatpak build).
+- **Remote logins**: HTTPS username/token and SSH key passphrase prompts when a remote refuses, through a built-in askpass helper (not in the Flatpak build). Tested against a local HTTP remote, not yet against GitHub/GitLab or a passphrase-protected SSH key.
+- **Repository trust**: asks before running Git in a repository whose own config or hooks can run commands.
 - **LFS**: track/untrack, locks, pull/push.
 - **Forge**: GitHub only, through the `gh` CLI (list, create, CI checks).
 - **Scale engineering**: a `watchStamp` fingerprint plus notify long-polling instead of busy polling, refreshes that re-read only the first history page, capped diff and status output, and benchmarks against raw `git`. Measured on OpenCV (40k commits) and a synthetic 300k-commit repository ([large-repos.md](large-repos.md)).
@@ -99,7 +103,7 @@ Legend: ● solid / mature, ◐ present but partial or young, ○ absent.
 
 - **Against Fork, Tower, Sublime Merge, GitKraken, and Sourcetree**: Trellis is not competitive on maturity, polish, edge-case handling, or trust. Those tools have years of bug reports from real users behind them. Since alpha.6 the everyday feature gaps (file history, code search, split diff, logins) are closed on paper, so the gap is now mostly maturity. Its distinctive pieces are bisect in the UI, the drag-driven Timeline, LFS locks, repository trust, and the offline commit assist, and none of them has been tested by real users.
 - **Against Gittyup**: Gittyup is the incumbent free Linux GUI. Trellis already has more features (interactive rebase, worktrees, PRs, bisect, undo) and a more modern look, but Gittyup is far more proven. Recommending Trellis over it today would be premature.
-- **Against GitCraft**: this is the fair comparison. Both are weeks-old, Rust-based, free, cross-platform alphas aiming at the same space. GitCraft has a real pty terminal, GitLab support, and broader undo, plus a small early community (hundreds of stars, outside contributors). Trellis now matches it on file history and code search and adds LFS, bisect, sparse-checkout, signing settings, the Timeline drag model, login prompts, repository trust, end-to-end tests, and more release infrastructure (auto-update, CI matrix, Flatpak/Arch packaging). Trellis is ahead on features and testing, GitCraft on community. Both would fail a "use it at work every day" test today.
+- **Against GitCraft**: this is the fair comparison. Both are weeks-old, Rust-based, free, cross-platform alphas aiming at the same space. GitCraft has a real pty terminal, GitLab support, and broader undo, plus a small early community (hundreds of stars, outside contributors). Trellis now matches it on file history and code search and adds LFS, bisect, sparse-checkout, signing settings, the Timeline drag model, login prompts, repository trust, end-to-end tests, and more release infrastructure (auto-update, CI matrix, Flatpak/Arch packaging). Trellis is ahead on feature breadth, GitCraft on community and on having outside contributors. I have not compared the two projects' test suites. Both would fail a "use it at work every day" test today.
 - **Linux niche**: Fork, Tower, and Sourcetree do not run on Linux. A free, modern-feeling, Linux-first client is a real gap that Trellis can fill, with Sublime Merge (paid) and GitKraken (subscription, Electron) as the main competition there.
 
 ## What would move Trellis from alpha to beta
