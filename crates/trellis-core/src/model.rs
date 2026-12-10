@@ -472,8 +472,10 @@ pub struct GitEngineStatus {
     pub detail: String,
 }
 
+/// Stored in assist.json. `default` per field: a file from an older Trellis
+/// (missing newer fields) keeps the fields it has (docs/stability.md).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct AssistSettings {
     pub provider: String,
     pub base_url: String,
@@ -514,6 +516,38 @@ pub struct AssistResponse {
 #[serde(rename_all = "camelCase")]
 pub struct RecentRepo {
     pub path: String,
+    #[serde(default)]
     pub name: String,
+    #[serde(default)]
     pub opened_at: i64,
+}
+
+#[cfg(test)]
+mod settings_tests {
+    use super::*;
+
+    #[test]
+    fn older_settings_files_keep_the_fields_they_have() {
+        // A file written before `apiKeyEnv` existed must not lose the rest.
+        let old = r#"{"provider":"openai","baseUrl":"http://localhost:8080/v1","model":"local"}"#;
+        let settings: AssistSettings = serde_json::from_str(old).unwrap();
+        assert_eq!(settings.provider, "openai");
+        assert_eq!(settings.base_url, "http://localhost:8080/v1");
+        assert_eq!(settings.model, "local");
+        assert_eq!(settings.api_key_env, AssistSettings::default().api_key_env);
+    }
+
+    #[test]
+    fn unknown_fields_from_a_newer_trellis_are_ignored() {
+        let newer = r#"{"provider":"openai","futureOption":true}"#;
+        let settings: AssistSettings = serde_json::from_str(newer).unwrap();
+        assert_eq!(settings.provider, "openai");
+    }
+
+    #[test]
+    fn recent_entries_need_only_a_path() {
+        let entries: Vec<RecentRepo> = serde_json::from_str(r#"[{"path":"/x"}]"#).unwrap();
+        assert_eq!(entries[0].path, "/x");
+        assert_eq!(entries[0].opened_at, 0);
+    }
 }

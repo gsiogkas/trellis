@@ -19,8 +19,9 @@ use crate::model::GitEngineStatus;
 const PREFERRED_SYSTEM: &str = "system";
 const PREFERRED_LIBGIT: &str = "libgit";
 
+/// Stored in engine.json; missing fields take their defaults (docs/stability.md).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct EngineSettings {
     /// `system` (default) or `libgit`
     pub backend: String,

@@ -1,6 +1,6 @@
 # Releasing desktop builds
 
-How users install is in [install.md](install.md).
+How users install is in [install.md](install.md). What version numbers mean, release cadence, the changelog format and the settings-migration rules are in [stability.md](stability.md).
 
 **Alpha and later version tags** (`v0.31.0-alpha.5`, `v0.31.0`, …) trigger GitHub Actions to attach portable **Linux**, **Windows**, and **macOS** builds to the GitHub Release for that tag. Signed auto-update `latest.json` publishing is still optional (needs the updater private key in repo secrets).
 

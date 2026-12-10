@@ -39,6 +39,10 @@ import type {
 } from "./types";
 import { defaultContextWidth, defaultSidebarWidth } from "./uiScale";
 import { searchArgs } from "./search";
+import { migrateStorage } from "./storage";
+
+// Before any loader below reads a setting (docs/stability.md).
+migrateStorage(localStorage);
 
 export const THEMES = ["dark", "light", "slate", "forest"] as const;
 export type ThemeId = (typeof THEMES)[number];
@@ -112,14 +116,14 @@ function loadPx(key: string, fallback: number, min: number, max: number): number
 function loadSidebarWidth(): number {
   const saved = localStorage.getItem("trellis-sidebar-width");
   const fallback = defaultSidebarWidth();
-  if (saved === null || saved === "260") return fallback;
+  if (saved === null) return fallback;
   return loadPx("trellis-sidebar-width", fallback, 160, 560);
 }
 
 function loadContextWidth(): number {
   const saved = localStorage.getItem("trellis-context-width");
   const fallback = defaultContextWidth();
-  if (saved === null || saved === "340") return fallback;
+  if (saved === null) return fallback;
   return loadPx("trellis-context-width", fallback, 220, 640);
 }
 
