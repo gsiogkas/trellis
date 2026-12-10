@@ -81,11 +81,10 @@ impl RawDiff {
                         new_count += 1;
                     }
                 }
-                "add" => {
-                    if selected.contains(&index) {
-                        body.push(raw.clone());
-                        new_count += 1;
-                    }
+                // Unselected additions are left out of the partial patch.
+                "add" if selected.contains(&index) => {
+                    body.push(raw.clone());
+                    new_count += 1;
                 }
                 "del" => {
                     if selected.contains(&index) {

@@ -89,7 +89,7 @@ mod tests {
         let st = set_patterns(&repo.root(), &["src".into()]).unwrap();
         assert!(st.patterns.iter().any(|p| p.contains("src")));
         let st = disable(&repo.root()).unwrap();
-        assert!(!st.enabled || st.patterns.is_empty() || true);
-        let _ = st;
+        assert!(!st.enabled, "disable must turn sparse-checkout off: {st:?}");
+        assert!(repo.path.join("README.md").exists());
     }
 }
