@@ -172,6 +172,7 @@ export const [state, setState] = createStore({
   redoStack: [] as UndoEntry[],
   pullRequests: [] as PullRequest[],
   diffWholeFile: false,
+  diffSplit: localStorage.getItem("trellis-diff-split") === "1",
   profiles: loadProfiles() as WorkProfile[],
   activeProfileId: loadActiveProfile() as string | null,
   blame: null as Blame | null,
@@ -1265,6 +1266,11 @@ export function openTerminal() {
 
 export function setCenterMode(mode: CenterMode) {
   setState("centerMode", mode);
+}
+
+export function setDiffSplit(on: boolean) {
+  setState("diffSplit", on);
+  localStorage.setItem("trellis-diff-split", on ? "1" : "0");
 }
 
 export function setEditorPlacement(placement: EditorPlacement) {

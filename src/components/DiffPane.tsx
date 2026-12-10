@@ -2,7 +2,19 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { rpc } from "../api";
 import { relativeTime } from "../format";
 import { highlightCode, languageFromPath } from "../highlight";
-import { isImagePath, openEditor, openTerminal, openTimeline, runOp, selectCommit, setCenterMode, setState, state } from "../store";
+import { pairLines, type SplitSide } from "../diffSplit";
+import {
+  isImagePath,
+  openEditor,
+  openTerminal,
+  openTimeline,
+  runOp,
+  selectCommit,
+  setCenterMode,
+  setDiffSplit,
+  setState,
+  state,
+} from "../store";
 import type { BlameLine, DiffFile, DiffHunk, DiffLine, ImageBlob } from "../types";
 import { EditorForm } from "./Editor";
 import { TerminalPanel } from "./Terminal";
@@ -11,7 +23,8 @@ import { TimelineBoard } from "./TimelineBoard";
 type FlatRow =
   | { kind: "file"; file: DiffFile; height: number }
   | { kind: "hunk"; file: DiffFile; hunk: DiffHunk; index: number; height: number }
-  | { kind: "line"; line: DiffLine; hunkIndex: number; lineIndex: number; height: number };
+  | { kind: "line"; line: DiffLine; hunkIndex: number; lineIndex: number; height: number }
+  | { kind: "pair"; left: SplitSide | null; right: SplitSide | null; hunkIndex: number; height: number };
 
 export function DiffPane() {
   const [scrollTop, setScrollTop] = createSignal(0);
@@ -36,6 +49,12 @@ export function DiffPane() {
       if (file.binary) continue;
       file.hunks.forEach((hunk, index) => {
         rows.push({ kind: "hunk", file, hunk, index, height: 24 });
+        if (state.diffSplit) {
+          for (const pair of pairLines(hunk.lines)) {
+            rows.push({ kind: "pair", left: pair.left, right: pair.right, hunkIndex: index, height: 18 });
+          }
+          return;
+        }
         hunk.lines.forEach((line, lineIndex) => {
           rows.push({ kind: "line", line, hunkIndex: index, lineIndex, height: 18 });
         });
@@ -151,6 +170,14 @@ export function DiffPane() {
           >
             {state.diffWholeFile ? "Hunks" : "Whole file"}
           </button>
+          <div class="segmented" role="group" aria-label="Diff layout">
+            <button type="button" aria-pressed={!state.diffSplit} onClick={() => setDiffSplit(false)}>
+              Unified
+            </button>
+            <button type="button" aria-pressed={state.diffSplit} onClick={() => setDiffSplit(true)}>
+              Split
+            </button>
+          </div>
         </Show>
         <Show when={mode() === "diff" && state.selectedCommit === null && selectedCount() > 0}>
           <button
@@ -362,6 +389,14 @@ function DiffRow(props: {
   clearSelection: () => void;
 }) {
   const row = props.row;
+  if (row.kind === "pair") {
+    return (
+      <div class="diff-pair">
+        <SplitHalf side={row.left} hunkIndex={row.hunkIndex} which="old" selected={props.selected} onToggle={props.onToggle} />
+        <SplitHalf side={row.right} hunkIndex={row.hunkIndex} which="new" selected={props.selected} onToggle={props.onToggle} />
+      </div>
+    );
+  }
   if (row.kind === "line") {
     const prefix = row.line.kind === "add" ? "+" : row.line.kind === "del" ? "−" : " ";
     const selectable = state.selectedCommit === null && (row.line.kind === "add" || row.line.kind === "del");
@@ -440,5 +475,39 @@ function DiffRow(props: {
         </em>
       </Show>
     </div>
+  );
+}
+
+/** One side of a split-diff row. Additions and deletions stay pickable for line staging. */
+function SplitHalf(props: {
+  side: SplitSide | null;
+  hunkIndex: number;
+  which: "old" | "new";
+  selected: Record<string, true>;
+  onToggle: (hunkIndex: number, lineIndex: number) => void;
+}) {
+  const side = props.side;
+  if (!side) return <div class="diff-half blank" aria-hidden="true" />;
+  const line = side.line;
+  const selectable = state.selectedCommit === null && (line.kind === "add" || line.kind === "del");
+  const key = `${props.hunkIndex}:${side.index}`;
+  const number = props.which === "old" ? line.oldNo : line.newNo;
+  const colored = highlightCode(line.text, languageFromPath(state.selectedPath ?? ""));
+  return (
+    <button
+      class={"diff-line diff-half " + line.kind}
+      classList={{ selected: !!props.selected[key], pickable: selectable, whole: state.diffWholeFile && line.kind === "ctx" }}
+      type="button"
+      disabled={!selectable}
+      title={line.text}
+      onClick={() => {
+        if (selectable) props.onToggle(props.hunkIndex, side.index);
+      }}
+    >
+      <span>{number ?? ""}</span>
+      <code>
+        <span innerHTML={colored} />
+      </code>
+    </button>
   );
 }

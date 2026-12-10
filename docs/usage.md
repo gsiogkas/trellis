@@ -57,7 +57,7 @@ The left **icon rail** picks **Files**, **Branches**, **Tags**, and the other vi
 
 ## Edit a file
 
-From the file explorer, the **Edit** tab in the main pane, or the command palette (**Edit file**), open a text file in the frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Working copy. Binary and oversized files stay outside the editor. The editor and Diff use lightweight syntax coloring. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. On Diff, toggle **Whole file** for a full tinted view instead of hunk headers.
+From the file explorer, the **Edit** tab in the main pane, or the command palette (**Edit file**), open a text file in the frame (default) or a modal (Settings → Open files in). Save writes the working tree; Trellis refreshes so the change shows in Working copy. Binary and oversized files stay outside the editor. The editor and Diff use lightweight syntax coloring. In the editor: **Ctrl/Cmd+S** save, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** (or **Ctrl+Y**) redo. On Diff, toggle **Whole file** for a full tinted view instead of hunk headers. **Unified** / **Split** switches between one column and old-left / new-right columns (remembered across sessions); in Split, click a red or green line to pick it for line staging, as in Unified.
 
 ## Terminal
 

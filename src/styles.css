@@ -1128,6 +1128,16 @@ html[data-ui-fit="wide"][data-toolbar-fit="large"] .app { --toolbar-h: 80px; }
 .diff-line.selected { box-shadow: inset 4px 0 0 var(--accent); }
 .diff-line:disabled { cursor: default; opacity: 1; }
 .diff-line code { white-space: pre; color: inherit; }
+.diff-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: 18px;
+  width: 100%;
+}
+.diff-pair .diff-half { min-width: 0; overflow: hidden; }
+.diff-pair .diff-half + .diff-half { border-left: 1px solid var(--line); }
+.diff-half.blank { background: var(--bg-sunken); }
+.diff-half code { overflow: hidden; text-overflow: ellipsis; }
 .image-diff {
   flex: 1;
   min-height: 0;
