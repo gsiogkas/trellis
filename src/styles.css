@@ -619,7 +619,9 @@ html[data-ui-fit="wide"][data-toolbar-fit="large"] .app { --toolbar-h: 80px; }
   min-width: 160px;
 }
 .history-toolbar .search input { height: 28px; }
-.history-toolbar .search select { height: 28px; flex: none; }
+/* Global inputs are width: 100%; here the mode picker sizes to its text so the box and Clear keep their room. */
+.history-toolbar .search select { height: 28px; flex: none; width: auto; }
+.history-toolbar .search input { flex: 1; min-width: 0; }
 .history-body {
   flex: 1;
   min-height: 0;
